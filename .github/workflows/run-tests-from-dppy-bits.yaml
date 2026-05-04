@@ -28,7 +28,7 @@ jobs:
 
     strategy:
       matrix:
-        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
+        python_spec: ['3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
         runner: [ubuntu-22.04, ubuntu-24.04]
 
     steps:
@@ -77,7 +77,7 @@ jobs:
         shell: cmd /C CALL {0}
     strategy:
       matrix:
-        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
+        python_spec: ['3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
         runner: [windows-latest]
     env:
       workdir: '${{ github.workspace }}'
