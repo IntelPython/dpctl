@@ -45,7 +45,8 @@ void DPCTL_AsyncErrorHandler::operator()(const sycl::exception_list &exceptions)
             error_handler(e, __FILE__, __func__, __LINE__);
             if (handler_) {
                 auto err_code = e.code().value();
-                handler_(static_cast<int>(err_code));
+                const char *what = e.what();
+                handler_(static_cast<int>(err_code), (what) ? what : "");
             }
         }
     }
