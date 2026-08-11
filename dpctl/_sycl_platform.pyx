@@ -314,6 +314,8 @@ cdef class SyclPlatform(_SyclPlatform):
             return backend_type.opencl
         elif BTy == _backend_type._OPENMP:
             return backend_type.openmp
+        elif BTy == _backend_type._NATIVE_CPU:
+            return backend_type.native_cpu
         else:
             raise ValueError("Unknown backend type.")
 

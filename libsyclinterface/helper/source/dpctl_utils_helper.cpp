@@ -95,6 +95,8 @@ backend DPCTL_DPCTLBackendTypeToSyclBackend(DPCTLSyclBackendType BeTy)
         return backend::all;
     case DPCTLSyclBackendType::DPCTL_HIP:
         return backend::ext_oneapi_hip;
+    case DPCTLSyclBackendType::DPCTL_NATIVE_CPU:
+        return backend::ext_oneapi_native_cpu;
 #else
     case DPCTLSyclBackendType::DPCTL_CUDA:
         return backend::cuda;
@@ -124,6 +126,8 @@ DPCTLSyclBackendType DPCTL_SyclBackendToDPCTLBackendType(backend B)
         return DPCTLSyclBackendType::DPCTL_OPENCL;
     case backend::ext_oneapi_hip:
         return DPCTLSyclBackendType::DPCTL_HIP;
+    case backend::ext_oneapi_native_cpu:
+        return DPCTLSyclBackendType::DPCTL_NATIVE_CPU;
 #else
     case backend::cuda:
         return DPCTLSyclBackendType::DPCTL_CUDA;

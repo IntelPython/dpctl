@@ -70,6 +70,8 @@ std::optional<sycl::backend> backend_from_token(const std::string &tok)
         return sycl::backend::ext_oneapi_cuda;
     if (tok == "hip")
         return sycl::backend::ext_oneapi_hip;
+    if (tok == "native_cpu")
+        return sycl::backend::ext_oneapi_native_cpu;
 #else
     if (tok == "opencl")
         return sycl::backend::ocl;

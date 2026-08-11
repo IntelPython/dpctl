@@ -54,9 +54,10 @@ typedef enum
     DPCTL_LEVEL_ZERO      = 1 << 17,
     DPCTL_OPENCL          = 1 << 18,
     DPCTL_UNKNOWN_BACKEND = 0,
-    DPCTL_ALL_BACKENDS    = ((1<<5)-1) << 16,
+    DPCTL_ALL_BACKENDS    = ((1<<6)-1) << 16,
     DPCTL_HIP             = 1 << 19,
     DPCTL_OPENMP          = 1 << 20,
+    DPCTL_NATIVE_CPU      = 1 << 21,
     // clang-format on
 } DPCTLSyclBackendType;
 

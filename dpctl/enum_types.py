@@ -78,6 +78,7 @@ class backend_type(Enum):
         |  ``cuda``
         |  ``hip``
         |  ``level_zero``
+        |  ``native_cpu``
         |  ``opencl``
         |  ``openmp``
 
@@ -96,6 +97,7 @@ class backend_type(Enum):
     cuda = auto()
     hip = auto()
     level_zero = auto()
+    native_cpu = auto()
     opencl = auto()
     openmp = auto()
 
