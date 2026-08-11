@@ -1,4 +1,3 @@
 setuptools
 cython
-numpy
 wheel

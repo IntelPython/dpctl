@@ -39,7 +39,6 @@ requirements:
     - scikit-build >=0.17.0,<1.0
     - cython >=3.1.0  # [py>=313]
     - cython >=3.0.10         # [py<313]
-    - numpy
     # WARNING: check with doc how to upgrade
     - versioneer ==0.29
   run:

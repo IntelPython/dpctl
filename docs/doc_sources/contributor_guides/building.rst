@@ -89,11 +89,11 @@ Build and Install with scikit-build
 To build using Python ``setuptools`` and ``scikit-build``, install the following Python packages:
 
 - ``cython``
-- ``numpy``
 - ``cmake``
 - ``scikit-build``
 - ``ninja``
 - ``versioneer``
+- ``numpy`` (runtime dependency)
 - ``gtest`` (optional to run C API tests)
 - ``gmock`` (optional to run C API tests)
 - ``pytest`` (optional to run Python API tests)

@@ -9,7 +9,6 @@ requires = [
   "ninja>=1.11.1; platform_system!='Windows'",
   "cmake>=3.29.0",
   "cython>=3.1.0",
-  "numpy >=1.26.0",
   # WARNING: check with doc how to upgrade
   "versioneer[toml]==0.29"
 ]
