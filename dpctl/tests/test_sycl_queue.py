@@ -32,6 +32,7 @@ from .helper import (
     create_invalid_capsule,
     get_queue_or_skip,
     get_sub_device_or_skip,
+    is_adaptivecpp,
     is_wsl_or_windows,
 )
 
@@ -392,7 +393,9 @@ def test_queue_memops():
         with pytest.raises(TypeError):
             q.prefetch([], 512)
 
-    q.mem_advise(m1, 512, 0)
+    # AdaptiveCpp does not implement mem_advise
+    if not is_adaptivecpp():
+        q.mem_advise(m1, 512, 0)
     with pytest.raises(TypeError):
         q.mem_advise([], 512, 0)
 
