@@ -245,7 +245,7 @@ jobs:
         # oneMKL example looks for, and intel-opencl-rt provides the OpenCL CPU device to run them on
         run: |
           conda create -y -p "$RUNNER_TEMP/examples" "$DPCTL_SPEC" "$PYTHON_SPEC" pytest \
-            "setuptools<72.2.0" cmake ninja pybind11 cython "scikit-build<1.0" \
+            "setuptools<72.2.0" cmake ninja pybind11 cython cython-cmake scikit-build-core \
             mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt \
             -c "$RUNNER_TEMP/channel" -c conda-forge --override-channels
           conda create -y -p "$RUNNER_TEMP/build_env" \
@@ -261,7 +261,7 @@ jobs:
           while IFS= read -r d; do
             pushd "$d" > /dev/null
             conda activate --stack "$RUNNER_TEMP/build_env"
-            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja
+            CC=icx CXX=icpx python -m pip install --no-build-isolation --no-deps -e .
             conda deactivate
             if [ -e tests ]; then
               LD_LIBRARY_PATH="${CONDA_PREFIX}/lib" python -m pytest tests
@@ -278,7 +278,7 @@ jobs:
           while IFS= read -r d; do
             pushd "$d" > /dev/null
             conda activate --stack "$RUNNER_TEMP/build_env"
-            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja
+            CC=icx CXX=icpx python -m pip install --no-build-isolation --no-deps -e .
             conda deactivate
             python -m pytest tests
             popd > /dev/null
@@ -350,7 +350,7 @@ jobs:
         run: |
           @echo on
           call conda create -y -p "%RUNNER_TEMP%\examples" "%DPCTL_SPEC%" "%PYTHON_SPEC%" pytest ^
-              "setuptools<72.2.0" cmake ninja pybind11 cython "scikit-build<1.0" ^
+              "setuptools<72.2.0" cmake ninja pybind11 cython cython-cmake scikit-build-core ^
               mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt ^
               -c "%RUNNER_TEMP%\channel" -c conda-forge --override-channels || exit /b 1
           call conda create -y -p "%RUNNER_TEMP%\build_env" "%DPCPP_CMPLR%" vs2022_win-64 ^
@@ -392,7 +392,7 @@ jobs:
             REM endlocal drops the compiler's PATH, which conda deactivate leaves behind
             setlocal
             call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
-            python setup.py build_ext --inplace -G Ninja || exit /b 1
+            python -m pip install --no-build-isolation --no-deps -e . || exit /b 1
             endlocal
             if exist tests (
               python -m pytest -v tests || exit /b 1
@@ -415,7 +415,7 @@ jobs:
             REM endlocal drops the compiler's PATH, which conda deactivate leaves behind
             setlocal
             call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
-            python setup.py build_ext --inplace -G Ninja || exit /b 1
+            python -m pip install --no-build-isolation --no-deps -e . || exit /b 1
             endlocal
             python -m pytest -v tests || exit /b 1
             popd
