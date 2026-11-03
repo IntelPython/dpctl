@@ -45,6 +45,28 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLBuildOptionList_Create,
     DPCTLBuildOptionList_Delete,
     DPCTLBuildOptionListRef,
+    DPCTLCString_Delete,
+    DPCTLDeviceVector_CreateFromArray,
+    DPCTLDeviceVector_Delete,
+    DPCTLDeviceVector_GetAt,
+    DPCTLDeviceVector_Size,
+    DPCTLDeviceVectorRef,
+    DPCTLInputKernelBundle_Build,
+    DPCTLInputKernelBundle_CanCreateFromContext,
+    DPCTLInputKernelBundle_Compile,
+    DPCTLInputKernelBundle_ContainsSpecializationConstants,
+    DPCTLInputKernelBundle_CreateFromContext,
+    DPCTLInputKernelBundle_Delete,
+    DPCTLInputKernelBundle_DeviceImageHasKernel,
+    DPCTLInputKernelBundle_GetBackend,
+    DPCTLInputKernelBundle_GetContext,
+    DPCTLInputKernelBundle_GetDevices,
+    DPCTLInputKernelBundle_GetKernelIds,
+    DPCTLInputKernelBundle_GetNumDeviceImages,
+    DPCTLInputKernelBundle_HasKernelId,
+    DPCTLInputKernelBundle_IsEmpty,
+    DPCTLInputKernelBundle_Join,
+    DPCTLInputKernelBundle_NativeSpecializationConstant,
     DPCTLKernel_Copy,
     DPCTLKernel_Delete,
     DPCTLKernel_GetCompileNumSubGroups,
@@ -59,28 +81,72 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLKernelBuildLog_Delete,
     DPCTLKernelBuildLog_Get,
     DPCTLKernelBuildLogRef,
+    DPCTLKernelBundle_CanCreateFromContext,
+    DPCTLKernelBundle_ContainsSpecializationConstants,
     DPCTLKernelBundle_Copy,
+    DPCTLKernelBundle_CreateFromContext,
     DPCTLKernelBundle_CreateFromOCLSource,
     DPCTLKernelBundle_CreateFromSpirv,
     DPCTLKernelBundle_CreateFromSYCLSource,
     DPCTLKernelBundle_CreateFromSYCLSource_Available,
     DPCTLKernelBundle_Delete,
+    DPCTLKernelBundle_DeviceImageHasKernel,
+    DPCTLKernelBundle_GetBackend,
+    DPCTLKernelBundle_GetContext,
+    DPCTLKernelBundle_GetDevices,
     DPCTLKernelBundle_GetKernel,
+    DPCTLKernelBundle_GetKernelById,
+    DPCTLKernelBundle_GetKernelIds,
+    DPCTLKernelBundle_GetNumDeviceImages,
     DPCTLKernelBundle_GetSyclKernel,
     DPCTLKernelBundle_HasKernel,
+    DPCTLKernelBundle_HasKernelId,
     DPCTLKernelBundle_HasSyclKernel,
+    DPCTLKernelBundle_IsEmpty,
+    DPCTLKernelBundle_Join,
+    DPCTLKernelBundle_NativeSpecializationConstant,
+    DPCTLKernelId_AreEq,
+    DPCTLKernelId_Delete,
+    DPCTLKernelId_GetAll,
+    DPCTLKernelId_GetName,
+    DPCTLKernelId_Hash,
+    DPCTLKernelId_IsCompatible,
+    DPCTLKernelIdVector_CreateFromArray,
+    DPCTLKernelIdVector_Delete,
+    DPCTLKernelIdVector_GetAt,
+    DPCTLKernelIdVector_Size,
+    DPCTLKernelIdVectorRef,
     DPCTLKernelNameList_Append,
     DPCTLKernelNameList_Create,
     DPCTLKernelNameList_Delete,
     DPCTLKernelNameListRef,
+    DPCTLObjectKernelBundle_CanCreateFromContext,
+    DPCTLObjectKernelBundle_ContainsSpecializationConstants,
+    DPCTLObjectKernelBundle_CreateFromContext,
+    DPCTLObjectKernelBundle_Delete,
+    DPCTLObjectKernelBundle_DeviceImageHasKernel,
+    DPCTLObjectKernelBundle_GetBackend,
+    DPCTLObjectKernelBundle_GetContext,
+    DPCTLObjectKernelBundle_GetDevices,
+    DPCTLObjectKernelBundle_GetKernelIds,
+    DPCTLObjectKernelBundle_GetNumDeviceImages,
+    DPCTLObjectKernelBundle_HasKernelId,
+    DPCTLObjectKernelBundle_IsEmpty,
+    DPCTLObjectKernelBundle_Join,
+    DPCTLObjectKernelBundle_Link,
+    DPCTLObjectKernelBundle_NativeSpecializationConstant,
     DPCTLSyclContextRef,
     DPCTLSyclDeviceRef,
+    DPCTLSyclInputKernelBundleRef,
     DPCTLSyclKernelBundleRef,
+    DPCTLSyclKernelIdRef,
     DPCTLSyclKernelRef,
+    DPCTLSyclObjectKernelBundleRef,
     DPCTLVirtualHeaderList_Append,
     DPCTLVirtualHeaderList_Create,
     DPCTLVirtualHeaderList_Delete,
     DPCTLVirtualHeaderListRef,
+    _backend_type,
     _spec_const,
 )
 
@@ -88,20 +154,32 @@ import numbers
 
 import numpy as np
 
+from dpctl.enum_types import backend_type
+
 __all__ = [
+    "build",
+    "compile",
     "create_kernel_bundle_from_source",
     "create_kernel_bundle_from_spirv",
     "create_kernel_bundle_from_sycl_source",
+    "get_kernel_bundle",
+    "get_kernel_ids",
+    "has_kernel_bundle",
+    "is_compatible",
     "is_sycl_source_compilation_available",
+    "join",
+    "link",
+    "SyclDeviceImage",
     "SyclKernel",
     "SyclKernelBundle",
     "SyclKernelBundleCompilationError",
+    "SyclKernelId",
     "SpecializationConstant",
 ]
 
 cdef class SyclKernelBundleCompilationError(Exception):
     """This exception is raised when a ``sycl::kernel_bundle`` could not be
-       built from either a SPIR-V binary file or a string source.
+       created, compiled, linked, built or joined.
     """
     pass
 
@@ -115,6 +193,122 @@ cpdef bint is_sycl_source_compilation_available():
        ``q.sycl_device.can_compile('sycl')`` (or similar) for specific devices.
     """
     return DPCTLKernelBundle_CreateFromSYCLSource_Available()
+
+
+cdef enum _kernel_bundle_state:
+    _KB_STATE_EXECUTABLE = 0
+    _KB_STATE_INPUT = 1
+    _KB_STATE_OBJECT = 2
+
+
+cdef object _backend_type_to_enum(_backend_type BTy):
+    if BTy == _backend_type._CUDA:
+        return backend_type.cuda
+    elif BTy == _backend_type._HIP:
+        return backend_type.hip
+    elif BTy == _backend_type._LEVEL_ZERO:
+        return backend_type.level_zero
+    elif BTy == _backend_type._OPENCL:
+        return backend_type.opencl
+    else:
+        raise ValueError("Unknown backend type.")
+
+
+cdef _kernel_bundle_state _state_from_str(str state) except *:
+    if state == "executable":
+        return _KB_STATE_EXECUTABLE
+    elif state == "input":
+        return _KB_STATE_INPUT
+    elif state == "object":
+        return _KB_STATE_OBJECT
+    raise ValueError(
+        "Kernel bundle state must be 'input', 'object' or 'executable', "
+        f"got '{state}'"
+    )
+
+
+cdef DPCTLDeviceVectorRef _device_vector(object devices) except *:
+    """ Returns a new device vector, or NULL if ``devices`` is None."""
+    cdef DPCTLSyclDeviceRef *DRefs = NULL
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef size_t i
+    if devices is None:
+        return NULL
+    if isinstance(devices, SyclDevice):
+        devices = (devices,)
+    devices = tuple(devices)
+    for d in devices:
+        if not isinstance(d, SyclDevice):
+            raise TypeError(
+                f"Expected a sequence of SyclDevice objects, got {type(d)}"
+            )
+    DRefs = <DPCTLSyclDeviceRef *>malloc(
+        max(len(devices), 1) * sizeof(DPCTLSyclDeviceRef)
+    )
+    if DRefs is NULL:
+        raise MemoryError()
+    for i in range(<size_t>len(devices)):
+        DRefs[i] = (<SyclDevice>devices[i]).get_device_ref()
+    DVRef = DPCTLDeviceVector_CreateFromArray(len(devices), DRefs)
+    free(DRefs)
+    if DVRef is NULL:
+        raise MemoryError()
+    return DVRef
+
+
+cdef DPCTLKernelIdVectorRef _kernel_id_vector(object kernel_ids) except *:
+    """ Returns a new kernel id vector, or NULL if ``kernel_ids`` is None."""
+    cdef DPCTLSyclKernelIdRef *KIdRefs = NULL
+    cdef DPCTLKernelIdVectorRef KIdVRef = NULL
+    cdef size_t i
+    if kernel_ids is None:
+        return NULL
+    if isinstance(kernel_ids, SyclKernelId):
+        kernel_ids = (kernel_ids,)
+    kernel_ids = tuple(kernel_ids)
+    for kid in kernel_ids:
+        if not isinstance(kid, SyclKernelId):
+            raise TypeError(
+                f"Expected a sequence of SyclKernelId objects, got {type(kid)}"
+            )
+    KIdRefs = <DPCTLSyclKernelIdRef *>malloc(
+        max(len(kernel_ids), 1) * sizeof(DPCTLSyclKernelIdRef)
+    )
+    if KIdRefs is NULL:
+        raise MemoryError()
+    for i in range(<size_t>len(kernel_ids)):
+        KIdRefs[i] = (<SyclKernelId>kernel_ids[i]).get_kernel_id_ref()
+    KIdVRef = DPCTLKernelIdVector_CreateFromArray(len(kernel_ids), KIdRefs)
+    free(KIdRefs)
+    if KIdVRef is NULL:
+        raise MemoryError()
+    return KIdVRef
+
+
+cdef tuple _devices_from_vector(DPCTLDeviceVectorRef DVRef):
+    """ Returns a tuple of SyclDevice objects and deletes ``DVRef``."""
+    cdef size_t i
+    if DVRef is NULL:
+        raise ValueError("Internal error: NULL device vector encountered")
+    devices = []
+    for i in range(DPCTLDeviceVector_Size(DVRef)):
+        devices.append(SyclDevice._create(DPCTLDeviceVector_GetAt(DVRef, i)))
+    DPCTLDeviceVector_Delete(DVRef)
+    return tuple(devices)
+
+
+cdef tuple _kernel_ids_from_vector(DPCTLKernelIdVectorRef KIdVRef):
+    """ Returns a tuple of SyclKernelId objects and deletes ``KIdVRef``."""
+    cdef size_t i
+    if KIdVRef is NULL:
+        raise ValueError("Internal error: NULL kernel id vector encountered")
+    kernel_ids = []
+    for i in range(DPCTLKernelIdVector_Size(KIdVRef)):
+        kernel_ids.append(
+            SyclKernelId._create(DPCTLKernelIdVector_GetAt(KIdVRef, i))
+        )
+    DPCTLKernelIdVector_Delete(KIdVRef)
+    return tuple(kernel_ids)
 
 
 cdef class SyclKernel:
@@ -251,17 +445,81 @@ cdef api SyclKernel SyclKernel_Make(DPCTLSyclKernelRef KRef, const char *name):
         return SyclKernel._create(copied_KRef, name.decode("utf-8"))
 
 
+cdef class SyclKernelId:
+    """ Wraps a ``sycl::kernel_id``, which identifies a kernel defined by the
+    application.
+
+    Kernel ids are obtained from :func:`.get_kernel_ids` and
+    :meth:`.SyclKernelBundle.get_kernel_ids`.
+    """
+    @staticmethod
+    cdef SyclKernelId _create(DPCTLSyclKernelIdRef kid_ref):
+        """ Takes ownership of ``kid_ref``."""
+        cdef SyclKernelId ret = SyclKernelId.__new__(SyclKernelId)
+        ret._kernel_id_ref = kid_ref
+        return ret
+
+    def __init__(self):
+        raise TypeError(
+            "SyclKernelId objects are obtained from get_kernel_ids() and "
+            "SyclKernelBundle.get_kernel_ids()"
+        )
+
+    def __dealloc__(self):
+        DPCTLKernelId_Delete(self._kernel_id_ref)
+
+    cdef DPCTLSyclKernelIdRef get_kernel_id_ref(self):
+        """ Returns the ``DPCTLSyclKernelIdRef`` pointer for this SyclKernelId.
+        """
+        return self._kernel_id_ref
+
+    @property
+    def name(self):
+        """ Returns the name of the kernel as known to the SYCL runtime.
+        """
+        cdef const char *cname = DPCTLKernelId_GetName(self._kernel_id_ref)
+        if cname is NULL:
+            raise ValueError("Internal error: NULL kernel name encountered")
+        try:
+            return cname.decode("utf-8")
+        finally:
+            DPCTLCString_Delete(cname)
+
+    def addressof_ref(self):
+        """ Returns the address of the C API ``DPCTLSyclKernelIdRef`` pointer
+        as a ``size_t``.
+        """
+        return int(<size_t>self._kernel_id_ref)
+
+    def __eq__(self, other):
+        if not isinstance(other, SyclKernelId):
+            return NotImplemented
+        return DPCTLKernelId_AreEq(
+            self._kernel_id_ref, (<SyclKernelId>other)._kernel_id_ref
+        )
+
+    def __hash__(self):
+        return DPCTLKernelId_Hash(self._kernel_id_ref)
+
+    def __repr__(self):
+        return f"<dpctl.compiler.SyclKernelId '{self.name}'>"
+
+
 cdef class SyclKernelBundle:
-    """ Wraps a ``sycl::kernel_bundle<sycl::bundle_state::executable>`` object
-    created using SYCL interoperability layer with underlying backends. Only the
-    OpenCL and Level-Zero backends are currently supported.
+    """ Wraps a ``sycl::kernel_bundle`` object in ``input``, ``object`` or
+    ``executable`` state, see :attr:`state`.
 
     SyclKernelBundle exposes the C API from
-    ``dpctl_sycl_kernel_bundle_interface.h``. A SyclKernelBundle can be
-    created from an OpenCL C source string
+    ``dpctl_sycl_kernel_bundle_interface.h``. A SyclKernelBundle in
+    ``executable`` state can be created from an OpenCL C source string
     (:func:`.create_kernel_bundle_from_source`), a SPIR-V binary file
     (:func:`.create_kernel_bundle_from_spirv`), or a SYCL source string
-    (:func:`.create_kernel_bundle_from_sycl_source`).
+    (:func:`.create_kernel_bundle_from_sycl_source`), using the SYCL
+    interoperability layer of the OpenCL and Level-Zero backends.
+
+    A SyclKernelBundle in any state can be created from the kernels compiled
+    into the application with :func:`.get_kernel_bundle`, and converted with
+    :func:`.compile`, :func:`.link`, :func:`.build` and :func:`.join`.
 
     Creation from SYCL source uses the DPC++ ``kernel_compiler`` extension,
     which requires both a compiler and a device that support it. Use
@@ -275,13 +533,268 @@ cdef class SyclKernelBundle:
         cdef SyclKernelBundle ret = SyclKernelBundle.__new__(SyclKernelBundle)
         ret._kernel_bundle_ref = KBRef
         ret._is_sycl_source = is_sycl_source
+        ret._state = _KB_STATE_EXECUTABLE
+        return ret
+
+    @staticmethod
+    cdef SyclKernelBundle _create_input(DPCTLSyclInputKernelBundleRef KBRef):
+        cdef SyclKernelBundle ret = SyclKernelBundle.__new__(SyclKernelBundle)
+        ret._input_ref = KBRef
+        ret._state = _KB_STATE_INPUT
+        return ret
+
+    @staticmethod
+    cdef SyclKernelBundle _create_object(DPCTLSyclObjectKernelBundleRef KBRef):
+        cdef SyclKernelBundle ret = SyclKernelBundle.__new__(SyclKernelBundle)
+        ret._object_ref = KBRef
+        ret._state = _KB_STATE_OBJECT
         return ret
 
     def __dealloc__(self):
         DPCTLKernelBundle_Delete(self._kernel_bundle_ref)
+        DPCTLInputKernelBundle_Delete(self._input_ref)
+        DPCTLObjectKernelBundle_Delete(self._object_ref)
 
     cdef DPCTLSyclKernelBundleRef get_kernel_bundle_ref(self):
+        """ Returns the executable kernel bundle reference, or NULL if the
+        kernel bundle is not in ``executable`` state.
+        """
         return self._kernel_bundle_ref
+
+    cdef DPCTLSyclInputKernelBundleRef get_input_kernel_bundle_ref(self):
+        """ Returns the input kernel bundle reference, or NULL if the kernel
+        bundle is not in ``input`` state.
+        """
+        return self._input_ref
+
+    cdef DPCTLSyclObjectKernelBundleRef get_object_kernel_bundle_ref(self):
+        """ Returns the object kernel bundle reference, or NULL if the kernel
+        bundle is not in ``object`` state.
+        """
+        return self._object_ref
+
+    cdef _require_executable(self, str what):
+        if self._state != _KB_STATE_EXECUTABLE:
+            raise ValueError(
+                f"{what} requires a kernel bundle in 'executable' state, "
+                f"this kernel bundle is in '{self.state}' state"
+            )
+
+    @property
+    def state(self):
+        """ Returns the state of the kernel bundle: ``"input"``,
+        ``"object"`` or ``"executable"``.
+        """
+        if self._state == _KB_STATE_INPUT:
+            return "input"
+        elif self._state == _KB_STATE_OBJECT:
+            return "object"
+        return "executable"
+
+    @property
+    def backend(self):
+        """ Returns the ``backend_type`` enum value of the kernel bundle.
+        """
+        cdef _backend_type BTy
+        if self._state == _KB_STATE_INPUT:
+            BTy = DPCTLInputKernelBundle_GetBackend(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            BTy = DPCTLObjectKernelBundle_GetBackend(self._object_ref)
+        else:
+            BTy = DPCTLKernelBundle_GetBackend(self._kernel_bundle_ref)
+        return _backend_type_to_enum(BTy)
+
+    @property
+    def sycl_context(self):
+        """ Returns the :class:`dpctl.SyclContext` of the kernel bundle.
+        """
+        cdef DPCTLSyclContextRef CRef
+        if self._state == _KB_STATE_INPUT:
+            CRef = DPCTLInputKernelBundle_GetContext(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            CRef = DPCTLObjectKernelBundle_GetContext(self._object_ref)
+        else:
+            CRef = DPCTLKernelBundle_GetContext(self._kernel_bundle_ref)
+        if CRef is NULL:
+            raise ValueError("Internal error: NULL context encountered")
+        return SyclContext._create(CRef)
+
+    def get_devices(self):
+        """ Returns a tuple of the :class:`dpctl.SyclDevice` objects
+        associated with the kernel bundle.
+        """
+        cdef DPCTLDeviceVectorRef DVRef
+        if self._state == _KB_STATE_INPUT:
+            DVRef = DPCTLInputKernelBundle_GetDevices(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            DVRef = DPCTLObjectKernelBundle_GetDevices(self._object_ref)
+        else:
+            DVRef = DPCTLKernelBundle_GetDevices(self._kernel_bundle_ref)
+        return _devices_from_vector(DVRef)
+
+    @property
+    def is_empty(self):
+        """ Returns True if the kernel bundle contains no device images.
+        """
+        if self._state == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_IsEmpty(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_IsEmpty(self._object_ref)
+        return DPCTLKernelBundle_IsEmpty(self._kernel_bundle_ref)
+
+    def get_kernel_ids(self):
+        """ Returns a tuple of :class:`.SyclKernelId` objects for the kernels
+        in the kernel bundle.
+
+        Kernel bundles created with the backend interoperability layer, e.g.
+        from OpenCL source or SPIR-V, report no kernel ids.
+        """
+        cdef DPCTLKernelIdVectorRef KIdVRef
+        if self._state == _KB_STATE_INPUT:
+            KIdVRef = DPCTLInputKernelBundle_GetKernelIds(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            KIdVRef = DPCTLObjectKernelBundle_GetKernelIds(self._object_ref)
+        else:
+            KIdVRef = DPCTLKernelBundle_GetKernelIds(self._kernel_bundle_ref)
+        return _kernel_ids_from_vector(KIdVRef)
+
+    def has_kernel(self, SyclKernelId kernel_id not None,
+                   SyclDevice device=None):
+        """has_kernel(kernel_id, device=None)
+
+        Returns True if the kernel bundle contains the kernel, compatible with
+        ``device`` if one is given.
+
+        Args:
+            kernel_id (dpctl.compiler.SyclKernelId):
+                Id of the kernel.
+            device (dpctl.SyclDevice, optional):
+                Device the kernel must be compatible with. Default: ``None``.
+
+        Returns:
+            bool:
+                Whether the kernel bundle contains the kernel.
+        """
+        cdef DPCTLSyclKernelIdRef KIdRef = kernel_id.get_kernel_id_ref()
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        if device is not None:
+            DRef = device.get_device_ref()
+        if self._state == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_HasKernelId(
+                self._input_ref, KIdRef, DRef
+            )
+        elif self._state == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_HasKernelId(
+                self._object_ref, KIdRef, DRef
+            )
+        return DPCTLKernelBundle_HasKernelId(
+            self._kernel_bundle_ref, KIdRef, DRef
+        )
+
+    def get_kernel(self, SyclKernelId kernel_id not None):
+        """get_kernel(kernel_id)
+
+        Returns the kernel with the given id from a kernel bundle in
+        ``executable`` state.
+
+        Args:
+            kernel_id (dpctl.compiler.SyclKernelId):
+                Id of the kernel.
+
+        Returns:
+            dpctl.compiler.SyclKernel:
+                The kernel object.
+
+        Raises:
+            ValueError:
+                If the kernel bundle is not in ``executable`` state, or does
+                not contain the kernel.
+        """
+        cdef DPCTLSyclKernelRef KRef
+        self._require_executable("get_kernel")
+        KRef = DPCTLKernelBundle_GetKernelById(
+            self._kernel_bundle_ref, kernel_id.get_kernel_id_ref()
+        )
+        if KRef is NULL:
+            raise ValueError(
+                f"Kernel '{kernel_id.name}' could not be obtained from the "
+                "kernel bundle."
+            )
+        return SyclKernel._create(KRef, kernel_id.name)
+
+    @property
+    def contains_specialization_constants(self):
+        """ Returns True if any device image of the kernel bundle uses
+        SYCL specialization constants.
+        """
+        if self._state == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_ContainsSpecializationConstants(
+                self._input_ref
+            )
+        elif self._state == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_ContainsSpecializationConstants(
+                self._object_ref
+            )
+        return DPCTLKernelBundle_ContainsSpecializationConstants(
+            self._kernel_bundle_ref
+        )
+
+    @property
+    def native_specialization_constant(self):
+        """ Returns True if all SYCL specialization constants of the kernel
+        bundle are native to the backend.
+        """
+        if self._state == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_NativeSpecializationConstant(
+                self._input_ref
+            )
+        elif self._state == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_NativeSpecializationConstant(
+                self._object_ref
+            )
+        return DPCTLKernelBundle_NativeSpecializationConstant(
+            self._kernel_bundle_ref
+        )
+
+    def get_device_images(self):
+        """ Returns a tuple of the :class:`.SyclDeviceImage` objects of the
+        kernel bundle.
+        """
+        cdef size_t n
+        cdef size_t i
+        cdef SyclDeviceImage img
+        if self._state == _KB_STATE_INPUT:
+            n = DPCTLInputKernelBundle_GetNumDeviceImages(self._input_ref)
+        elif self._state == _KB_STATE_OBJECT:
+            n = DPCTLObjectKernelBundle_GetNumDeviceImages(self._object_ref)
+        else:
+            n = DPCTLKernelBundle_GetNumDeviceImages(self._kernel_bundle_ref)
+        images = []
+        for i in range(n):
+            img = SyclDeviceImage.__new__(SyclDeviceImage)
+            img._kernel_bundle = self
+            img._index = i
+            images.append(img)
+        return tuple(images)
+
+    cdef bint _device_image_has_kernel(
+        self, size_t index, SyclKernelId kernel_id, SyclDevice device
+    ):
+        cdef DPCTLSyclKernelIdRef KIdRef = kernel_id.get_kernel_id_ref()
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        if device is not None:
+            DRef = device.get_device_ref()
+        if self._state == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_DeviceImageHasKernel(
+                self._input_ref, index, KIdRef, DRef
+            )
+        elif self._state == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_DeviceImageHasKernel(
+                self._object_ref, index, KIdRef, DRef
+            )
+        return DPCTLKernelBundle_DeviceImageHasKernel(
+            self._kernel_bundle_ref, index, KIdRef, DRef
+        )
 
     cpdef SyclKernel get_sycl_kernel(self, str kernel_name):
         """get_sycl_kernel(kernel_name)
@@ -302,11 +815,13 @@ cdef class SyclKernelBundle:
 
         Raises:
             ValueError:
-                If the kernel could not be created for any reason.
+                If the kernel bundle is not in ``executable`` state, or the
+                kernel could not be created for any reason.
         """
         cdef bytes name = kernel_name.encode("utf8")
         cdef DPCTLSyclKernelRef KRef = NULL
 
+        self._require_executable("get_sycl_kernel")
         if self._is_sycl_source:
             KRef = DPCTLKernelBundle_GetSyclKernel(
                 self._kernel_bundle_ref, name
@@ -326,6 +841,8 @@ cdef class SyclKernelBundle:
 
     def has_sycl_kernel(self, str kernel_name):
         name = kernel_name.encode("utf8")
+        if self._state != _KB_STATE_EXECUTABLE:
+            return False
         if self._is_sycl_source:
             return DPCTLKernelBundle_HasSyclKernel(
                 self._kernel_bundle_ref, name
@@ -342,6 +859,45 @@ cdef class SyclKernelBundle:
             ``size_t``.
         """
         return int(<size_t>self._kernel_bundle_ref)
+
+
+cdef class SyclDeviceImage:
+    """ A device image of a :class:`.SyclKernelBundle`, obtained from
+    :meth:`.SyclKernelBundle.get_device_images`.
+    """
+    def __init__(self):
+        raise TypeError(
+            "SyclDeviceImage objects are obtained from "
+            "SyclKernelBundle.get_device_images()"
+        )
+
+    @property
+    def state(self):
+        """ Returns the state of the kernel bundle the device image belongs
+        to.
+        """
+        return self._kernel_bundle.state
+
+    def has_kernel(self, SyclKernelId kernel_id not None,
+                   SyclDevice device=None):
+        """has_kernel(kernel_id, device=None)
+
+        Returns True if the device image contains the kernel, compatible with
+        ``device`` if one is given.
+
+        Args:
+            kernel_id (dpctl.compiler.SyclKernelId):
+                Id of the kernel.
+            device (dpctl.SyclDevice, optional):
+                Device the kernel must be compatible with. Default: ``None``.
+
+        Returns:
+            bool:
+                Whether the device image contains the kernel.
+        """
+        return self._kernel_bundle._device_image_has_kernel(
+            self._index, kernel_id, device
+        )
 
 
 cdef api DPCTLSyclKernelBundleRef SyclKernelBundle_GetKernelBundleRef(
@@ -834,3 +1390,401 @@ cpdef create_kernel_bundle_from_sycl_source(SyclQueue q,
         DPCTLKernelBuildLog_Delete(BuildLog)
 
     return SyclKernelBundle._create(KBref, True)
+
+
+cpdef tuple get_kernel_ids():
+    """get_kernel_ids()
+
+    Returns the ids of all kernels compiled into the application, including
+    kernels of SYCL libraries loaded into the process.
+
+    Returns:
+        tuple:
+            A tuple of :class:`.SyclKernelId` objects.
+    """
+    return _kernel_ids_from_vector(DPCTLKernelId_GetAll())
+
+
+cpdef bint is_compatible(object kernel_ids, SyclDevice device):
+    """is_compatible(kernel_ids, device)
+
+    Returns True if all given kernels can be used on the device.
+
+    Args:
+        kernel_ids (Sequence[dpctl.compiler.SyclKernelId]):
+            Ids of the kernels.
+        device (dpctl.SyclDevice):
+            The device.
+
+    Returns:
+        bool:
+            Whether the kernels are compatible with the device.
+    """
+    cdef DPCTLKernelIdVectorRef KIdVRef
+    if device is None:
+        raise TypeError("device must be a SyclDevice, got None")
+    if kernel_ids is None:
+        raise TypeError("kernel_ids must be a sequence of SyclKernelId objects")
+    KIdVRef = _kernel_id_vector(kernel_ids)
+    try:
+        return DPCTLKernelId_IsCompatible(KIdVRef, device.get_device_ref())
+    finally:
+        DPCTLKernelIdVector_Delete(KIdVRef)
+
+
+cdef SyclContext _context_and_devices(object ctx, list devices_out):
+    """ Returns the context for ``ctx`` and appends the default devices for
+    ``ctx`` to ``devices_out``.
+    """
+    if isinstance(ctx, SyclQueue):
+        devices_out.append((<SyclQueue>ctx).get_sycl_device())
+        return (<SyclQueue>ctx).get_sycl_context()
+    elif isinstance(ctx, SyclContext):
+        return <SyclContext>ctx
+    raise TypeError(
+        f"Expected a SyclContext or a SyclQueue, got {type(ctx)}"
+    )
+
+
+def get_kernel_bundle(ctx, devices=None, kernel_ids=None,
+                      str state="executable"):
+    """get_kernel_bundle(ctx, devices=None, kernel_ids=None, state="executable")
+
+    Returns a kernel bundle with the kernels compiled into the application
+    that are compatible with the given context and devices.
+
+    Args:
+        ctx (dpctl.SyclContext, dpctl.SyclQueue):
+            The context of the kernel bundle. For a queue, its context is used
+            and ``devices`` defaults to the device of the queue.
+        devices (Sequence[dpctl.SyclDevice], optional):
+            Devices of the kernel bundle. Default: ``None``, meaning the
+            devices of the context.
+        kernel_ids (Sequence[dpctl.compiler.SyclKernelId], optional):
+            Ids of the kernels to include. Default: ``None``, meaning all
+            kernels.
+        state (str, optional):
+            State of the kernel bundle: ``"input"``, ``"object"`` or
+            ``"executable"``. Default: ``"executable"``.
+
+    Returns:
+        dpctl.compiler.SyclKernelBundle:
+            The kernel bundle.
+
+    Raises:
+        SyclKernelBundleCompilationError:
+            If the kernel bundle could not be created.
+    """
+    cdef _kernel_bundle_state st = _state_from_str(state)
+    cdef list default_devices = []
+    cdef SyclContext sctx = _context_and_devices(ctx, default_devices)
+    cdef DPCTLSyclContextRef CRef = sctx.get_context_ref()
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef DPCTLKernelIdVectorRef KIdVRef = NULL
+    cdef DPCTLSyclInputKernelBundleRef InRef = NULL
+    cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
+    cdef DPCTLSyclKernelBundleRef ExeRef = NULL
+    if devices is None and default_devices:
+        devices = default_devices
+    try:
+        DVRef = _device_vector(devices)
+        KIdVRef = _kernel_id_vector(kernel_ids)
+        if st == _KB_STATE_INPUT:
+            InRef = DPCTLInputKernelBundle_CreateFromContext(
+                CRef, DVRef, KIdVRef
+            )
+            if InRef is not NULL:
+                return SyclKernelBundle._create_input(InRef)
+        elif st == _KB_STATE_OBJECT:
+            ObjRef = DPCTLObjectKernelBundle_CreateFromContext(
+                CRef, DVRef, KIdVRef
+            )
+            if ObjRef is not NULL:
+                return SyclKernelBundle._create_object(ObjRef)
+        else:
+            ExeRef = DPCTLKernelBundle_CreateFromContext(CRef, DVRef, KIdVRef)
+            if ExeRef is not NULL:
+                return SyclKernelBundle._create(ExeRef, False)
+    finally:
+        DPCTLDeviceVector_Delete(DVRef)
+        DPCTLKernelIdVector_Delete(KIdVRef)
+    raise SyclKernelBundleCompilationError(
+        f"Could not create a kernel bundle in '{state}' state"
+    )
+
+
+def has_kernel_bundle(ctx, devices=None, kernel_ids=None,
+                      str state="executable"):
+    """has_kernel_bundle(ctx, devices=None, kernel_ids=None, state="executable")
+
+    Returns True if :func:`.get_kernel_bundle` would succeed for the same
+    arguments.
+
+    Args:
+        ctx (dpctl.SyclContext, dpctl.SyclQueue):
+            The context of the kernel bundle. For a queue, its context is used
+            and ``devices`` defaults to the device of the queue.
+        devices (Sequence[dpctl.SyclDevice], optional):
+            Devices of the kernel bundle. Default: ``None``, meaning the
+            devices of the context.
+        kernel_ids (Sequence[dpctl.compiler.SyclKernelId], optional):
+            Ids of the kernels to include. Default: ``None``, meaning all
+            kernels.
+        state (str, optional):
+            State of the kernel bundle: ``"input"``, ``"object"`` or
+            ``"executable"``. Default: ``"executable"``.
+
+    Returns:
+        bool:
+            Whether a kernel bundle can be created.
+    """
+    cdef _kernel_bundle_state st = _state_from_str(state)
+    cdef list default_devices = []
+    cdef SyclContext sctx = _context_and_devices(ctx, default_devices)
+    cdef DPCTLSyclContextRef CRef = sctx.get_context_ref()
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef DPCTLKernelIdVectorRef KIdVRef = NULL
+    if devices is None and default_devices:
+        devices = default_devices
+    try:
+        DVRef = _device_vector(devices)
+        KIdVRef = _kernel_id_vector(kernel_ids)
+        if st == _KB_STATE_INPUT:
+            return DPCTLInputKernelBundle_CanCreateFromContext(
+                CRef, DVRef, KIdVRef
+            )
+        elif st == _KB_STATE_OBJECT:
+            return DPCTLObjectKernelBundle_CanCreateFromContext(
+                CRef, DVRef, KIdVRef
+            )
+        return DPCTLKernelBundle_CanCreateFromContext(CRef, DVRef, KIdVRef)
+    finally:
+        DPCTLDeviceVector_Delete(DVRef)
+        DPCTLKernelIdVector_Delete(KIdVRef)
+
+
+cdef SyclKernelBundle _check_state(
+    object kb, int st, str fn_name
+):
+    if not isinstance(kb, SyclKernelBundle):
+        raise TypeError(
+            f"{fn_name} expects SyclKernelBundle objects, got {type(kb)}"
+        )
+    if (<SyclKernelBundle>kb)._state != st:
+        expected = (
+            "input" if st == _KB_STATE_INPUT
+            else "object" if st == _KB_STATE_OBJECT
+            else "executable"
+        )
+        raise ValueError(
+            f"{fn_name} expects kernel bundles in '{expected}' state, got a "
+            f"kernel bundle in '{kb.state}' state"
+        )
+    return <SyclKernelBundle>kb
+
+
+def compile(SyclKernelBundle kernel_bundle not None, devices=None):
+    """compile(kernel_bundle, devices=None)
+
+    Compiles a kernel bundle in ``input`` state to ``object`` state.
+
+    Args:
+        kernel_bundle (dpctl.compiler.SyclKernelBundle):
+            Kernel bundle in ``input`` state.
+        devices (Sequence[dpctl.SyclDevice], optional):
+            Devices to compile for. Default: ``None``, meaning the devices of
+            the kernel bundle.
+
+    Returns:
+        dpctl.compiler.SyclKernelBundle:
+            The kernel bundle in ``object`` state.
+
+    Raises:
+        SyclKernelBundleCompilationError:
+            If the kernel bundle could not be compiled.
+    """
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
+    _check_state(kernel_bundle, _KB_STATE_INPUT, "compile")
+    DVRef = _device_vector(devices)
+    try:
+        ObjRef = DPCTLInputKernelBundle_Compile(
+            kernel_bundle.get_input_kernel_bundle_ref(), DVRef
+        )
+    finally:
+        DPCTLDeviceVector_Delete(DVRef)
+    if ObjRef is NULL:
+        raise SyclKernelBundleCompilationError(
+            "Could not compile the kernel bundle"
+        )
+    return SyclKernelBundle._create_object(ObjRef)
+
+
+def build(SyclKernelBundle kernel_bundle not None, devices=None):
+    """build(kernel_bundle, devices=None)
+
+    Builds a kernel bundle in ``input`` state to ``executable`` state.
+
+    Args:
+        kernel_bundle (dpctl.compiler.SyclKernelBundle):
+            Kernel bundle in ``input`` state.
+        devices (Sequence[dpctl.SyclDevice], optional):
+            Devices to build for. Default: ``None``, meaning the devices of
+            the kernel bundle.
+
+    Returns:
+        dpctl.compiler.SyclKernelBundle:
+            The kernel bundle in ``executable`` state.
+
+    Raises:
+        SyclKernelBundleCompilationError:
+            If the kernel bundle could not be built.
+    """
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef DPCTLSyclKernelBundleRef ExeRef = NULL
+    _check_state(kernel_bundle, _KB_STATE_INPUT, "build")
+    DVRef = _device_vector(devices)
+    try:
+        ExeRef = DPCTLInputKernelBundle_Build(
+            kernel_bundle.get_input_kernel_bundle_ref(), DVRef
+        )
+    finally:
+        DPCTLDeviceVector_Delete(DVRef)
+    if ExeRef is NULL:
+        raise SyclKernelBundleCompilationError(
+            "Could not build the kernel bundle"
+        )
+    return SyclKernelBundle._create(ExeRef, False)
+
+
+def link(kernel_bundles, devices=None):
+    """link(kernel_bundles, devices=None)
+
+    Links kernel bundles in ``object`` state into a kernel bundle in
+    ``executable`` state.
+
+    Args:
+        kernel_bundles (dpctl.compiler.SyclKernelBundle, Sequence):
+            A kernel bundle, or a non-empty sequence of kernel bundles, in
+            ``object`` state.
+        devices (Sequence[dpctl.SyclDevice], optional):
+            Devices to link for. Default: ``None``, meaning the devices of
+            the kernel bundles.
+
+    Returns:
+        dpctl.compiler.SyclKernelBundle:
+            The kernel bundle in ``executable`` state.
+
+    Raises:
+        SyclKernelBundleCompilationError:
+            If the kernel bundles could not be linked.
+    """
+    cdef DPCTLSyclObjectKernelBundleRef *ObjRefs = NULL
+    cdef DPCTLDeviceVectorRef DVRef = NULL
+    cdef DPCTLSyclKernelBundleRef ExeRef = NULL
+    cdef size_t i
+    if isinstance(kernel_bundles, SyclKernelBundle):
+        kernel_bundles = (kernel_bundles,)
+    kernel_bundles = tuple(kernel_bundles)
+    if not kernel_bundles:
+        raise ValueError("link expects at least one kernel bundle")
+    for kb in kernel_bundles:
+        _check_state(kb, _KB_STATE_OBJECT, "link")
+    ObjRefs = <DPCTLSyclObjectKernelBundleRef *>malloc(
+        len(kernel_bundles) * sizeof(DPCTLSyclObjectKernelBundleRef)
+    )
+    if ObjRefs is NULL:
+        raise MemoryError()
+    try:
+        for i in range(<size_t>len(kernel_bundles)):
+            ObjRefs[i] = (
+                <SyclKernelBundle>kernel_bundles[i]
+            ).get_object_kernel_bundle_ref()
+        DVRef = _device_vector(devices)
+        ExeRef = DPCTLObjectKernelBundle_Link(
+            len(kernel_bundles), ObjRefs, DVRef
+        )
+    finally:
+        free(ObjRefs)
+        DPCTLDeviceVector_Delete(DVRef)
+    if ExeRef is NULL:
+        raise SyclKernelBundleCompilationError(
+            "Could not link the kernel bundles"
+        )
+    return SyclKernelBundle._create(ExeRef, False)
+
+
+def join(kernel_bundles):
+    """join(kernel_bundles)
+
+    Joins the device images of kernel bundles in the same state.
+
+    Args:
+        kernel_bundles (Sequence[dpctl.compiler.SyclKernelBundle]):
+            A non-empty sequence of kernel bundles in the same state.
+
+    Returns:
+        dpctl.compiler.SyclKernelBundle:
+            The kernel bundle with the device images of all given kernel
+            bundles.
+
+    Raises:
+        SyclKernelBundleCompilationError:
+            If the kernel bundles could not be joined.
+    """
+    cdef void **Refs = NULL
+    cdef DPCTLSyclInputKernelBundleRef InRef = NULL
+    cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
+    cdef DPCTLSyclKernelBundleRef ExeRef = NULL
+    cdef SyclKernelBundle first
+    cdef SyclKernelBundle kb
+    cdef size_t i
+    cdef size_t n
+    kernel_bundles = tuple(kernel_bundles)
+    if not kernel_bundles:
+        raise ValueError("join expects at least one kernel bundle")
+    if not isinstance(kernel_bundles[0], SyclKernelBundle):
+        raise TypeError(
+            "join expects SyclKernelBundle objects, got "
+            f"{type(kernel_bundles[0])}"
+        )
+    first = <SyclKernelBundle>kernel_bundles[0]
+    for b in kernel_bundles:
+        _check_state(b, first._state, "join")
+    n = len(kernel_bundles)
+    Refs = <void **>malloc(n * sizeof(void *))
+    if Refs is NULL:
+        raise MemoryError()
+    try:
+        for i in range(n):
+            kb = <SyclKernelBundle>kernel_bundles[i]
+            if first._state == _KB_STATE_INPUT:
+                Refs[i] = <void *>kb._input_ref
+            elif first._state == _KB_STATE_OBJECT:
+                Refs[i] = <void *>kb._object_ref
+            else:
+                Refs[i] = <void *>kb._kernel_bundle_ref
+        if first._state == _KB_STATE_INPUT:
+            InRef = DPCTLInputKernelBundle_Join(
+                n, <DPCTLSyclInputKernelBundleRef *>Refs
+            )
+        elif first._state == _KB_STATE_OBJECT:
+            ObjRef = DPCTLObjectKernelBundle_Join(
+                n, <DPCTLSyclObjectKernelBundleRef *>Refs
+            )
+        else:
+            ExeRef = DPCTLKernelBundle_Join(
+                n, <DPCTLSyclKernelBundleRef *>Refs
+            )
+    finally:
+        free(Refs)
+    if InRef is not NULL:
+        return SyclKernelBundle._create_input(InRef)
+    elif ObjRef is not NULL:
+        return SyclKernelBundle._create_object(ObjRef)
+    elif ExeRef is not NULL:
+        return SyclKernelBundle._create(
+            ExeRef,
+            any((<SyclKernelBundle>b)._is_sycl_source for b in kernel_bundles),
+        )
+    raise SyclKernelBundleCompilationError("Could not join the kernel bundles")

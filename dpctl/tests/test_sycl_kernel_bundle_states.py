@@ -1,0 +1,268 @@
+#                      Data Parallel Control (dpctl)
+#
+# Copyright 2026 Intel Corporation
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Defines unit test cases for kernel bundle states, kernel ids and device
+images in dpctl.compiler"""
+
+import os
+
+import pytest
+
+import dpctl
+import dpctl.compiler as dpc
+
+_STATES = ["input", "object", "executable"]
+
+_SYCL_SOURCE = """
+#include <sycl/sycl.hpp>
+
+namespace syclext = sycl::ext::oneapi::experimental;
+
+extern "C" SYCL_EXTERNAL
+SYCL_EXT_ONEAPI_FUNCTION_PROPERTY((syclext::nd_range_kernel<1>))
+void bundle_state_test_kernel(int *a) {
+    a[syclext::this_work_item::get_nd_item<1>().get_global_id(0)] = 1;
+}
+"""
+
+
+def _get_queue_or_skip():
+    try:
+        return dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+
+
+def _get_interop_bundle_or_skip(q):
+    spirv_file = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "input_files",
+        "multi_kernel.spv",
+    )
+    with open(spirv_file, "rb") as fin:
+        spirv = fin.read()
+    try:
+        return dpc.create_kernel_bundle_from_spirv(q, spirv)
+    except dpc.SyclKernelBundleCompilationError:
+        pytest.skip("Could not create kernel bundle from SPIR-V")
+
+
+def _get_kernel_ids_or_skip(q):
+    kids = dpc.get_kernel_bundle(q).get_kernel_ids()
+    if not kids and dpc.is_sycl_source_compilation_available():
+        if q.sycl_device.can_compile("sycl"):
+            # kernels built from SYCL source are registered with the runtime
+            dpc.create_kernel_bundle_from_sycl_source(q, _SYCL_SOURCE)
+            kids = dpc.get_kernel_bundle(q).get_kernel_ids()
+    if not kids:
+        pytest.skip("No kernel ids are available")
+    return kids
+
+
+def test_get_kernel_ids():
+    kids = dpc.get_kernel_ids()
+    assert isinstance(kids, tuple)
+    assert all(isinstance(kid, dpc.SyclKernelId) for kid in kids)
+
+
+def test_kernel_id_and_device_image_not_constructible():
+    with pytest.raises(TypeError):
+        dpc.SyclKernelId()
+    with pytest.raises(TypeError):
+        dpc.SyclDeviceImage()
+
+
+def test_interop_bundle_queries():
+    q = _get_queue_or_skip()
+    kb = _get_interop_bundle_or_skip(q)
+    assert kb.state == "executable"
+    assert kb.backend == q.sycl_device.backend
+    assert kb.sycl_context == q.sycl_context
+    assert kb.get_devices() == (q.sycl_device,)
+    assert kb.is_empty is False
+    assert isinstance(kb.get_kernel_ids(), tuple)
+    imgs = kb.get_device_images()
+    assert len(imgs) >= 1
+    assert all(img.state == "executable" for img in imgs)
+    assert isinstance(kb.contains_specialization_constants, bool)
+    assert isinstance(kb.native_specialization_constant, bool)
+
+
+def test_join_interop_bundles():
+    q = _get_queue_or_skip()
+    kb = _get_interop_bundle_or_skip(q)
+    joined = dpc.join([kb, kb])
+    assert joined.state == "executable"
+    assert joined.has_sycl_kernel("add")
+    assert isinstance(joined.get_sycl_kernel("add"), dpc.SyclKernel)
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_get_kernel_bundle(state):
+    q = _get_queue_or_skip()
+    kb = dpc.get_kernel_bundle(q, state=state)
+    assert isinstance(kb, dpc.SyclKernelBundle)
+    assert kb.state == state
+    assert kb.sycl_context == q.sycl_context
+    assert kb.get_devices() == (q.sycl_device,)
+    assert kb.backend == q.sycl_device.backend
+    assert isinstance(kb.is_empty, bool)
+    assert isinstance(kb.get_kernel_ids(), tuple)
+    assert len(kb.get_device_images()) >= 0
+    assert isinstance(kb.contains_specialization_constants, bool)
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_get_kernel_bundle_from_context(state):
+    q = _get_queue_or_skip()
+    ctx = q.sycl_context
+    kb = dpc.get_kernel_bundle(ctx, devices=[q.sycl_device], state=state)
+    assert kb.state == state
+    assert kb.sycl_context == ctx
+    kb = dpc.get_kernel_bundle(ctx, state=state)
+    assert set(kb.get_devices()) == set(ctx.get_devices())
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_has_kernel_bundle(state):
+    q = _get_queue_or_skip()
+    assert isinstance(dpc.has_kernel_bundle(q, state=state), bool)
+    assert dpc.has_kernel_bundle(q, kernel_ids=[], state=state)
+
+
+def test_get_kernel_bundle_no_kernel_ids():
+    q = _get_queue_or_skip()
+    kb = dpc.get_kernel_bundle(q, kernel_ids=[])
+    assert kb.is_empty
+    assert kb.get_kernel_ids() == ()
+    assert kb.get_device_images() == ()
+
+
+def test_get_kernel_bundle_invalid_args():
+    q = _get_queue_or_skip()
+    with pytest.raises(ValueError):
+        dpc.get_kernel_bundle(q, state="source")
+    with pytest.raises(ValueError):
+        dpc.has_kernel_bundle(q, state="source")
+    with pytest.raises(TypeError):
+        dpc.get_kernel_bundle(q.sycl_device)
+    with pytest.raises(TypeError):
+        dpc.get_kernel_bundle(q, devices=[q])
+    with pytest.raises(TypeError):
+        dpc.get_kernel_bundle(q, kernel_ids=["kernel"])
+
+
+def test_get_kernel_bundle_device_not_in_context():
+    q = _get_queue_or_skip()
+    other = [d for d in dpctl.get_devices() if d != q.sycl_device]
+    if not other:
+        pytest.skip("Needs a second device")
+    with pytest.raises(dpc.SyclKernelBundleCompilationError):
+        dpc.get_kernel_bundle(q.sycl_context, devices=other[:1])
+    assert not dpc.has_kernel_bundle(q.sycl_context, devices=other[:1])
+
+
+def test_compile_link_build():
+    q = _get_queue_or_skip()
+    inp = dpc.get_kernel_bundle(q, state="input")
+    obj = dpc.compile(inp)
+    assert obj.state == "object"
+    assert obj.sycl_context == q.sycl_context
+    exe = dpc.link(obj)
+    assert exe.state == "executable"
+    exe = dpc.link([obj, obj], devices=[q.sycl_device])
+    assert exe.state == "executable"
+    exe = dpc.build(inp, devices=[q.sycl_device])
+    assert exe.state == "executable"
+    assert exe.get_devices() == (q.sycl_device,)
+    obj = dpc.compile(inp, devices=q.sycl_device)
+    assert obj.get_devices() == (q.sycl_device,)
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_join(state):
+    q = _get_queue_or_skip()
+    kb = dpc.get_kernel_bundle(q, state=state)
+    joined = dpc.join([kb, kb])
+    assert joined.state == state
+    assert joined.sycl_context == q.sycl_context
+
+
+def test_wrong_state_errors():
+    q = _get_queue_or_skip()
+    inp = dpc.get_kernel_bundle(q, state="input")
+    exe = dpc.get_kernel_bundle(q)
+    with pytest.raises(ValueError):
+        dpc.compile(exe)
+    with pytest.raises(ValueError):
+        dpc.build(exe)
+    with pytest.raises(ValueError):
+        dpc.link(inp)
+    with pytest.raises(ValueError):
+        dpc.link([])
+    with pytest.raises(ValueError):
+        dpc.join([])
+    with pytest.raises(ValueError):
+        dpc.join([inp, exe])
+    with pytest.raises(TypeError):
+        dpc.join([inp, q])
+    with pytest.raises(ValueError):
+        inp.get_sycl_kernel("add")
+    assert inp.has_sycl_kernel("add") is False
+
+
+def test_kernel_ids_queries():
+    q = _get_queue_or_skip()
+    kids = _get_kernel_ids_or_skip(q)
+    kid = kids[0]
+    assert isinstance(kid.name, str) and kid.name
+    assert repr(kid) == f"<dpctl.compiler.SyclKernelId '{kid.name}'>"
+    same = dpc.get_kernel_bundle(q).get_kernel_ids()[0]
+    assert kid == same
+    assert hash(kid) == hash(same)
+    assert kid != "not a kernel id"
+    assert dpc.is_compatible(kids, q.sycl_device)
+    assert dpc.is_compatible([], q.sycl_device)
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_has_kernel(state):
+    q = _get_queue_or_skip()
+    kid = _get_kernel_ids_or_skip(q)[0]
+    kb = dpc.get_kernel_bundle(q, kernel_ids=[kid], state=state)
+    assert kb.has_kernel(kid)
+    assert kb.has_kernel(kid, q.sycl_device)
+    assert any(img.has_kernel(kid) for img in kb.get_device_images())
+    assert any(
+        img.has_kernel(kid, q.sycl_device) for img in kb.get_device_images()
+    )
+    assert dpc.has_kernel_bundle(q, kernel_ids=[kid], state=state)
+
+
+def test_get_kernel_by_id():
+    q = _get_queue_or_skip()
+    kid = _get_kernel_ids_or_skip(q)[0]
+    kb = dpc.get_kernel_bundle(q, kernel_ids=kid)
+    krn = kb.get_kernel(kid)
+    assert isinstance(krn, dpc.SyclKernel)
+    assert krn.get_function_name() == kid.name
+    assert krn.work_group_size > 0
+    inp = dpc.get_kernel_bundle(q, kernel_ids=[kid], state="input")
+    with pytest.raises(ValueError):
+        inp.get_kernel(kid)
+    assert isinstance(dpc.build(inp).get_kernel(kid), dpc.SyclKernel)
+    with pytest.raises(RuntimeError):
+        krn.get_num_args()

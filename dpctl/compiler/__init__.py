@@ -17,31 +17,52 @@
 """
 **Data Parallel Control Compiler** provides a way to create a SYCL kernel
 from either an OpenCL program represented as a string or a SPIR-V binary
-file.
+file, and to work with the kernel bundles of kernels compiled into the
+application.
 
 """
 
 from dpctl.compiler._compiler import (
     SpecializationConstant,
+    SyclDeviceImage,
     SyclKernel,
     SyclKernelBundle,
     SyclKernelBundleCompilationError,
+    SyclKernelId,
+    build,
+    compile,
     create_kernel_bundle_from_source,
     create_kernel_bundle_from_spirv,
     create_kernel_bundle_from_sycl_source,
+    get_kernel_bundle,
+    get_kernel_ids,
+    has_kernel_bundle,
+    is_compatible,
     is_sycl_source_compilation_available,
+    join,
+    link,
 )
 
 from . import utils
 
 __all__ = [
+    "build",
+    "compile",
     "create_kernel_bundle_from_source",
     "create_kernel_bundle_from_spirv",
     "create_kernel_bundle_from_sycl_source",
+    "get_kernel_bundle",
+    "get_kernel_ids",
+    "has_kernel_bundle",
+    "is_compatible",
     "is_sycl_source_compilation_available",
+    "join",
+    "link",
+    "SyclDeviceImage",
     "SyclKernel",
     "SyclKernelBundle",
     "SyclKernelBundleCompilationError",
+    "SyclKernelId",
     "SpecializationConstant",
 ]
 
