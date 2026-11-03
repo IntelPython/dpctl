@@ -51,6 +51,7 @@ add_sycl_to_target(
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_interface.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_state_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_invalid_filters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_manager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit.cpp

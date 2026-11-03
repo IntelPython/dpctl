@@ -67,6 +67,27 @@ typedef struct DPCTLOpaqueSyclKernel *DPCTLSyclKernelRef;
 typedef struct DPCTLOpaqueSyclKernelBundle *DPCTLSyclKernelBundleRef;
 
 /*!
+ * @brief Opaque pointer to a
+ * ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ *
+ */
+typedef struct DPCTLOpaqueSyclInputKernelBundle *DPCTLSyclInputKernelBundleRef;
+
+/*!
+ * @brief Opaque pointer to a
+ * ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ *
+ */
+typedef struct DPCTLOpaqueSyclObjectKernelBundle
+    *DPCTLSyclObjectKernelBundleRef;
+
+/*!
+ * @brief Opaque pointer to a ``sycl::kernel_id``
+ *
+ */
+typedef struct DPCTLOpaqueSyclKernelId *DPCTLSyclKernelIdRef;
+
+/*!
  * @brief Opaque pointer to a ``sycl::platform``
  *
  */

@@ -1,5 +1,5 @@
 //===- dpctl_sycl_kernel_bundle_interface.h - C API for
-//     sycl::kernel_bundle<sycl::bundle_state::executable>      -*-C++-*- ===//
+//     sycl::kernel_bundle and sycl::kernel_id                  -*-C++-*- ===//
 //
 //                      Data Parallel Control (dpctl)
 //
@@ -20,8 +20,8 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// This header declares a C API to create Sycl kernel bundles for OpenCL and
-/// Level Zero backends.
+/// This header declares a C API for SYCL kernel bundles in all bundle states
+/// and for kernel ids.
 ///
 //===----------------------------------------------------------------------===//
 
@@ -31,7 +31,10 @@
 #include "Support/ExternC.h"
 #include "Support/MemOwnershipAttrs.h"
 #include "dpctl_data_types.h"
+#include "dpctl_sycl_device_manager.h"
+#include "dpctl_sycl_enum_types.h"
 #include "dpctl_sycl_types.h"
+#include "dpctl_vector.h"
 
 DPCTL_C_EXTERN_C_BEGIN
 
@@ -326,5 +329,760 @@ DPCTL_API
 bool DPCTLKernelBundle_HasSyclKernel(__dpctl_keep DPCTLSyclKernelBundleRef
                                          KBRef,
                                      __dpctl_keep const char *KernelName);
+
+/**
+ * @defgroup KernelIdInterface Kernel_id class C wrapper
+ */
+
+DPCTL_DECLARE_VECTOR(KernelId)
+
+/*!
+ * @brief Returns the name of the kernel.
+ *
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @return   A new C string with the kernel name, or NULL on failure.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+__dpctl_give const char *
+DPCTLKernelId_GetName(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef);
+
+/*!
+ * @brief Checks if two kernel ids refer to the same kernel.
+ *
+ * @param    KIdRef1        First opaque pointer to a ``sycl::kernel_id``
+ * @param    KIdRef2        Second opaque pointer to a ``sycl::kernel_id``
+ * @return   True if the kernel ids are equal, else False.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+bool DPCTLKernelId_AreEq(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef1,
+                         __dpctl_keep const DPCTLSyclKernelIdRef KIdRef2);
+
+/*!
+ * @brief Returns the hash of the ``sycl::kernel_id``.
+ *
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @return   Hash value of the kernel id, 0 on failure.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+size_t DPCTLKernelId_Hash(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef);
+
+/*!
+ * @brief Returns a copy of the DPCTLSyclKernelIdRef.
+ *
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @return   A new DPCTLSyclKernelIdRef, or NULL on failure.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelIdRef
+DPCTLKernelId_Copy(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef);
+
+/*!
+ * @brief Frees the DPCTLSyclKernelIdRef pointer.
+ *
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+void DPCTLKernelId_Delete(__dpctl_take DPCTLSyclKernelIdRef KIdRef);
+
+/*!
+ * @brief Returns the ids of all kernels defined by the application.
+ *
+ * @return   A new DPCTLKernelIdVectorRef, or NULL on failure.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLKernelIdVectorRef DPCTLKernelId_GetAll(void);
+
+/*!
+ * @brief Returns True if all given kernels are compatible with the device.
+ *
+ * @param    KIdVRef        Ids of the kernels
+ * @param    DRef           Opaque pointer to a ``sycl::device``
+ * @return   True if the kernels are compatible with the device, else False.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+bool DPCTLKernelId_IsCompatible(__dpctl_keep const DPCTLKernelIdVectorRef
+                                    KIdVRef,
+                                __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns a kernel bundle in ``executable`` state with the kernels of
+ * the application compatible with the given context and devices.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   A new DPCTLSyclKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns True if DPCTLKernelBundle_CreateFromContext would succeed for
+ * the same arguments.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   True if a kernel bundle can be created, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns the context associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   A new DPCTLSyclContextRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclContextRef
+DPCTLKernelBundle_GetContext(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the devices associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   A new DPCTLDeviceVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLDeviceVectorRef
+DPCTLKernelBundle_GetDevices(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the backend of the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   A DPCTLSyclBackendType enum value, DPCTL_UNKNOWN_BACKEND on
+ * failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+DPCTLSyclBackendType
+DPCTLKernelBundle_GetBackend(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains no device images.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   True if the kernel bundle is empty, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the ids of all kernels in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   A new DPCTLKernelIdVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLKernelIdVectorRef DPCTLKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains the kernel with the given
+ * id, compatible with the given device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the kernel is in the kernel bundle, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns True if any device image in the kernel bundle uses
+ * specialization constants.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   True if the kernel bundle uses specialization constants, else
+ * False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if all specialization constants in the kernel bundle
+ * are native to the backend.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   True if all specialization constants are native, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the number of device images in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   The number of device images, 0 on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+size_t DPCTLKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the device image at the given position in the kernel
+ * bundle contains the kernel with the given id, compatible with the given
+ * device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @param    Index          Position of the device image in the kernel bundle
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the device image contains the kernel, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns a kernel bundle joining the device images of the given
+ * kernel bundles.
+ *
+ * @param    NumKBRefs      Number of kernel bundles, must be positive
+ * @param    KBRefs         Array of opaque pointers to
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @return   A new DPCTLSyclKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_Join(size_t NumKBRefs,
+                       __dpctl_keep const DPCTLSyclKernelBundleRef *KBRefs);
+
+/*!
+ * @brief Returns the kernel with the given id from the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::executable>``
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @return   A new DPCTLSyclKernelRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelRef DPCTLKernelBundle_GetKernelById(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef);
+
+/*!
+ * @brief Returns a kernel bundle in ``input`` state with the kernels of the
+ * application compatible with the given context and devices.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   A new DPCTLSyclInputKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclInputKernelBundleRef
+DPCTLInputKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns True if DPCTLInputKernelBundle_CreateFromContext would succeed
+ * for the same arguments.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   True if a kernel bundle can be created, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns a copy of the DPCTLSyclInputKernelBundleRef.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A new DPCTLSyclInputKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Copy(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Frees the DPCTLSyclInputKernelBundleRef pointer.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+void DPCTLInputKernelBundle_Delete(
+    __dpctl_take DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the context associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A new DPCTLSyclContextRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclContextRef DPCTLInputKernelBundle_GetContext(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the devices associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A new DPCTLDeviceVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLDeviceVectorRef DPCTLInputKernelBundle_GetDevices(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the backend of the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A DPCTLSyclBackendType enum value, DPCTL_UNKNOWN_BACKEND on
+ * failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+DPCTLSyclBackendType DPCTLInputKernelBundle_GetBackend(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains no device images.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   True if the kernel bundle is empty, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the ids of all kernels in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A new DPCTLKernelIdVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLKernelIdVectorRef DPCTLInputKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains the kernel with the given
+ * id, compatible with the given device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the kernel is in the kernel bundle, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns True if any device image in the kernel bundle uses
+ * specialization constants.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   True if the kernel bundle uses specialization constants, else
+ * False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if all specialization constants in the kernel bundle
+ * are native to the backend.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   True if all specialization constants are native, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the number of device images in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   The number of device images, 0 on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+size_t DPCTLInputKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the device image at the given position in the kernel
+ * bundle contains the kernel with the given id, compatible with the given
+ * device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @param    Index          Position of the device image in the kernel bundle
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the device image contains the kernel, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLInputKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns a kernel bundle joining the device images of the given
+ * kernel bundles.
+ *
+ * @param    NumKBRefs      Number of kernel bundles, must be positive
+ * @param    KBRefs         Array of opaque pointers to
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @return   A new DPCTLSyclInputKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Join(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef *KBRefs);
+
+/*!
+ * @brief Compiles a kernel bundle in ``input`` state to ``object`` state.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @param    DVRef          Devices to compile for, or NULL for the devices of
+ *                          the kernel bundle
+ * @return   A new DPCTLSyclObjectKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLInputKernelBundle_Compile(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef);
+
+/*!
+ * @brief Builds a kernel bundle in ``input`` state to ``executable`` state.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::input>``
+ * @param    DVRef          Devices to build for, or NULL for the devices of
+ *                          the kernel bundle
+ * @return   A new DPCTLSyclKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLInputKernelBundle_Build(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef);
+
+/*!
+ * @brief Returns a kernel bundle in ``object`` state with the kernels of the
+ * application compatible with the given context and devices.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   A new DPCTLSyclObjectKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclObjectKernelBundleRef
+DPCTLObjectKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns True if DPCTLObjectKernelBundle_CreateFromContext would
+ * succeed for the same arguments.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    KIdVRef        Ids of the kernels to include, or NULL for all
+ *                          kernels
+ * @return   True if a kernel bundle can be created, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef);
+
+/*!
+ * @brief Returns a copy of the DPCTLSyclObjectKernelBundleRef.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A new DPCTLSyclObjectKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Copy(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Frees the DPCTLSyclObjectKernelBundleRef pointer.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+void DPCTLObjectKernelBundle_Delete(
+    __dpctl_take DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the context associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A new DPCTLSyclContextRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclContextRef DPCTLObjectKernelBundle_GetContext(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the devices associated with the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A new DPCTLDeviceVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLDeviceVectorRef DPCTLObjectKernelBundle_GetDevices(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the backend of the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A DPCTLSyclBackendType enum value, DPCTL_UNKNOWN_BACKEND on
+ * failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+DPCTLSyclBackendType DPCTLObjectKernelBundle_GetBackend(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains no device images.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   True if the kernel bundle is empty, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the ids of all kernels in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A new DPCTLKernelIdVectorRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLKernelIdVectorRef DPCTLObjectKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the kernel bundle contains the kernel with the given
+ * id, compatible with the given device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the kernel is in the kernel bundle, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns True if any device image in the kernel bundle uses
+ * specialization constants.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   True if the kernel bundle uses specialization constants, else
+ * False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if all specialization constants in the kernel bundle
+ * are native to the backend.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   True if all specialization constants are native, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns the number of device images in the kernel bundle.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   The number of device images, 0 on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+size_t DPCTLObjectKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef);
+
+/*!
+ * @brief Returns True if the device image at the given position in the kernel
+ * bundle contains the kernel with the given id, compatible with the given
+ * device if one is passed.
+ *
+ * @param    KBRef          Opaque pointer to a
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @param    Index          Position of the device image in the kernel bundle
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the device image contains the kernel, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLObjectKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns a kernel bundle joining the device images of the given
+ * kernel bundles.
+ *
+ * @param    NumKBRefs      Number of kernel bundles, must be positive
+ * @param    KBRefs         Array of opaque pointers to
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @return   A new DPCTLSyclObjectKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Join(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef *KBRefs);
+
+/*!
+ * @brief Links kernel bundles in ``object`` state into a kernel bundle in
+ * ``executable`` state.
+ *
+ * @param    NumKBRefs      Number of kernel bundles, must be positive
+ * @param    KBRefs         Array of opaque pointers to
+ *                          ``sycl::kernel_bundle<sycl::bundle_state::object>``
+ * @param    DVRef          Devices to link for, or NULL for the devices of
+ *                          the kernel bundles
+ * @return   A new DPCTLSyclKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLObjectKernelBundle_Link(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef *KBRefs,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef);
 
 DPCTL_C_EXTERN_C_END
