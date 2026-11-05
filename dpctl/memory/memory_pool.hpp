@@ -33,6 +33,7 @@
 #include <set>
 #include <sycl/sycl.hpp>
 #include <utility>
+#include <vector>
 
 namespace dpctl
 {
@@ -52,6 +53,9 @@ public:
         // neighbours within the same USM allocation
         Block *prev;
         Block *next;
+        // events of work that may use the block
+        std::vector<sycl::event> uses{};
+        std::size_t prune_at = 8;
     };
 
     MemoryPool(const sycl::context &ctx,
@@ -69,13 +73,26 @@ public:
      */
     Block *allocate(std::size_t nbytes) noexcept;
 
-    /*! @brief Returns a block from `allocate` to the pool. No work may be
-     * pending on it.
+    /*! @brief Returns a block from `allocate` to the pool. It is reused once
+     * the uses recorded for it have completed. No other work may be pending
+     * on it.
      */
     void release(Block *block) noexcept;
 
-    /*! @brief Frees the USM allocations that have no block in use */
+    /*! @brief Records that the work behind `e` may use `block`, which must be
+     * in use. Returns false if it could not be recorded.
+     */
+    bool record_use(Block *block, const sycl::event &e) noexcept;
+
+    /*! @brief Frees the USM allocations that have no block in use or waiting
+     * for its uses to complete
+     */
     void empty_cache() noexcept;
+
+    /*! @brief Waits for the uses of the released blocks to complete. Expects
+     * the caller not to hold the GIL.
+     */
+    void wait_for_released() noexcept;
 
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;
@@ -100,6 +117,8 @@ private:
     std::mutex mutex_;
     FreeBlocks free_small_;
     FreeBlocks free_large_;
+    // released blocks waiting for their uses to complete, oldest first
+    std::vector<Block *> released_;
     // bytes in the USM allocations made by the pool and not freed
     std::size_t reserved_ = 0;
 
@@ -109,6 +128,8 @@ private:
     }
     Block *take_free(std::size_t size, bool small);
     void split(Block *block, std::size_t size);
+    void *make_free(Block *block);
+    void reuse_released(bool all, std::vector<void *> &to_free);
     char *sycl_malloc(std::size_t nbytes) noexcept;
     void sycl_free(void *ptr) noexcept;
 };
@@ -122,6 +143,11 @@ public:
     }
 
     void operator()(void *) const noexcept { pool_->release(block_); }
+
+    bool record_use(const sycl::event &e) const noexcept
+    {
+        return pool_->record_use(block_, e);
+    }
 
 private:
     std::shared_ptr<MemoryPool> pool_;

@@ -24,6 +24,7 @@
 ///
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <iostream>
@@ -62,31 +63,68 @@ std::size_t round_up(std::size_t n, std::size_t step)
     return n + (step - rem);
 }
 
+bool is_complete(const sycl::event &e) noexcept
+{
+    try {
+        return e.get_info<sycl::info::event::command_execution_status>() ==
+               sycl::info::event_command_status::complete;
+    } catch (...) {
+        // no evidence that the work is done with the block
+        return false;
+    }
+}
+
+void drop_completed(std::vector<sycl::event> &uses) noexcept
+{
+    uses.erase(std::remove_if(uses.begin(), uses.end(), is_complete),
+               uses.end());
+}
+
+// frees `ptr` now if it cannot be added to `to_free`
+void add_to_free(std::vector<void *> &to_free,
+                 void *ptr,
+                 const sycl::context &ctx) noexcept
+{
+    try {
+        to_free.push_back(ptr);
+    } catch (...) {
+        try {
+            sycl::free(ptr, ctx);
+        } catch (...) {
+        }
+    }
+}
+
 } // namespace
 
 MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
 {
-    if (nbytes == 0) {
+    const std::size_t size = round_up(nbytes, block_granularity);
+    if (size == 0) {
         return nullptr;
     }
+    const bool small = size <= small_block_limit;
 
-    const bool caching = MemoryPoolRegistry::get_cache_limit() > 0;
-    std::size_t size = nbytes;
-    bool small = false;
-
-    if (caching) {
-        size = round_up(nbytes, block_granularity);
-        if (size == 0) {
-            return nullptr;
-        }
-        small = size <= small_block_limit;
-
+    std::vector<void *> to_free;
+    Block *block = nullptr;
+    {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (Block *block = take_free(size, small)) {
+        reuse_released(false, to_free);
+        block = take_free(size, small);
+        if (!block && !released_.empty()) {
+            reuse_released(true, to_free);
+            block = take_free(size, small);
+        }
+        if (block) {
             split(block, size);
             MemoryPoolRegistry::add_used(block->size);
-            return block;
         }
+    }
+    for (void *ptr : to_free) {
+        sycl_free(ptr);
+    }
+    if (block) {
+        return block;
     }
 
     const std::size_t alloc_size = small ? small_allocation_size : size;
@@ -94,7 +132,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
     if (!ptr) {
         return nullptr;
     }
-    Block *block = new (std::nothrow)
+    block = new (std::nothrow)
         Block{ptr, alloc_size, false, small, nullptr, nullptr};
     if (!block) {
         sycl_free(ptr);
@@ -103,9 +141,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
     {
         std::lock_guard<std::mutex> lock(mutex_);
         reserved_ += alloc_size;
-        if (caching) {
-            split(block, size);
-        }
+        split(block, size);
     }
     MemoryPoolRegistry::add_used(block->size);
     return block;
@@ -113,54 +149,45 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
 
 void MemoryPool::release(Block *block) noexcept
 {
-    void *to_free = nullptr;
+    std::vector<void *> to_free;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        FreeBlocks &free_set = free_blocks(block->small);
-
         MemoryPoolRegistry::remove_used(block->size);
-        MemoryPoolRegistry::add_cached(block->size);
-        block->free = true;
 
-        if (Block *prev = block->prev; prev && prev->free) {
-            free_set.erase(prev);
-            prev->size += block->size;
-            prev->next = block->next;
-            if (block->next) {
-                block->next->prev = prev;
+        drop_completed(block->uses);
+        if (block->uses.empty()) {
+            if (void *ptr = make_free(block)) {
+                add_to_free(to_free, ptr, ctx_);
             }
-            delete block;
-            block = prev;
-        }
-        if (Block *next = block->next; next && next->free) {
-            free_set.erase(next);
-            block->size += next->size;
-            block->next = next->next;
-            if (next->next) {
-                next->next->prev = block;
-            }
-            delete next;
-        }
-
-        const bool whole = !block->prev && !block->next;
-        if (whole && MemoryPoolRegistry::cache_exceeded()) {
-            MemoryPoolRegistry::remove_cached(block->size);
-            reserved_ -= block->size;
-            to_free = block->ptr;
-            delete block;
         }
         else {
             try {
-                free_set.insert(block);
+                released_.push_back(block);
+                MemoryPoolRegistry::add_pending(block->size);
             } catch (...) {
-                // leaked, never merged with its neighbours again
-                block->free = false;
-                MemoryPoolRegistry::remove_cached(block->size);
+                // leaked, as its uses may not have completed
             }
         }
+        reuse_released(false, to_free);
     }
-    if (to_free) {
-        sycl_free(to_free);
+    for (void *ptr : to_free) {
+        sycl_free(ptr);
+    }
+}
+
+bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
+{
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<sycl::event> &uses = block->uses;
+        if (uses.size() >= block->prune_at) {
+            drop_completed(uses);
+            block->prune_at = std::max<std::size_t>(8, 2 * uses.size());
+        }
+        uses.push_back(e);
+        return true;
+    } catch (...) {
+        return false;
     }
 }
 
@@ -169,6 +196,7 @@ void MemoryPool::empty_cache() noexcept
     std::vector<void *> to_free;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        reuse_released(true, to_free);
         for (FreeBlocks *free_set : {&free_small_, &free_large_}) {
             for (auto it = free_set->begin(); it != free_set->end();) {
                 Block *block = *it;
@@ -176,14 +204,10 @@ void MemoryPool::empty_cache() noexcept
                     ++it;
                     continue;
                 }
-                try {
-                    to_free.push_back(block->ptr);
-                } catch (...) {
-                    break;
-                }
                 MemoryPoolRegistry::remove_cached(block->size);
                 reserved_ -= block->size;
                 it = free_set->erase(it);
+                add_to_free(to_free, block->ptr, ctx_);
                 delete block;
             }
         }
@@ -193,10 +217,100 @@ void MemoryPool::empty_cache() noexcept
     }
 }
 
+void MemoryPool::wait_for_released() noexcept
+{
+    std::vector<sycl::event> uses;
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const Block *block : released_) {
+            uses.insert(uses.end(), block->uses.begin(), block->uses.end());
+        }
+    } catch (...) {
+        return;
+    }
+    for (sycl::event &e : uses) {
+        try {
+            e.wait();
+        } catch (...) {
+            // the block stays released until the event reports complete
+        }
+    }
+}
+
 bool MemoryPool::unused() noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
     return reserved_ == 0;
+}
+
+// expects mutex_ to be held; returns the USM allocation to free, if any
+void *MemoryPool::make_free(Block *block)
+{
+    FreeBlocks &free_set = free_blocks(block->small);
+
+    MemoryPoolRegistry::add_cached(block->size);
+    block->free = true;
+
+    if (Block *prev = block->prev; prev && prev->free) {
+        free_set.erase(prev);
+        prev->size += block->size;
+        prev->next = block->next;
+        if (block->next) {
+            block->next->prev = prev;
+        }
+        delete block;
+        block = prev;
+    }
+    if (Block *next = block->next; next && next->free) {
+        free_set.erase(next);
+        block->size += next->size;
+        block->next = next->next;
+        if (next->next) {
+            next->next->prev = block;
+        }
+        delete next;
+    }
+
+    const bool whole = !block->prev && !block->next;
+    if (whole && MemoryPoolRegistry::cache_exceeded()) {
+        MemoryPoolRegistry::remove_cached(block->size);
+        reserved_ -= block->size;
+        void *ptr = block->ptr;
+        delete block;
+        return ptr;
+    }
+    try {
+        free_set.insert(block);
+    } catch (...) {
+        // leaked, never merged with its neighbours again
+        block->free = false;
+        MemoryPoolRegistry::remove_cached(block->size);
+    }
+    return nullptr;
+}
+
+// expects mutex_ to be held; makes the released blocks whose uses have
+// completed free, stopping at the first that is still in use unless `all`
+void MemoryPool::reuse_released(bool all, std::vector<void *> &to_free)
+{
+    std::size_t kept = 0;
+    bool stopped = false;
+    for (Block *block : released_) {
+        if (!stopped) {
+            drop_completed(block->uses);
+        }
+        if (!stopped && block->uses.empty()) {
+            MemoryPoolRegistry::remove_pending(block->size);
+            if (void *ptr = make_free(block)) {
+                add_to_free(to_free, ptr, ctx_);
+            }
+        }
+        else {
+            stopped = !all;
+            released_[kept++] = block;
+        }
+    }
+    released_.resize(kept);
 }
 
 // expects mutex_ to be held

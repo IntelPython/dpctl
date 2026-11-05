@@ -148,6 +148,19 @@ API for :c:struct:`PySyclQueueObject`
     or on one draining the completed releases. Calling the function does not
     require the GIL.
 
+.. c:function:: int SyclQueue_SubmitKeepAliveMarker(DPCTLSyclQueueRef QRef, DPCTLSyclEventRef *depERefs, size_t nDepERefs, DPCTLSyclEventRef markerERef)
+
+    :param QRef: queue running the work that uses pooled allocations
+    :param depERefs: array of events for that work
+    :param nDepERefs: number of events in ``depERefs``
+    :param markerERef: existing event the marker event is assigned to
+    :returns: 0 on success, and 1 on failure.
+
+    Submits an empty kernel to ``QRef`` after ``depERefs`` and assigns its event
+    to the ``sycl::event`` behind ``markerERef``, for passing to
+    :c:func:`Memory_PoolRecordUse`. Calling the function does not require the
+    GIL.
+
 API for :c:struct:`PySyclEventObject`
 -------------------------------------
 
@@ -233,6 +246,21 @@ Memory pool API
 
     Deletes the opaque pointer. The USM allocation returns to the pool once nothing else
     owns it, so no work may still be using it.
+
+.. c:function:: int Memory_PoolOwns(void *opaque)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :returns: 1 if the allocation comes from the memory pool, and 0 otherwise.
+
+.. c:function:: int Memory_PoolRecordUse(void *opaque, DPCTLSyclEventRef ERef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param ERef: Event of work that may use the allocation
+    :returns: 1 if the use was recorded, and 0 if the allocation is not from the
+        memory pool or the use could not be recorded.
+
+    Once released, the allocation is not reused before the work behind ``ERef``
+    has completed, so the owner need not be kept alive for that work.
 
 .. c:function:: void Memory_PoolEmptyCache(void)
 

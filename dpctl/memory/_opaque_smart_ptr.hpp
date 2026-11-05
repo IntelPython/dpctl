@@ -118,9 +118,34 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
         return nullptr;
     }
 
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    if (!q) {
+        return nullptr;
+    }
+
+    if (dpctl::memory::MemoryPoolRegistry::get_cache_limit() == 0) {
+        // not caching, so allocated outside the pool
+        void *ptr = nullptr;
+        try {
+            ptr = sycl::malloc(nbytes, *q, usm_kind);
+        } catch (...) {
+            return nullptr;
+        }
+        if (!ptr) {
+            return nullptr;
+        }
+        try {
+            // the allocation is freed if either of these throws
+            std::shared_ptr<void> owner(ptr, detail::USMDeleter(*q));
+            return reinterpret_cast<void *>(
+                new std::shared_ptr<void>(std::move(owner)));
+        } catch (...) {
+            return nullptr;
+        }
+    }
+
     std::shared_ptr<dpctl::memory::MemoryPool> pool;
     try {
-        const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
         pool = dpctl::memory::MemoryPoolRegistry::get_pool(
             q->get_context(), q->get_device(), usm_kind);
     } catch (...) {
@@ -142,9 +167,37 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
     }
 }
 
+/*! @brief Whether the allocation owned by `opaque_ptr` comes from a pool */
+bool OpaqueSmartPtr_IsPooled(void *opaque_ptr) noexcept
+{
+    auto sptr = reinterpret_cast<std::shared_ptr<void> *>(opaque_ptr);
+    return std::get_deleter<dpctl::memory::USMPoolDeleter>(*sptr) != nullptr;
+}
+
+/*! @brief Records that the work behind `ERef` may use the pooled allocation
+ * owned by `opaque_ptr`, which is then not reused before it completes.
+ * Returns false if the allocation is not pooled or the use could not be
+ * recorded.
+ */
+bool OpaqueSmartPtr_RecordUse(void *opaque_ptr, DPCTLSyclEventRef ERef) noexcept
+{
+    auto sptr = reinterpret_cast<std::shared_ptr<void> *>(opaque_ptr);
+    const sycl::event *e = dpctl::syclinterface::unwrap<sycl::event>(ERef);
+    auto deleter = std::get_deleter<dpctl::memory::USMPoolDeleter>(*sptr);
+    if (!deleter || !e) {
+        return false;
+    }
+    return deleter->record_use(*e);
+}
+
 void MemoryPool_EmptyCache() noexcept
 {
     dpctl::memory::MemoryPoolRegistry::empty_cache();
+}
+
+void MemoryPool_WaitForReleased() noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::wait_for_released();
 }
 
 void MemoryPool_Shutdown() noexcept
@@ -165,6 +218,11 @@ void MemoryPool_SetCacheLimit(std::size_t nbytes) noexcept
 std::size_t MemoryPool_UsedBytes() noexcept
 {
     return dpctl::memory::MemoryPoolRegistry::used_bytes();
+}
+
+std::size_t MemoryPool_PendingBytes() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::pending_bytes();
 }
 
 std::size_t MemoryPool_CachedBytes() noexcept
