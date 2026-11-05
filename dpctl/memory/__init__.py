@@ -44,6 +44,7 @@ from ._memory import (
     get_cache_limit,
     get_max_split_size,
     get_pool_stats,
+    reset_peak_pool_stats,
     set_cache_limit,
     set_max_split_size,
 )
@@ -65,4 +66,5 @@ __all__ = [
     "get_max_split_size",
     "set_max_split_size",
     "get_pool_stats",
+    "reset_peak_pool_stats",
 ]

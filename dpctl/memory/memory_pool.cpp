@@ -117,7 +117,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
         }
         if (block) {
             split(block, size);
-            MemoryPoolRegistry::add_used(block->size);
+            add_used(block->size);
         }
     }
     for (void *ptr : to_free) {
@@ -129,21 +129,23 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
 
     const std::size_t alloc_size = small ? small_allocation_size : size;
     char *ptr = sycl_malloc(alloc_size);
-    if (!ptr) {
-        return nullptr;
+    if (ptr) {
+        block = new (std::nothrow)
+            Block{ptr, alloc_size, false, small, nullptr, nullptr};
+        if (!block) {
+            sycl_free(ptr);
+        }
     }
-    block = new (std::nothrow)
-        Block{ptr, alloc_size, false, small, nullptr, nullptr};
+
+    std::lock_guard<std::mutex> lock(mutex_);
     if (!block) {
-        sycl_free(ptr);
+        ++stats_.failed_allocations;
+        MemoryPoolRegistry::count_failed_allocation();
         return nullptr;
     }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        reserved_ += alloc_size;
-        split(block, size);
-    }
-    MemoryPoolRegistry::add_used(block->size);
+    add_reserved(alloc_size);
+    split(block, size);
+    add_used(block->size);
     return block;
 }
 
@@ -152,7 +154,7 @@ void MemoryPool::release(Block *block) noexcept
     std::vector<void *> to_free;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        MemoryPoolRegistry::remove_used(block->size);
+        remove_used(block->size);
 
         drop_completed(block->uses);
         if (block->uses.empty()) {
@@ -163,7 +165,7 @@ void MemoryPool::release(Block *block) noexcept
         else {
             try {
                 released_.push_back(block);
-                MemoryPoolRegistry::add_pending(block->size);
+                add_pending(block->size);
             } catch (...) {
                 // leaked, as its uses may not have completed
             }
@@ -204,8 +206,8 @@ void MemoryPool::empty_cache() noexcept
                     ++it;
                     continue;
                 }
-                MemoryPoolRegistry::remove_cached(block->size);
-                reserved_ -= block->size;
+                remove_cached(block->size);
+                remove_reserved(block->size);
                 it = free_set->erase(it);
                 add_to_free(to_free, block->ptr, ctx_);
                 delete block;
@@ -237,10 +239,81 @@ void MemoryPool::wait_for_released() noexcept
     }
 }
 
+MemoryPoolStats MemoryPool::stats() noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    MemoryPoolStats stats = stats_;
+    stats.free_blocks = free_small_.size() + free_large_.size();
+    return stats;
+}
+
+void MemoryPool::reset_peak_stats() noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    stats_.peak_used_bytes = stats_.used_bytes;
+    stats_.peak_reserved_bytes = stats_.reserved_bytes;
+}
+
+void MemoryPool::add_used(std::size_t nbytes)
+{
+    stats_.used_bytes += nbytes;
+    stats_.peak_used_bytes =
+        std::max(stats_.peak_used_bytes, stats_.used_bytes);
+    MemoryPoolRegistry::add_used(nbytes);
+}
+
+void MemoryPool::remove_used(std::size_t nbytes)
+{
+    stats_.used_bytes -= nbytes;
+    MemoryPoolRegistry::remove_used(nbytes);
+}
+
+void MemoryPool::add_pending(std::size_t nbytes)
+{
+    stats_.pending_bytes += nbytes;
+    MemoryPoolRegistry::add_pending(nbytes);
+}
+
+void MemoryPool::remove_pending(std::size_t nbytes)
+{
+    stats_.pending_bytes -= nbytes;
+    MemoryPoolRegistry::remove_pending(nbytes);
+}
+
+void MemoryPool::add_cached(std::size_t nbytes)
+{
+    stats_.cached_bytes += nbytes;
+    MemoryPoolRegistry::add_cached(nbytes);
+}
+
+void MemoryPool::remove_cached(std::size_t nbytes)
+{
+    stats_.cached_bytes -= nbytes;
+    MemoryPoolRegistry::remove_cached(nbytes);
+}
+
+// counts a USM allocation made
+void MemoryPool::add_reserved(std::size_t nbytes)
+{
+    stats_.reserved_bytes += nbytes;
+    stats_.peak_reserved_bytes =
+        std::max(stats_.peak_reserved_bytes, stats_.reserved_bytes);
+    ++stats_.allocations;
+    MemoryPoolRegistry::add_reserved(nbytes);
+}
+
+// counts a USM allocation about to be freed
+void MemoryPool::remove_reserved(std::size_t nbytes)
+{
+    stats_.reserved_bytes -= nbytes;
+    ++stats_.frees;
+    MemoryPoolRegistry::remove_reserved(nbytes);
+}
+
 bool MemoryPool::unused() noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return reserved_ == 0;
+    return stats_.reserved_bytes == 0;
 }
 
 // expects mutex_ to be held; returns the USM allocation to free, if any
@@ -248,7 +321,7 @@ void *MemoryPool::make_free(Block *block)
 {
     FreeBlocks &free_set = free_blocks(block->small);
 
-    MemoryPoolRegistry::add_cached(block->size);
+    add_cached(block->size);
     block->free = true;
 
     if (Block *prev = block->prev; prev && prev->free) {
@@ -273,8 +346,8 @@ void *MemoryPool::make_free(Block *block)
 
     const bool whole = !block->prev && !block->next;
     if (whole && MemoryPoolRegistry::cache_exceeded()) {
-        MemoryPoolRegistry::remove_cached(block->size);
-        reserved_ -= block->size;
+        remove_cached(block->size);
+        remove_reserved(block->size);
         void *ptr = block->ptr;
         delete block;
         return ptr;
@@ -284,7 +357,7 @@ void *MemoryPool::make_free(Block *block)
     } catch (...) {
         // leaked, never merged with its neighbours again
         block->free = false;
-        MemoryPoolRegistry::remove_cached(block->size);
+        remove_cached(block->size);
     }
     return nullptr;
 }
@@ -300,7 +373,7 @@ void MemoryPool::reuse_released(bool all, std::vector<void *> &to_free)
             drop_completed(block->uses);
         }
         if (!stopped && block->uses.empty()) {
-            MemoryPoolRegistry::remove_pending(block->size);
+            remove_pending(block->size);
             if (void *ptr = make_free(block)) {
                 add_to_free(to_free, ptr, ctx_);
             }
@@ -334,7 +407,7 @@ MemoryPool::Block *MemoryPool::take_free(std::size_t size, bool small)
     }
     free_set.erase(it);
     block->free = false;
-    MemoryPoolRegistry::remove_cached(block->size);
+    remove_cached(block->size);
     return block;
 }
 
@@ -363,7 +436,7 @@ void MemoryPool::split(Block *block, std::size_t size)
     }
     block->next = rest;
     block->size = size;
-    MemoryPoolRegistry::add_cached(rem);
+    add_cached(rem);
 }
 
 char *MemoryPool::sycl_malloc(std::size_t nbytes) noexcept

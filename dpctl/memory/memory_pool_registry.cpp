@@ -93,6 +93,12 @@ struct RegistryState
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
+    std::atomic<std::size_t> reserved{0};
+    std::atomic<std::size_t> peak_used{0};
+    std::atomic<std::size_t> peak_reserved{0};
+    std::atomic<std::size_t> allocations{0};
+    std::atomic<std::size_t> frees{0};
+    std::atomic<std::size_t> failed_allocations{0};
     std::atomic<bool> shut_down{false};
 };
 
@@ -102,6 +108,13 @@ RegistryState &get_state()
 {
     static RegistryState *state = new RegistryState;
     return *state;
+}
+
+void raise_peak(std::atomic<std::size_t> &peak, std::size_t value) noexcept
+{
+    std::size_t current = peak.load();
+    while (current < value && !peak.compare_exchange_weak(current, value)) {
+    }
 }
 
 std::vector<std::shared_ptr<MemoryPool>> all_pools()
@@ -221,19 +234,61 @@ void MemoryPoolRegistry::set_max_split_size(std::size_t nbytes) noexcept
     get_state().max_split_size.store(nbytes);
 }
 
-std::size_t MemoryPoolRegistry::used_bytes() noexcept
+MemoryPoolStats MemoryPoolRegistry::total_stats() noexcept
 {
-    return get_state().used.load();
+    auto &state = get_state();
+    MemoryPoolStats stats;
+    stats.used_bytes = state.used.load();
+    stats.pending_bytes = state.pending.load();
+    stats.cached_bytes = state.cached.load();
+    stats.reserved_bytes = state.reserved.load();
+    stats.peak_used_bytes = state.peak_used.load();
+    stats.peak_reserved_bytes = state.peak_reserved.load();
+    stats.allocations = state.allocations.load();
+    stats.frees = state.frees.load();
+    stats.failed_allocations = state.failed_allocations.load();
+    try {
+        for (const auto &pool : all_pools()) {
+            stats.free_blocks += pool->stats().free_blocks;
+        }
+    } catch (...) {
+    }
+    return stats;
 }
 
-std::size_t MemoryPoolRegistry::pending_bytes() noexcept
+bool MemoryPoolRegistry::pool_stats(const sycl::context &ctx,
+                                    const sycl::device &dev,
+                                    sycl::usm::alloc kind,
+                                    MemoryPoolStats &stats) noexcept
 {
-    return get_state().pending.load();
+    auto &state = get_state();
+    std::shared_ptr<MemoryPool> pool;
+    try {
+        PoolKey key{ctx, dev, kind};
+        std::lock_guard<std::mutex> lock(state.mutex);
+        auto it = state.pools.find(key);
+        if (it == state.pools.end()) {
+            return false;
+        }
+        pool = it->second;
+    } catch (...) {
+        return false;
+    }
+    stats = pool->stats();
+    return true;
 }
 
-std::size_t MemoryPoolRegistry::cached_bytes() noexcept
+void MemoryPoolRegistry::reset_peak_stats() noexcept
 {
-    return get_state().cached.load();
+    auto &state = get_state();
+    state.peak_used.store(state.used.load());
+    state.peak_reserved.store(state.reserved.load());
+    try {
+        for (const auto &pool : all_pools()) {
+            pool->reset_peak_stats();
+        }
+    } catch (...) {
+    }
 }
 
 bool MemoryPoolRegistry::cache_exceeded() noexcept
@@ -254,7 +309,8 @@ void MemoryPoolRegistry::remove_cached(std::size_t nbytes) noexcept
 
 void MemoryPoolRegistry::add_used(std::size_t nbytes) noexcept
 {
-    get_state().used.fetch_add(nbytes);
+    auto &state = get_state();
+    raise_peak(state.peak_used, state.used.fetch_add(nbytes) + nbytes);
 }
 
 void MemoryPoolRegistry::remove_used(std::size_t nbytes) noexcept
@@ -270,6 +326,25 @@ void MemoryPoolRegistry::add_pending(std::size_t nbytes) noexcept
 void MemoryPoolRegistry::remove_pending(std::size_t nbytes) noexcept
 {
     get_state().pending.fetch_sub(nbytes);
+}
+
+void MemoryPoolRegistry::add_reserved(std::size_t nbytes) noexcept
+{
+    auto &state = get_state();
+    raise_peak(state.peak_reserved, state.reserved.fetch_add(nbytes) + nbytes);
+    state.allocations.fetch_add(1);
+}
+
+void MemoryPoolRegistry::remove_reserved(std::size_t nbytes) noexcept
+{
+    auto &state = get_state();
+    state.reserved.fetch_sub(nbytes);
+    state.frees.fetch_add(1);
+}
+
+void MemoryPoolRegistry::count_failed_allocation() noexcept
+{
+    get_state().failed_allocations.fetch_add(1);
 }
 
 } // namespace memory

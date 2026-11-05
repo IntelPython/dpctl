@@ -69,6 +69,23 @@ private:
     ::sycl::context _context;
 };
 
+bool to_usm_alloc(DPCTLSyclUSMType kind, sycl::usm::alloc &usm_kind) noexcept
+{
+    switch (kind) {
+    case DPCTL_USM_DEVICE:
+        usm_kind = sycl::usm::alloc::device;
+        return true;
+    case DPCTL_USM_SHARED:
+        usm_kind = sycl::usm::alloc::shared;
+        return true;
+    case DPCTL_USM_HOST:
+        usm_kind = sycl::usm::alloc::host;
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace detail
 
 void *OpaqueSmartPtr_Make(void *usm_ptr, const sycl::queue &q)
@@ -104,17 +121,7 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
     }
 
     sycl::usm::alloc usm_kind;
-    switch (kind) {
-    case DPCTL_USM_DEVICE:
-        usm_kind = sycl::usm::alloc::device;
-        break;
-    case DPCTL_USM_SHARED:
-        usm_kind = sycl::usm::alloc::shared;
-        break;
-    case DPCTL_USM_HOST:
-        usm_kind = sycl::usm::alloc::host;
-        break;
-    default:
+    if (!detail::to_usm_alloc(kind, usm_kind)) {
         return nullptr;
     }
 
@@ -200,6 +207,36 @@ void MemoryPool_WaitForReleased() noexcept
     dpctl::memory::MemoryPoolRegistry::wait_for_released();
 }
 
+void MemoryPool_GetStats(dpctl::memory::MemoryPoolStats *stats) noexcept
+{
+    *stats = dpctl::memory::MemoryPoolRegistry::total_stats();
+}
+
+/*! @brief Sets `*stats` to the stats of the pool for the queue's context and
+ * device and `kind`, or to zeros if there is no such pool.
+ */
+void MemoryPool_GetPoolStats(DPCTLSyclQueueRef QRef,
+                             DPCTLSyclUSMType kind,
+                             dpctl::memory::MemoryPoolStats *stats) noexcept
+{
+    *stats = dpctl::memory::MemoryPoolStats{};
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    sycl::usm::alloc usm_kind;
+    if (!q || !detail::to_usm_alloc(kind, usm_kind)) {
+        return;
+    }
+    try {
+        dpctl::memory::MemoryPoolRegistry::pool_stats(
+            q->get_context(), q->get_device(), usm_kind, *stats);
+    } catch (...) {
+    }
+}
+
+void MemoryPool_ResetPeakStats() noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::reset_peak_stats();
+}
+
 void MemoryPool_Shutdown() noexcept
 {
     dpctl::memory::MemoryPoolRegistry::shutdown();
@@ -223,21 +260,6 @@ std::size_t MemoryPool_GetMaxSplitSize() noexcept
 void MemoryPool_SetMaxSplitSize(std::size_t nbytes) noexcept
 {
     dpctl::memory::MemoryPoolRegistry::set_max_split_size(nbytes);
-}
-
-std::size_t MemoryPool_UsedBytes() noexcept
-{
-    return dpctl::memory::MemoryPoolRegistry::used_bytes();
-}
-
-std::size_t MemoryPool_PendingBytes() noexcept
-{
-    return dpctl::memory::MemoryPoolRegistry::pending_bytes();
-}
-
-std::size_t MemoryPool_CachedBytes() noexcept
-{
-    return dpctl::memory::MemoryPoolRegistry::cached_bytes();
 }
 
 std::size_t MemoryPool_Count() noexcept
