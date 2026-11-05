@@ -1109,8 +1109,9 @@ protected:
  * destroyed, which must not happen before the work using it completes. See
  * `dpctl::utils::keep_usm_alive`.
  *
- * Needs the GIL only if dpctl's C-API is not initialized yet. Throws
- * `std::bad_alloc` if the memory could not be allocated.
+ * Needs the GIL only if dpctl's C-API is not initialized yet. Waits for the
+ * blocks released to the pool while in use only when called without the GIL.
+ * Throws `std::bad_alloc` if the memory could not be allocated.
  */
 inline std::shared_ptr<void>
 pool_allocate(std::size_t nbytes, sycl::usm::alloc kind, const sycl::queue &q)

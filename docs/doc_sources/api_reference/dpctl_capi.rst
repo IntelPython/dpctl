@@ -235,6 +235,10 @@ Memory pool API
         the memory pool of :py:mod:`dpctl.memory`, or a `nullptr` if it could not be allocated.
         Does not need the GIL.
 
+    If the allocation fails, the pool's cache is emptied and the allocation tried again. Called
+    without the GIL, it then also waits for the blocks released to the pool while work may still
+    use them, and tries again after each wait.
+
 .. c:function:: DPCTLSyclUSMRef Memory_PoolGetPointer(void *opaque)
 
     :param opaque: Opaque pointer returned by :c:func:`Memory_PoolAllocate`

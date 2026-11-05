@@ -251,19 +251,29 @@ public:
     }
 
     /*!
-     * @brief Copy the events that the releases on the list are held for.
+     * @brief Copy the events of the first `max_items` releases on the list
+     * that have not come due.
      *
      * Misses the items a concurrent `collect_due` has taken off the list.
+     *
+     * @return The number of releases whose events were copied.
      */
-    std::vector<sycl::event> held_events()
+    std::size_t events_not_due(std::size_t max_items,
+                               std::vector<sycl::event> &events)
     {
-        std::vector<sycl::event> events;
+        std::size_t n = 0;
         std::lock_guard<std::mutex> lock(mutex_);
         for (const Item &item : deferred_) {
-            events.insert(events.end(), item.depends.begin(),
-                          item.depends.end());
+            if (n == max_items) {
+                break;
+            }
+            if (!is_complete(item)) {
+                events.insert(events.end(), item.depends.begin(),
+                              item.depends.end());
+                ++n;
+            }
         }
-        return events;
+        return n;
     }
 
     /*!

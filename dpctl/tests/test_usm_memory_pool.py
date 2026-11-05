@@ -281,12 +281,12 @@ def test_set_cache_limit_validation():
         dpm.set_cache_limit("1")
 
 
-def _long_work(queue, m):
+def _long_work(queue, m, count=8):
     """Submits work on ``m`` that outlasts the keep-alive kernel."""
     # compiles the keep-alive kernel
     queue.keep_args_alive(()).wait()
     ev = None
-    for _ in range(8):
+    for _ in range(count):
         ev = queue.memset_async(m, 0, m.nbytes, [ev] if ev else [])
     return ev
 
@@ -368,6 +368,19 @@ def test_failed_allocation_releases_held_objects(queue):
         assert dpm.get_pool_stats()["num_failed_allocations"] > failed
     finally:
         _start_deferred_release_watcher()
+
+
+def test_failed_allocation_waits_for_released_blocks(queue, caching):
+    n = 40 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    gate = queue.keep_args_alive((m,), [_long_work(queue, m, 32)])
+    del m
+    assert dpm.get_pool_stats(queue, "device")["pending_bytes"] >= n
+    with pytest.raises(dpm.USMAllocationError):
+        dpm.MemoryUSMDevice(1 << 62, queue=queue)
+    assert gate.execution_status == dpctl.event_status_type.complete
+    assert dpm.get_pool_stats(queue, "device")["pending_bytes"] == 0
 
 
 def _run_python(script, env=None):

@@ -99,6 +99,11 @@ __all__ = [
 
 include "_sycl_usm_array_interface_utils.pxi"
 
+cdef extern from "Python.h":
+    # safe to call without the GIL
+    int PyGILState_Check() nogil
+
+
 cdef extern from "memory_pool.hpp" namespace "dpctl::memory":
     cdef struct MemoryPoolStats:
         size_t used_bytes
@@ -121,13 +126,15 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_ResetPeakStats() nogil
     void * OpaqueSmartPtr_Make(void *, DPCTLSyclQueueRef) nogil
     void * OpaqueSmartPtr_Allocate(size_t, _usm_type, DPCTLSyclQueueRef) nogil
+    void * OpaqueSmartPtr_AllocateAfterReleased(
+        size_t, _usm_type, DPCTLSyclQueueRef
+    ) nogil
     void * OpaqueSmartPtr_Copy(void *) nogil
     void OpaqueSmartPtr_Delete(void *) nogil
     void * OpaqueSmartPtr_Get(void *) nogil
     bint OpaqueSmartPtr_IsPooled(void *) nogil
     bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
     void MemoryPool_EmptyCache() nogil
-    void MemoryPool_WaitForReleased() nogil
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
     void MemoryPool_SetCacheLimit(size_t) nogil
@@ -245,6 +252,8 @@ cdef class _Memory:
         cdef void *opaque = NULL
         cdef _usm_type kind
         cdef DPCTLSyclQueueRef QRef = NULL
+        cdef size_t batch = 1
+        cdef size_t waited = 0
 
         self._cinit_empty()
 
@@ -281,16 +290,28 @@ cdef class _Memory:
                     MemoryPool_EmptyCache()
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
-            if opaque is NULL:
-                # the objects held for tasks still running, and the blocks
-                # released while in use
+            if opaque is NULL and alignment <= 0:
+                # the blocks released to the pool while in use
                 with nogil:
-                    wait_for_releases()
-                    MemoryPool_WaitForReleased()
+                    opaque = OpaqueSmartPtr_AllocateAfterReleased(
+                        <size_t>nbytes, kind, QRef
+                    )
+
+            # the objects held for tasks still running, a growing number at
+            # a time
+            batch = 1
+            while opaque is NULL:
+                with nogil:
+                    waited = wait_for_releases(batch)
+                if waited == 0:
+                    break
                 drain_releases()
                 with nogil:
                     MemoryPool_EmptyCache()
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
+                if waited < batch:
+                    break
+                batch *= 2
 
             if opaque is not NULL:
                 self._opaque_ptr = opaque
@@ -1329,15 +1350,15 @@ cdef api void *Memory_PoolAllocate(
     DPCTLSyclQueueRef QRef
 ) noexcept nogil:
     """Allocates USM through the memory pool, returning the opaque pointer
-    owning it, or NULL if it could not be allocated. Does not need the GIL."""
+    owning it, or NULL if it could not be allocated. Does not need the GIL.
+    Waits for the blocks released to the pool while in use only if called
+    without the GIL, as the work using them may need it."""
     cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
     if opaque is NULL:
         MemoryPool_EmptyCache()
         opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
-    if opaque is NULL:
-        MemoryPool_WaitForReleased()
-        MemoryPool_EmptyCache()
-        opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
+    if opaque is NULL and not PyGILState_Check():
+        opaque = OpaqueSmartPtr_AllocateAfterReleased(nbytes, kind, QRef)
     return opaque
 
 cdef api DPCTLSyclUSMRef Memory_PoolGetPointer(void *opaque) noexcept nogil:

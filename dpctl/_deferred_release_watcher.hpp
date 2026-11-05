@@ -639,17 +639,22 @@ inline bool drain_deferred_releases()
 }
 
 /*!
- * @brief Wait for the work that the deferred releases are held for.
+ * @brief Wait for the work that the first `max_items` deferred releases not
+ * yet due are held for.
  *
  * Runs no release. Expects the caller not to hold the GIL.
+ *
+ * @return The number of releases waited for.
  */
-inline void wait_for_deferred_releases()
+inline std::size_t wait_for_deferred_releases(std::size_t max_items)
 {
     std::vector<sycl::event> events;
+    std::size_t n = 0;
     try {
-        events = dpctl::detail::local_deferred_releases().held_events();
+        n = dpctl::detail::local_deferred_releases().events_not_due(max_items,
+                                                                    events);
     } catch (...) {
-        return;
+        return 0;
     }
     for (sycl::event &e : events) {
         try {
@@ -658,6 +663,7 @@ inline void wait_for_deferred_releases()
             // the release stays held until the event reports complete
         }
     }
+    return n;
 }
 
 /*!

@@ -55,11 +55,6 @@ public:
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;
 
-    /*! @brief Waits for the uses of the blocks released to all pools to
-     * complete. Expects the caller not to hold the GIL.
-     */
-    static void wait_for_released() noexcept;
-
     /*! @brief Empties the caches and stops caching for good */
     static void shutdown() noexcept;
 

@@ -149,7 +149,7 @@ cdef public api class RawKernelArg(_RawKernelArg) [
     pass
 
 cdef bint drain_releases()
-cdef void wait_for_releases() noexcept nogil
+cdef size_t wait_for_releases(size_t max_items) noexcept nogil
 
 # returns the opaque pointer of the pooled allocation `obj` owns, or NULL
 ctypedef void *(*pooled_owner_fn)(object) noexcept

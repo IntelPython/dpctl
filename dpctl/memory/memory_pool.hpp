@@ -109,10 +109,13 @@ public:
      */
     void empty_cache() noexcept;
 
-    /*! @brief Waits for the uses of the released blocks to complete. Expects
-     * the caller not to hold the GIL.
+    /*! @brief Like `allocate`, but first waits for the uses of blocks
+     * released while in use to complete, oldest first and a growing number
+     * at a time, emptying the cache and trying again after each wait. Returns
+     * nullptr once there is nothing left to wait for. Expects the caller not
+     * to hold the GIL.
      */
-    void wait_for_released() noexcept;
+    Block *allocate_after_released(std::size_t nbytes) noexcept;
 
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;

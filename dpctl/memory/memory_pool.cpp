@@ -219,22 +219,42 @@ void MemoryPool::empty_cache() noexcept
     }
 }
 
-void MemoryPool::wait_for_released() noexcept
+MemoryPool::Block *
+MemoryPool::allocate_after_released(std::size_t nbytes) noexcept
 {
-    std::vector<sycl::event> uses;
-    try {
-        std::lock_guard<std::mutex> lock(mutex_);
-        for (const Block *block : released_) {
-            uses.insert(uses.end(), block->uses.begin(), block->uses.end());
-        }
-    } catch (...) {
-        return;
-    }
-    for (sycl::event &e : uses) {
+    for (std::size_t batch = 1;; batch *= 2) {
+        std::vector<sycl::event> uses;
+        std::size_t waited = 0;
         try {
-            e.wait();
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (Block *block : released_) {
+                if (waited == batch) {
+                    break;
+                }
+                drop_completed(block->uses);
+                if (!block->uses.empty()) {
+                    uses.insert(uses.end(), block->uses.begin(),
+                                block->uses.end());
+                    ++waited;
+                }
+            }
         } catch (...) {
-            // the block stays released until the event reports complete
+            return nullptr;
+        }
+        for (sycl::event &e : uses) {
+            try {
+                e.wait();
+            } catch (...) {
+                // the block stays released until the event reports complete
+            }
+        }
+
+        empty_cache();
+        if (Block *block = allocate(nbytes)) {
+            return block;
+        }
+        if (waited < batch) {
+            return nullptr;
         }
     }
 }
