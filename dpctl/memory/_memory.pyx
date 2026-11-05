@@ -91,6 +91,8 @@ __all__ = [
     "empty_cache",
     "get_cache_limit",
     "set_cache_limit",
+    "get_max_split_size",
+    "set_max_split_size",
     "get_pool_stats",
 ]
 
@@ -109,6 +111,8 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
     void MemoryPool_SetCacheLimit(size_t) nogil
+    size_t MemoryPool_GetMaxSplitSize() nogil
+    void MemoryPool_SetMaxSplitSize(size_t) nogil
     size_t MemoryPool_UsedBytes() nogil
     size_t MemoryPool_PendingBytes() nogil
     size_t MemoryPool_CachedBytes() nogil
@@ -1116,6 +1120,36 @@ def set_cache_limit(nbytes):
         limit = <size_t>nbytes
     with nogil:
         MemoryPool_SetCacheLimit(limit)
+
+
+def get_max_split_size():
+    """get_max_split_size()
+
+    Returns the size in bytes from which cached blocks are neither split nor
+    used for smaller allocations, or ``None`` if there is none.
+    """
+    cdef size_t nbytes = MemoryPool_GetMaxSplitSize()
+    if nbytes == SIZE_MAX:
+        return None
+    return nbytes
+
+
+def set_max_split_size(nbytes):
+    """set_max_split_size(nbytes)
+
+    Sets the size in bytes from which cached blocks are neither split nor
+    used for allocations smaller than it, nor for allocations more than 1 MiB
+    smaller than the block. ``None`` removes the limit, which is the default.
+
+    Blocks kept whole can be freed by :func:`empty_cache` while smaller
+    allocations are in use. The limit must be larger than 1 MiB.
+    """
+    cdef size_t limit = SIZE_MAX
+    if nbytes is not None:
+        if nbytes <= 1024 * 1024:
+            raise ValueError("Maximal split size must be larger than 1 MiB")
+        limit = <size_t>nbytes
+    MemoryPool_SetMaxSplitSize(limit)
 
 
 def get_pool_stats():

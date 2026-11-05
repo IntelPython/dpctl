@@ -172,6 +172,56 @@ def test_cache_limit(queue, caching):
     assert dpm.get_pool_stats()["cached_bytes"] == cached
 
 
+@pytest.fixture
+def max_split_size():
+    """Restores the maximal split size after the test."""
+    nbytes = dpm.get_max_split_size()
+    yield
+    dpm.set_max_split_size(nbytes)
+
+
+def test_max_split_size(queue, caching, max_split_size):
+    MiB = 1024 * 1024
+    assert dpm.get_max_split_size() is None
+    dpm.set_max_split_size(4 * MiB)
+    assert dpm.get_max_split_size() == 4 * MiB
+
+    dpm.empty_cache()
+    big = dpm.MemoryUSMDevice(16 * MiB + 17, queue=queue)
+    ptr = big._pointer
+    del big
+    # smaller than the limit
+    m = dpm.MemoryUSMDevice(3 * MiB + 17, queue=queue)
+    assert m._pointer != ptr
+    del m
+    # more than 1 MiB smaller than the block
+    m = dpm.MemoryUSMDevice(8 * MiB + 17, queue=queue)
+    assert m._pointer != ptr
+    del m
+    # used whole
+    m = dpm.MemoryUSMDevice(15 * MiB + 600 * 1024, queue=queue)
+    assert m._pointer == ptr
+    del m
+
+    dpm.set_max_split_size(None)
+    assert dpm.get_max_split_size() is None
+    dpm.empty_cache()
+    big = dpm.MemoryUSMDevice(16 * MiB + 17, queue=queue)
+    ptr = big._pointer
+    del big
+    m = dpm.MemoryUSMDevice(3 * MiB + 17, queue=queue)
+    assert m._pointer == ptr
+
+
+def test_set_max_split_size_validation(max_split_size):
+    with pytest.raises(ValueError):
+        dpm.set_max_split_size(1024 * 1024)
+    with pytest.raises(ValueError):
+        dpm.set_max_split_size(-1)
+    with pytest.raises(TypeError):
+        dpm.set_max_split_size("1")
+
+
 def test_set_cache_limit_validation():
     with pytest.raises(ValueError):
         dpm.set_cache_limit(-1)

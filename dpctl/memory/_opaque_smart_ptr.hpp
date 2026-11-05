@@ -215,6 +215,16 @@ void MemoryPool_SetCacheLimit(std::size_t nbytes) noexcept
     dpctl::memory::MemoryPoolRegistry::set_cache_limit(nbytes);
 }
 
+std::size_t MemoryPool_GetMaxSplitSize() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_max_split_size();
+}
+
+void MemoryPool_SetMaxSplitSize(std::size_t nbytes) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_max_split_size(nbytes);
+}
+
 std::size_t MemoryPool_UsedBytes() noexcept
 {
     return dpctl::memory::MemoryPoolRegistry::used_bytes();
