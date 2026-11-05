@@ -30,6 +30,7 @@ from dpctl._sycl_queue import (
     _start_deferred_release_watcher,
     _stop_deferred_release_watcher,
 )
+from dpctl.memory._memory import _is_pooled
 
 _MEMORY_CLASSES = [dpm.MemoryUSMDevice, dpm.MemoryUSMShared, dpm.MemoryUSMHost]
 
@@ -157,8 +158,10 @@ def test_cache_limit(queue, caching):
     dpm.set_cache_limit(0)
     assert dpm.get_cache_limit() == 0
     assert dpm.get_pool_stats()["cached_bytes"] == cached
+    used = dpm.get_pool_stats()["used_bytes"]
     m = dpm.MemoryUSMDevice(_LARGE, queue=queue)
-    assert dpm.get_pool_stats()["used_bytes"] >= _LARGE
+    # allocated outside the pool
+    assert dpm.get_pool_stats()["used_bytes"] == used
     del m
     assert dpm.get_pool_stats()["cached_bytes"] == cached
 
@@ -176,22 +179,62 @@ def test_set_cache_limit_validation():
         dpm.set_cache_limit("1")
 
 
-def test_block_is_cached_only_once_released(queue, caching):
+def _long_work(queue, m):
+    """Submits work on ``m`` that outlasts the keep-alive kernel."""
+    # compiles the keep-alive kernel
+    queue.keep_args_alive(()).wait()
+    ev = None
+    for _ in range(8):
+        ev = queue.memset_async(m, 0, m.nbytes, [ev] if ev else [])
+    return ev
+
+
+def test_released_block_waits_for_its_uses(queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    ptr = m._pointer
+    gate = queue.keep_args_alive((m,), [_long_work(queue, m)])
+    del m
+    assert dpm.get_pool_stats()["pending_bytes"] >= n
+    m2 = dpm.MemoryUSMDevice(n, queue=queue)
+    assert m2._pointer != ptr
+    gate.wait()
+    m3 = dpm.MemoryUSMDevice(n, queue=queue)
+    assert m3._pointer == ptr
+    del m2, m3
+    assert dpm.get_pool_stats()["pending_bytes"] == 0
+
+
+def test_pooled_memory_is_not_held(queue, caching):
+    m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
+    view = dpm.MemoryUSMDevice(m)
+    assert _is_pooled(m) and _is_pooled(view)
+    other = object()
+    refs = [sys.getrefcount(x) for x in (m, view, other)]
     _stop_deferred_release_watcher()
     try:
-        m = dpm.MemoryUSMDevice(_LARGE, queue=queue)
-        ptr = m._pointer
-        ev = queue.memset_async(m, 0, _LARGE)
-        gate = queue.keep_args_alive((m,), [ev])
-        del m
-        m2 = dpm.MemoryUSMDevice(_LARGE, queue=queue)
-        assert m2._pointer != ptr
-        del m2
-        gate.wait()
+        queue.keep_args_alive((m, view, other)).wait()
+        queue.keep_args_alive(m).wait()
+        assert [sys.getrefcount(x) for x in (m, view, other)] == [
+            refs[0],
+            refs[1],
+            refs[2] + 1,
+        ]
+    finally:
+        _start_deferred_release_watcher()
+
+
+def test_aligned_memory_is_held(queue, caching):
+    m = dpm.MemoryUSMDevice(_SMALL, alignment=64, queue=queue)
+    assert not _is_pooled(m)
+    refs = sys.getrefcount(m)
+    _stop_deferred_release_watcher()
+    try:
+        queue.keep_args_alive((m,)).wait()
+        assert sys.getrefcount(m) == refs + 1
         _drain_deferred_releases()
-        m3 = dpm.MemoryUSMDevice(_LARGE, queue=queue)
-        m4 = dpm.MemoryUSMDevice(_LARGE, queue=queue)
-        assert ptr in (m3._pointer, m4._pointer)
+        assert sys.getrefcount(m) == refs
     finally:
         _start_deferred_release_watcher()
 
@@ -289,3 +332,29 @@ def test_unused_pool_is_dropped():
         print(counts)
         """)
     assert out == "[1, 1, 0]"
+
+
+def test_memory_is_held_when_not_caching():
+    env = dict(os.environ, DPCTL_USM_POOL="0")
+    out = _run_python(
+        """
+        import sys
+        import dpctl
+        import dpctl.memory as dpm
+        try:
+            q = dpctl.SyclQueue()
+        except dpctl.SyclQueueCreationError:
+            print("skip: no default queue")
+            raise SystemExit(0)
+        from dpctl._sycl_queue import _stop_deferred_release_watcher
+        from dpctl.memory._memory import _is_pooled
+        m = dpm.MemoryUSMDevice(1024, queue=q)
+        assert not _is_pooled(m)
+        refs = sys.getrefcount(m)
+        _stop_deferred_release_watcher()
+        q.keep_args_alive((m,)).wait()
+        print(sys.getrefcount(m) - refs)
+        """,
+        env=env,
+    )
+    assert out == "1"

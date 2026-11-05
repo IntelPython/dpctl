@@ -90,6 +90,7 @@ struct RegistryState
     std::atomic<std::size_t> cache_limit{initial_cache_limit()};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
+    std::atomic<std::size_t> pending{0};
     std::atomic<bool> shut_down{false};
 };
 
@@ -163,6 +164,19 @@ void MemoryPoolRegistry::empty_cache() noexcept
     drop_unused_pools();
 }
 
+void MemoryPoolRegistry::wait_for_released() noexcept
+{
+    std::vector<std::shared_ptr<MemoryPool>> pools;
+    try {
+        pools = all_pools();
+    } catch (...) {
+        return;
+    }
+    for (const auto &pool : pools) {
+        pool->wait_for_released();
+    }
+}
+
 std::size_t MemoryPoolRegistry::pool_count() noexcept
 {
     auto &state = get_state();
@@ -200,6 +214,11 @@ std::size_t MemoryPoolRegistry::used_bytes() noexcept
     return get_state().used.load();
 }
 
+std::size_t MemoryPoolRegistry::pending_bytes() noexcept
+{
+    return get_state().pending.load();
+}
+
 std::size_t MemoryPoolRegistry::cached_bytes() noexcept
 {
     return get_state().cached.load();
@@ -229,6 +248,16 @@ void MemoryPoolRegistry::add_used(std::size_t nbytes) noexcept
 void MemoryPoolRegistry::remove_used(std::size_t nbytes) noexcept
 {
     get_state().used.fetch_sub(nbytes);
+}
+
+void MemoryPoolRegistry::add_pending(std::size_t nbytes) noexcept
+{
+    get_state().pending.fetch_add(nbytes);
+}
+
+void MemoryPoolRegistry::remove_pending(std::size_t nbytes) noexcept
+{
+    get_state().pending.fetch_sub(nbytes);
 }
 
 } // namespace memory

@@ -55,6 +55,11 @@ public:
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;
 
+    /*! @brief Waits for the uses of the blocks released to all pools to
+     * complete. Expects the caller not to hold the GIL.
+     */
+    static void wait_for_released() noexcept;
+
     /*! @brief Empties the caches and stops caching for good */
     static void shutdown() noexcept;
 
@@ -67,6 +72,8 @@ public:
 
     /*! @brief Bytes in blocks handed out by the pools and not released */
     static std::size_t used_bytes() noexcept;
+    /*! @brief Bytes in released blocks waiting for their uses to complete */
+    static std::size_t pending_bytes() noexcept;
     /*! @brief Bytes in free blocks of the pools' USM allocations */
     static std::size_t cached_bytes() noexcept;
 
@@ -76,6 +83,8 @@ public:
     static void remove_cached(std::size_t nbytes) noexcept;
     static void add_used(std::size_t nbytes) noexcept;
     static void remove_used(std::size_t nbytes) noexcept;
+    static void add_pending(std::size_t nbytes) noexcept;
+    static void remove_pending(std::size_t nbytes) noexcept;
 };
 
 } // namespace memory

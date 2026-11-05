@@ -115,6 +115,41 @@ PyObject *py_pool_roundtrip(PyObject *self_unused, PyObject *args)
     return Py_BuildValue("(nn)", (Py_ssize_t)first_ptr, (Py_ssize_t)second_ptr);
 }
 
+static PyObject *py_pool_record_use(PyObject *self_unused, PyObject *args)
+{
+    PyObject *q_arg = NULL;
+    PyObject *ev_arg = NULL;
+    Py_ssize_t nbytes = 0;
+    int status = -1;
+    DPCTLSyclQueueRef qref = NULL;
+    DPCTLSyclEventRef eref = NULL;
+    void *opaque = NULL;
+    int owns = 0;
+    int submitted = 0;
+    int recorded = 0;
+
+    (void)(self_unused); // avoid unused arguments warning
+    status = PyArg_ParseTuple(args, "O!O!n", &PySyclQueueType, &q_arg,
+                              &PySyclEventType, &ev_arg, &nbytes);
+    if (!status) {
+        return NULL;
+    }
+    qref = SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg);
+    eref = SyclEvent_GetEventRef((struct PySyclEventObject *)ev_arg);
+
+    opaque = Memory_PoolAllocate((size_t)nbytes, DPCTL_USM_DEVICE, qref);
+    if (opaque == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    owns = Memory_PoolOwns(opaque);
+    submitted = (SyclQueue_SubmitKeepAliveMarker(qref, NULL, 0, eref) == 0);
+    recorded = Memory_PoolRecordUse(opaque, eref);
+    Memory_PoolRelease(opaque);
+
+    return Py_BuildValue("(iii)", owns, submitted, recorded);
+}
+
 static PyMethodDef CExtMethods[] = {
     {"is_sycl_queue", py_is_sycl_queue, METH_VARARGS,
      "Checks if input object is a dpctl.SyclQueue instance"},
@@ -123,6 +158,9 @@ static PyMethodDef CExtMethods[] = {
     {"pool_roundtrip", py_pool_roundtrip, METH_VARARGS,
      "Allocates from the memory pool twice, releasing in between, and "
      "returns both pointers"},
+    {"pool_record_use", py_pool_record_use, METH_VARARGS,
+     "Allocates from the memory pool, records a use of it by an empty kernel "
+     "whose event is assigned to the given event, and releases it"},
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 

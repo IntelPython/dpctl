@@ -64,7 +64,12 @@ from dpctl._backend cimport (  # noqa: E211
 
 from .._sycl_context cimport SyclContext
 from .._sycl_device cimport SyclDevice
-from .._sycl_queue cimport SyclQueue, drain_releases, wait_for_releases
+from .._sycl_queue cimport (
+    SyclQueue,
+    drain_releases,
+    set_pool_use_hooks,
+    wait_for_releases,
+)
 from .._sycl_queue_manager cimport get_device_cached_queue
 
 import atexit
@@ -97,11 +102,15 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void * OpaqueSmartPtr_Copy(void *) nogil
     void OpaqueSmartPtr_Delete(void *) nogil
     void * OpaqueSmartPtr_Get(void *) nogil
+    bint OpaqueSmartPtr_IsPooled(void *) nogil
+    bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
     void MemoryPool_EmptyCache() nogil
+    void MemoryPool_WaitForReleased() nogil
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
     void MemoryPool_SetCacheLimit(size_t) nogil
     size_t MemoryPool_UsedBytes() nogil
+    size_t MemoryPool_PendingBytes() nogil
     size_t MemoryPool_CachedBytes() nogil
     size_t MemoryPool_Count() nogil
 
@@ -252,9 +261,11 @@ cdef class _Memory:
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
             if opaque is NULL:
-                # the objects held for tasks still running
+                # the objects held for tasks still running, and the blocks
+                # released while in use
                 with nogil:
                     wait_for_releases()
+                    MemoryPool_WaitForReleased()
                 drain_releases()
                 with nogil:
                     MemoryPool_EmptyCache()
@@ -1067,8 +1078,8 @@ def empty_cache():
     """empty_cache()
 
     Frees the USM allocations that dpctl caches for reuse and that have no
-    part in use, after releasing the objects held for offloaded tasks that
-    have completed.
+    part in use or released while offloaded work may still use it, after
+    releasing the objects held for offloaded tasks that have completed.
     """
     drain_releases()
     with nogil:
@@ -1111,15 +1122,18 @@ def get_pool_stats():
     """get_pool_stats()
 
     Returns a dictionary with the bytes of the USM allocations made by
-    dpctl's pool that are in use, ``"used_bytes"``, that are cached for
-    reuse, ``"cached_bytes"``, and in total, ``"reserved_bytes"``.
+    dpctl's pool that are in use, ``"used_bytes"``, that were released while
+    offloaded work may still use them, ``"pending_bytes"``, that are cached
+    for reuse, ``"cached_bytes"``, and in total, ``"reserved_bytes"``.
     """
     cdef size_t used = MemoryPool_UsedBytes()
+    cdef size_t pending = MemoryPool_PendingBytes()
     cdef size_t cached = MemoryPool_CachedBytes()
     return {
         "used_bytes": used,
+        "pending_bytes": pending,
         "cached_bytes": cached,
-        "reserved_bytes": used + cached,
+        "reserved_bytes": used + pending + cached,
     }
 
 
@@ -1130,6 +1144,14 @@ def _pool_count():
     allocated from.
     """
     return MemoryPool_Count()
+
+
+def _is_pooled(_Memory mem):
+    """_is_pooled(mem)
+
+    Returns whether the allocation ``mem`` owns comes from the memory pool.
+    """
+    return _pooled_owner(mem) is not NULL
 
 
 def _shutdown_memory_pool():
@@ -1144,6 +1166,24 @@ def _shutdown_memory_pool():
 
 # runs while the SYCL runtime is still up
 atexit.register(_shutdown_memory_pool)
+
+
+cdef void *_pooled_owner(object obj) noexcept:
+    """The opaque pointer of the pooled allocation ``obj`` owns, or NULL"""
+    cdef void *opaque = NULL
+    if isinstance(obj, _Memory):
+        opaque = (<_Memory>obj)._opaque_ptr
+        if opaque is not NULL and OpaqueSmartPtr_IsPooled(opaque):
+            return opaque
+    return NULL
+
+
+cdef bint _record_use(void *opaque, DPCTLSyclEventRef ERef) noexcept nogil:
+    """Records that the work behind ``ERef`` may use a pooled allocation"""
+    return OpaqueSmartPtr_RecordUse(opaque, ERef)
+
+
+set_pool_use_hooks(_pooled_owner, _record_use)
 
 
 cdef api void * Memory_GetOpaquePointer(_Memory obj):
@@ -1190,6 +1230,10 @@ cdef api void *Memory_PoolAllocate(
     if opaque is NULL:
         MemoryPool_EmptyCache()
         opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
+    if opaque is NULL:
+        MemoryPool_WaitForReleased()
+        MemoryPool_EmptyCache()
+        opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
     return opaque
 
 cdef api DPCTLSyclUSMRef Memory_PoolGetPointer(void *opaque) noexcept nogil:
@@ -1200,6 +1244,20 @@ cdef api void Memory_PoolRelease(void *opaque) noexcept nogil:
     """Deletes an opaque pointer from Memory_PoolAllocate. The USM returns to
     the pool once nothing else owns it, so no work may still be using it."""
     OpaqueSmartPtr_Delete(opaque)
+
+cdef api int Memory_PoolOwns(void *opaque) noexcept nogil:
+    """1 if the allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``, comes from the memory pool, and 0 otherwise"""
+    return 1 if OpaqueSmartPtr_IsPooled(opaque) else 0
+
+cdef api int Memory_PoolRecordUse(
+    void *opaque, DPCTLSyclEventRef ERef
+) noexcept nogil:
+    """Records that the work behind ``ERef`` may use the pooled allocation
+    owned by an opaque pointer, a ``std::shared_ptr<void> *``, so that the
+    pool does not reuse it before that work completes. Returns 1 if it was
+    recorded, and 0 if the allocation is not pooled or recording failed."""
+    return 1 if OpaqueSmartPtr_RecordUse(opaque, ERef) else 0
 
 cdef api void Memory_PoolEmptyCache() noexcept nogil:
     "Frees the USM allocations cached by the memory pool"

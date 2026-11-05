@@ -71,3 +71,22 @@ def test_c_memory_pool(dpctl_c_extension):
     finally:
         dpm.set_cache_limit(limit)
     assert first == second
+
+
+def test_c_memory_pool_record_use(dpctl_c_extension):
+    import dpctl.memory as dpm
+
+    try:
+        q = dpctl.SyclQueue()
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclQueueCreationError):
+        pytest.skip()
+
+    limit = dpm.get_cache_limit()
+    dpm.set_cache_limit(None)
+    try:
+        ev = dpctl.SyclEvent()
+        res = dpctl_c_extension.pool_record_use(q, ev, 3 * 1024 + 17)
+        ev.wait()
+    finally:
+        dpm.set_cache_limit(limit)
+    assert res == (1, 1, 1)

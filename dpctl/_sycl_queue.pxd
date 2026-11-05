@@ -24,6 +24,7 @@ from libcpp cimport bool as cpp_bool
 
 from ._backend cimport (
     DPCTLSyclDeviceRef,
+    DPCTLSyclEventRef,
     DPCTLSyclQueueRef,
     DPCTLSyclRawKernelArgRef,
     DPCTLSyclWorkGroupMemoryRef,
@@ -149,3 +150,9 @@ cdef public api class RawKernelArg(_RawKernelArg) [
 
 cdef bint drain_releases()
 cdef void wait_for_releases() noexcept nogil
+
+# returns the opaque pointer of the pooled allocation `obj` owns, or NULL
+ctypedef void *(*pooled_owner_fn)(object) noexcept
+# records a use of a pooled allocation, returning whether it was recorded
+ctypedef bint (*record_use_fn)(void *, DPCTLSyclEventRef) noexcept nogil
+cdef void set_pool_use_hooks(pooled_owner_fn, record_use_fn) noexcept

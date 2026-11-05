@@ -27,9 +27,12 @@
 
 #include "dpctl_capi.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <complex>
 #include <cstddef> // for std::size_t for C++ linkage
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <pybind11/pybind11.h>
@@ -115,6 +118,10 @@ public:
                                    void (*)(void *),
                                    void *,
                                    DPCTLSyclEventRef);
+    int (*SyclQueue_SubmitKeepAliveMarker_)(DPCTLSyclQueueRef,
+                                            DPCTLSyclEventRef *,
+                                            size_t,
+                                            DPCTLSyclEventRef);
 
     // memory
     DPCTLSyclUSMRef (*Memory_GetUsmPointer_)(Py_MemoryObject *);
@@ -130,6 +137,8 @@ public:
     DPCTLSyclUSMRef (*Memory_PoolGetPointer_)(void *);
     void (*Memory_PoolRelease_)(void *);
     void (*Memory_PoolEmptyCache_)();
+    int (*Memory_PoolOwns_)(void *);
+    int (*Memory_PoolRecordUse_)(void *, DPCTLSyclEventRef);
 
     // compiler
     DPCTLSyclKernelRef (*SyclKernel_GetKernelRef_)(PySyclKernelObject *);
@@ -272,11 +281,13 @@ private:
           SyclContext_Make_(nullptr), SyclEvent_GetEventRef_(nullptr),
           SyclEvent_Make_(nullptr), SyclQueue_GetQueueRef_(nullptr),
           SyclQueue_Make_(nullptr), SyclQueue_DeferRelease_(nullptr),
+          SyclQueue_SubmitKeepAliveMarker_(nullptr),
           Memory_GetUsmPointer_(nullptr), Memory_GetOpaquePointer_(nullptr),
           Memory_GetContextRef_(nullptr), Memory_GetQueueRef_(nullptr),
           Memory_GetNumBytes_(nullptr), Memory_Make_(nullptr),
           Memory_PoolAllocate_(nullptr), Memory_PoolGetPointer_(nullptr),
           Memory_PoolRelease_(nullptr), Memory_PoolEmptyCache_(nullptr),
+          Memory_PoolOwns_(nullptr), Memory_PoolRecordUse_(nullptr),
           SyclKernel_GetKernelRef_(nullptr), SyclKernel_Make_(nullptr),
           SyclKernelBundle_GetKernelBundleRef_(nullptr),
           SyclKernelBundle_Make_(nullptr),
@@ -338,6 +349,8 @@ private:
         this->SyclQueue_GetQueueRef_ = SyclQueue_GetQueueRef;
         this->SyclQueue_Make_ = SyclQueue_Make;
         this->SyclQueue_DeferRelease_ = SyclQueue_DeferRelease;
+        this->SyclQueue_SubmitKeepAliveMarker_ =
+            SyclQueue_SubmitKeepAliveMarker;
 
         // dpctl.memory API
         this->Memory_GetUsmPointer_ = Memory_GetUsmPointer;
@@ -350,6 +363,8 @@ private:
         this->Memory_PoolGetPointer_ = Memory_PoolGetPointer;
         this->Memory_PoolRelease_ = Memory_PoolRelease;
         this->Memory_PoolEmptyCache_ = Memory_PoolEmptyCache;
+        this->Memory_PoolOwns_ = Memory_PoolOwns;
+        this->Memory_PoolRecordUse_ = Memory_PoolRecordUse;
 
         // dpctl.compiler API
         this->SyclKernel_GetKernelRef_ = SyclKernel_GetKernelRef;
@@ -1201,6 +1216,74 @@ template <std::size_t num> struct held_args
 
 } // end of namespace detail
 
+namespace detail
+{
+
+/*!
+ * @brief References to `depends`, for passing to dpctl's C-API.
+ */
+inline std::vector<DPCTLSyclEventRef>
+event_refs(const std::vector<sycl::event> &depends)
+{
+    std::vector<DPCTLSyclEventRef> dep_refs;
+    dep_refs.reserve(depends.size());
+    for (const sycl::event &e : depends) {
+        dep_refs.push_back(
+            reinterpret_cast<DPCTLSyclEventRef>(const_cast<sycl::event *>(&e)));
+    }
+    return dep_refs;
+}
+
+/*!
+ * @brief Submits an empty kernel to `q` after `depends`, and returns its event.
+ *
+ * On an in-order queue the kernel is also ordered after the work already
+ * submitted there.
+ */
+inline sycl::event
+submit_keep_alive_marker(sycl::queue &q,
+                         const std::vector<sycl::event> &depends)
+{
+    std::vector<DPCTLSyclEventRef> dep_refs = event_refs(depends);
+
+    sycl::event marker;
+    const auto &api = ::dpctl::detail::dpctl_capi::get();
+    if (api.SyclQueue_SubmitKeepAliveMarker_(
+            reinterpret_cast<DPCTLSyclQueueRef>(&q), dep_refs.data(),
+            dep_refs.size(), reinterpret_cast<DPCTLSyclEventRef>(&marker)) != 0)
+    {
+        throw std::runtime_error("Could not submit the keep-alive kernel");
+    }
+
+    return marker;
+}
+
+/*!
+ * @brief Whether the allocation `owner` manages comes from dpctl's pool.
+ */
+inline bool is_pooled(const std::shared_ptr<void> &owner)
+{
+    const auto &api = ::dpctl::detail::dpctl_capi::get();
+    return api.Memory_PoolOwns_(
+               const_cast<void *>(static_cast<const void *>(&owner))) != 0;
+}
+
+/*!
+ * @brief Records that the work behind `e` may use the pooled allocation
+ * `owner` manages, so that the pool does not reuse it before then.
+ */
+inline bool record_pooled_use(const std::shared_ptr<void> &owner,
+                              const sycl::event &e)
+{
+    const auto &api = ::dpctl::detail::dpctl_capi::get();
+    return api.Memory_PoolRecordUse_(
+               const_cast<void *>(static_cast<const void *>(&owner)),
+               reinterpret_cast<DPCTLSyclEventRef>(
+                   const_cast<sycl::event *>(&e))) != 0;
+}
+
+} // end of namespace detail
+
 /*!
  * @brief Call `release(data)` once the work covered by `depends` completes.
  *
@@ -1214,12 +1297,7 @@ inline sycl::event defer_release(sycl::queue &q,
                                  void (*release)(void *),
                                  void *data)
 {
-    std::vector<DPCTLSyclEventRef> dep_refs;
-    dep_refs.reserve(depends.size());
-    for (const sycl::event &e : depends) {
-        dep_refs.push_back(
-            reinterpret_cast<DPCTLSyclEventRef>(const_cast<sycl::event *>(&e)));
-    }
+    std::vector<DPCTLSyclEventRef> dep_refs = detail::event_refs(depends);
 
     sycl::event marker;
     const auto &api = ::dpctl::detail::dpctl_capi::get();
@@ -1241,6 +1319,9 @@ inline sycl::event defer_release(sycl::queue &q,
  * is what the release waits for. On an in-order queue the kernel is also
  * ordered after the work already submitted there.
  *
+ * A `dpctl.memory` object whose allocation comes from dpctl's pool is not
+ * held: the pool does not reuse the allocation before the kernel completes.
+ *
  * `q` is intended to be the queue running the work that uses `py_objs`.
  *
  * Expects the caller to hold the GIL. Throws if the release could not be
@@ -1257,20 +1338,53 @@ sycl::event keep_args_alive(sycl::queue &q,
     // using what it holds
     held_t *held = new held_t{};
 
+    std::array<std::size_t, num> pooled{};
+    std::size_t n_pooled = 0;
+
     for (std::size_t i = 0; i < num; ++i) {
         const auto &py_obj_i = py_objs[i];
         if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
-            held->usm_owners[held->n_usm_owners] =
+            const auto &owner =
                 detail::ManagedMemory::extract_shared_ptr(py_obj_i);
-            ++held->n_usm_owners;
+            if (detail::is_pooled(owner)) {
+                pooled[n_pooled++] = i;
+            }
+            else {
+                held->usm_owners[held->n_usm_owners++] = owner;
+            }
         }
         else {
-            held->objects[held->n_objects] = py_obj_i.inc_ref();
-            ++held->n_objects;
+            held->objects[held->n_objects++] = py_obj_i.inc_ref();
         }
     }
 
-    return defer_release(q, depends, &held_t::release, held);
+    sycl::event marker;
+    try {
+        if (held->n_usm_owners + held->n_objects > 0) {
+            marker = defer_release(q, depends, &held_t::release, held);
+        }
+        else {
+            delete held;
+            marker = detail::submit_keep_alive_marker(q, depends);
+        }
+    } catch (...) {
+        for (std::size_t k = 0; k < n_pooled; ++k) {
+            // leaked, as the work in `depends` may still be using them
+            py_objs[pooled[k]].inc_ref();
+        }
+        throw;
+    }
+
+    for (std::size_t k = 0; k < n_pooled; ++k) {
+        const auto &owner =
+            detail::ManagedMemory::extract_shared_ptr(py_objs[pooled[k]]);
+        if (!detail::record_pooled_use(owner, marker)) {
+            // leaked, as recording only fails when out of memory
+            py_objs[pooled[k]].inc_ref();
+        }
+    }
+
+    return marker;
 }
 
 /*!
@@ -1278,6 +1392,9 @@ sycl::event keep_args_alive(sycl::queue &q,
  *
  * Returns an event for an empty kernel submitted to `q` after `depends`, which
  * is what the release waits for.
+ *
+ * An allocation from dpctl's pool is not held: the pool does not reuse it
+ * before the kernel completes.
  *
  * `q` is intended to be the queue running the work that uses the allocations.
  *
@@ -1290,13 +1407,40 @@ inline sycl::event keep_usm_alive(sycl::queue &q,
 {
     using held_t = std::vector<std::shared_ptr<void>>;
 
-    // leaked if defer_release throws, as the work in `depends` may still be
+    // leaked if anything below throws, as the work in `depends` may still be
     // using the allocations
     held_t *held = new held_t(std::move(owners));
+    held_t *pooled = new held_t();
 
-    return defer_release(
-        q, depends, [](void *self) { delete static_cast<held_t *>(self); },
-        held);
+    auto first_pooled = std::stable_partition(
+        held->begin(), held->end(), [](const std::shared_ptr<void> &owner) {
+            return !detail::is_pooled(owner);
+        });
+    pooled->assign(std::make_move_iterator(first_pooled),
+                   std::make_move_iterator(held->end()));
+    held->erase(first_pooled, held->end());
+
+    sycl::event marker;
+    if (!held->empty()) {
+        marker = defer_release(
+            q, depends, [](void *self) { delete static_cast<held_t *>(self); },
+            held);
+    }
+    else {
+        delete held;
+        marker = detail::submit_keep_alive_marker(q, depends);
+    }
+
+    bool all_recorded = true;
+    for (const auto &owner : *pooled) {
+        all_recorded = detail::record_pooled_use(owner, marker) && all_recorded;
+    }
+    if (all_recorded) {
+        delete pooled;
+    }
+    // otherwise leaked, as recording only fails when out of memory
+
+    return marker;
 }
 
 /*! @brief Check if all allocation queues are the same as the
