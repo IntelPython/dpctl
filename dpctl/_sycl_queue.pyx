@@ -131,6 +131,7 @@ cdef extern from "_async_dec_ref.hpp":
     # runs the releases that have come due, and so arbitrary Python code:
     # requires the GIL
     bint drain_deferred_releases()
+    void wait_for_deferred_releases() nogil
     void start_deferred_release_watcher() nogil
     # waits for the thread, which may be waiting for the GIL
     void stop_deferred_release_watcher() nogil
@@ -2565,6 +2566,12 @@ cdef bint drain_releases():
     Expects the caller to hold the GIL, as a release runs arbitrary Python code.
     """
     return drain_deferred_releases()
+
+
+cdef void wait_for_releases() noexcept nogil:
+    """Wait for the work that the deferred releases are held for, running
+    none of them."""
+    wait_for_deferred_releases()
 
 
 def _drain_deferred_releases():

@@ -196,6 +196,33 @@ def test_block_is_cached_only_once_released(queue, caching):
         _start_deferred_release_watcher()
 
 
+class _Released:
+    def __init__(self, log):
+        self.log = log
+
+    def __del__(self):
+        self.log.append(True)
+
+
+def test_failed_allocation_releases_held_objects(queue):
+    _stop_deferred_release_watcher()
+    try:
+        # compiles the marker kernel, so that the work below outlasts it
+        queue.keep_args_alive(()).wait()
+        log = []
+        n = 64 * 1024 * 1024
+        m = dpm.MemoryUSMDevice(n, queue=queue)
+        ev = None
+        for _ in range(8):
+            ev = queue.memset_async(m, 0, n, [ev] if ev else [])
+        queue.keep_args_alive((_Released(log),), [ev])
+        with pytest.raises(dpm.USMAllocationError):
+            dpm.MemoryUSMDevice(1 << 62, queue=queue)
+        assert log
+    finally:
+        _start_deferred_release_watcher()
+
+
 def _run_python(script, env=None):
     proc = subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],

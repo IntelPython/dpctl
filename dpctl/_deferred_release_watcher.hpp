@@ -639,6 +639,28 @@ inline bool drain_deferred_releases()
 }
 
 /*!
+ * @brief Wait for the work that the deferred releases are held for.
+ *
+ * Runs no release. Expects the caller not to hold the GIL.
+ */
+inline void wait_for_deferred_releases()
+{
+    std::vector<sycl::event> events;
+    try {
+        events = dpctl::detail::local_deferred_releases().held_events();
+    } catch (...) {
+        return;
+    }
+    for (sycl::event &e : events) {
+        try {
+            e.wait();
+        } catch (...) {
+            // the release stays held until the event reports complete
+        }
+    }
+}
+
+/*!
  * @brief Start running deferred releases on a thread of `dpctl`'s.
  */
 inline void start_deferred_release_watcher()

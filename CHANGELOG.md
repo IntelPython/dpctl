@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `DPCTLDeviceSelector_Score` returns correct scores for filter selectors with device numbers [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
 * `DPCTLKernel_Get*` device-specific queries return 0 instead of terminating the process when the SYCL runtime throws [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
 * `find_package(Dpctl <version>)` no longer rejects `dpctl` as being of unknown version, as a `dpctl-config-version.cmake` is installed next to `dpctl-config.cmake` [gh-2456](https://github.com/IntelPython/dpctl/pull/2456)
+* A `dpctl.memory` allocation that still fails then waits for the work that objects are held for, releases them, empties the memory pool's cache and tries again
 
 ### Maintenance
 * Removed the `-fno-sycl-id-queries-fit-in-int` compile option, which none of the `dpctl` extensions need since `dpctl.tensor` moved to `dpnp` [gh-2413](https://github.com/IntelPython/dpctl/pull/2413)
