@@ -323,6 +323,15 @@ MemoryPool::Block *MemoryPool::take_free(std::size_t size, bool small)
         return nullptr;
     }
     Block *block = *it;
+    if (!small) {
+        const std::size_t max_split = MemoryPoolRegistry::get_max_split_size();
+        // no later block, being larger, fits either
+        if (block->size >= max_split &&
+            (size < max_split || block->size - size > small_block_limit))
+        {
+            return nullptr;
+        }
+    }
     free_set.erase(it);
     block->free = false;
     MemoryPoolRegistry::remove_cached(block->size);

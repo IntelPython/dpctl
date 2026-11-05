@@ -70,6 +70,12 @@ public:
     /*! @brief Sets the cache limit, emptying the caches if they exceed it */
     static void set_cache_limit(std::size_t nbytes) noexcept;
 
+    /*! @brief Size from which blocks of large allocations are not split,
+     * nor used for smaller requests. The largest `std::size_t` means none.
+     */
+    static std::size_t get_max_split_size() noexcept;
+    static void set_max_split_size(std::size_t nbytes) noexcept;
+
     /*! @brief Bytes in blocks handed out by the pools and not released */
     static std::size_t used_bytes() noexcept;
     /*! @brief Bytes in released blocks waiting for their uses to complete */

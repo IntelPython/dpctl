@@ -88,6 +88,8 @@ struct RegistryState
     std::unordered_map<PoolKey, std::shared_ptr<MemoryPool>, PoolKeyHash> pools;
 
     std::atomic<std::size_t> cache_limit{initial_cache_limit()};
+    std::atomic<std::size_t> max_split_size{
+        std::numeric_limits<std::size_t>::max()};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
@@ -207,6 +209,16 @@ void MemoryPoolRegistry::set_cache_limit(std::size_t nbytes) noexcept
     if (state.cached.load() > nbytes) {
         empty_cache();
     }
+}
+
+std::size_t MemoryPoolRegistry::get_max_split_size() noexcept
+{
+    return get_state().max_split_size.load();
+}
+
+void MemoryPoolRegistry::set_max_split_size(std::size_t nbytes) noexcept
+{
+    get_state().max_split_size.store(nbytes);
 }
 
 std::size_t MemoryPoolRegistry::used_bytes() noexcept

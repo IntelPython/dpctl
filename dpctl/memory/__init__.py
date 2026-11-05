@@ -42,8 +42,10 @@ from ._memory import (
     as_usm_memory,
     empty_cache,
     get_cache_limit,
+    get_max_split_size,
     get_pool_stats,
     set_cache_limit,
+    set_max_split_size,
 )
 
 __all__ = [
@@ -60,5 +62,7 @@ __all__ = [
     "empty_cache",
     "get_cache_limit",
     "set_cache_limit",
+    "get_max_split_size",
+    "set_max_split_size",
     "get_pool_stats",
 ]
