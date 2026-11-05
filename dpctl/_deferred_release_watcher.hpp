@@ -41,12 +41,15 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <thread>
 #include <vector>
 
 #include "Python.h"
 
 #include "_deferred_releases.hpp"
+#include "syclinterface/dpctl_sycl_type_casters.hpp"
+#include "syclinterface/dpctl_sycl_types.h"
 
 namespace dpctl
 {
@@ -640,19 +643,27 @@ inline bool drain_deferred_releases()
 
 /*!
  * @brief Wait for the work that the first `max_items` deferred releases not
- * yet due are held for.
+ * yet due are held for, only those deferred for the device of `QRef`, or for
+ * no device, unless `QRef` is null.
  *
  * Runs no release. Expects the caller not to hold the GIL.
  *
  * @return The number of releases waited for.
  */
-inline std::size_t wait_for_deferred_releases(std::size_t max_items)
+inline std::size_t wait_for_deferred_releases(std::size_t max_items,
+                                              DPCTLSyclQueueRef QRef)
 {
     std::vector<sycl::event> events;
     std::size_t n = 0;
     try {
-        n = dpctl::detail::local_deferred_releases().events_not_due(max_items,
-                                                                    events);
+        std::optional<sycl::device> device;
+        if (const sycl::queue *q =
+                dpctl::syclinterface::unwrap<sycl::queue>(QRef))
+        {
+            device = q->get_device();
+        }
+        n = dpctl::detail::local_deferred_releases().events_not_due(
+            max_items, events, device ? &*device : nullptr);
     } catch (...) {
         return 0;
     }

@@ -383,6 +383,34 @@ def test_failed_allocation_waits_for_released_blocks(queue, caching):
     assert dpm.get_pool_stats(queue, "device")["pending_bytes"] == 0
 
 
+def _queue_on_other_device(queue):
+    for d in dpctl.get_devices():
+        if d != queue.sycl_device:
+            try:
+                return dpctl.SyclQueue(d)
+            except dpctl.SyclQueueCreationError:
+                pass
+    pytest.skip("No second device")
+
+
+def test_failed_allocation_waits_only_for_its_device(queue):
+    other_q = _queue_on_other_device(queue)
+    _stop_deferred_release_watcher()
+    try:
+        m = dpm.MemoryUSMDevice(64 * 1024 * 1024, queue=other_q)
+        log = []
+        other_q.keep_args_alive((_Released(log),), [_long_work(other_q, m, 32)])
+        with pytest.raises(dpm.USMAllocationError):
+            dpm.MemoryUSMDevice(1 << 62, queue=queue)
+        assert not log
+        # host memory is shared by all devices
+        with pytest.raises(dpm.USMAllocationError):
+            dpm.MemoryUSMHost(1 << 62, queue=queue)
+        assert log
+    finally:
+        _start_deferred_release_watcher()
+
+
 def _run_python(script, env=None):
     proc = subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],

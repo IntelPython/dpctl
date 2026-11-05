@@ -37,6 +37,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -85,11 +86,14 @@ public:
      * @brief Defer `release` until every event in `depends` has completed.
      *
      * `release` must own what it releases, so move USM `shared_ptr` copies or
-     * `PyObject *` references into it.
+     * `PyObject *` references into it. `device`, if given, is that of the
+     * queue running the work, which `events_not_due` can select by.
      */
-    void defer(std::vector<sycl::event> depends, std::function<void()> release)
+    void defer(std::vector<sycl::event> depends,
+               std::function<void()> release,
+               std::optional<sycl::device> device = std::nullopt)
     {
-        push(Item{std::move(depends), std::move(release)});
+        push(Item{std::move(depends), std::move(release), std::move(device)});
 
         if (on_defer_) {
             try {
@@ -220,7 +224,7 @@ public:
                   std::size_t first = 0)
     {
         for (std::size_t i = first; i < due.size(); ++i) {
-            push(Item{{}, std::move(due[i])});
+            push(Item{{}, std::move(due[i]), std::nullopt});
         }
         due.clear();
     }
@@ -255,7 +259,8 @@ public:
 
     /*!
      * @brief Copy the events of the first `max_items` releases on the list
-     * that have not come due.
+     * that have not come due, of those deferred for `device` or for no device
+     * if `device` is given.
      *
      * Waits for a concurrent `collect_due` to put back what it took off the
      * list.
@@ -263,7 +268,8 @@ public:
      * @return The number of releases whose events were copied.
      */
     std::size_t events_not_due(std::size_t max_items,
-                               std::vector<sycl::event> &events)
+                               std::vector<sycl::event> &events,
+                               const sycl::device *device = nullptr)
     {
         std::size_t n = 0;
         std::lock_guard<std::mutex> scan_lock(scan_mutex_);
@@ -271,6 +277,9 @@ public:
         for (const Item &item : deferred_) {
             if (n == max_items) {
                 break;
+            }
+            if (device && item.device && *item.device != *device) {
+                continue;
             }
             if (!is_complete(item)) {
                 events.insert(events.end(), item.depends.begin(),
@@ -367,6 +376,7 @@ private:
     {
         std::vector<sycl::event> depends;
         std::function<void()> release;
+        std::optional<sycl::device> device;
     };
 
     /*!

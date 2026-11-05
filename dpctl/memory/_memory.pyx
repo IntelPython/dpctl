@@ -254,6 +254,7 @@ cdef class _Memory:
         cdef DPCTLSyclQueueRef QRef = NULL
         cdef size_t batch = 1
         cdef size_t waited = 0
+        cdef DPCTLSyclQueueRef waitQRef = NULL
 
         self._cinit_empty()
 
@@ -297,12 +298,15 @@ cdef class _Memory:
                         <size_t>nbytes, kind, QRef
                     )
 
-            # the objects held for tasks still running, a growing number at
-            # a time
+            # the objects held for tasks still running on this device, or on
+            # any for host memory, a growing number at a time
             batch = 1
+            waitQRef = NULL
+            if kind != _usm_type._USM_HOST:
+                waitQRef = QRef
             while opaque is NULL:
                 with nogil:
-                    waited = wait_for_releases(batch)
+                    waited = wait_for_releases(batch, waitQRef)
                 # what has come due since the last drain too
                 if drain_releases() or waited > 0:
                     with nogil:
