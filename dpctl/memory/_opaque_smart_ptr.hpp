@@ -86,6 +86,40 @@ bool to_usm_alloc(DPCTLSyclUSMType kind, sycl::usm::alloc &usm_kind) noexcept
     }
 }
 
+/*! @brief Allocates `nbytes` from the pool for the queue's context and
+ * device and `kind`, returning the opaque pointer owning the block, or
+ * nullptr.
+ */
+void *allocate_from_pool(std::size_t nbytes,
+                         sycl::usm::alloc kind,
+                         const sycl::queue &q,
+                         bool after_released) noexcept
+{
+    std::shared_ptr<dpctl::memory::MemoryPool> pool;
+    try {
+        pool = dpctl::memory::MemoryPoolRegistry::get_pool(
+            q.get_context(), q.get_device(), kind);
+    } catch (...) {
+        return nullptr;
+    }
+
+    dpctl::memory::MemoryPool::Block *block =
+        after_released ? pool->allocate_after_released(nbytes)
+                       : pool->allocate(nbytes);
+    if (!block) {
+        return nullptr;
+    }
+    try {
+        // the block is released if either of these throws
+        std::shared_ptr<void> owner(
+            block->ptr, dpctl::memory::USMPoolDeleter(std::move(pool), block));
+        return reinterpret_cast<void *>(
+            new std::shared_ptr<void>(std::move(owner)));
+    } catch (...) {
+        return nullptr;
+    }
+}
+
 } // namespace detail
 
 void *OpaqueSmartPtr_Make(void *usm_ptr, const sycl::queue &q)
@@ -151,27 +185,26 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
         }
     }
 
-    std::shared_ptr<dpctl::memory::MemoryPool> pool;
-    try {
-        pool = dpctl::memory::MemoryPoolRegistry::get_pool(
-            q->get_context(), q->get_device(), usm_kind);
-    } catch (...) {
-        return nullptr;
-    }
+    return detail::allocate_from_pool(nbytes, usm_kind, *q, false);
+}
 
-    dpctl::memory::MemoryPool::Block *block = pool->allocate(nbytes);
-    if (!block) {
+/*! @brief Allocates as `OpaqueSmartPtr_Allocate` does, after waiting for the
+ * blocks released to the pool while in use, as
+ * `MemoryPool::allocate_after_released` does. Returns nullptr if not caching.
+ * Expects the caller not to hold the GIL.
+ */
+void *OpaqueSmartPtr_AllocateAfterReleased(std::size_t nbytes,
+                                           DPCTLSyclUSMType kind,
+                                           DPCTLSyclQueueRef QRef) noexcept
+{
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    sycl::usm::alloc usm_kind;
+    if (nbytes == 0 || !q || !detail::to_usm_alloc(kind, usm_kind) ||
+        dpctl::memory::MemoryPoolRegistry::get_cache_limit() == 0)
+    {
         return nullptr;
     }
-    try {
-        // the block is released if either of these throws
-        std::shared_ptr<void> owner(
-            block->ptr, dpctl::memory::USMPoolDeleter(std::move(pool), block));
-        return reinterpret_cast<void *>(
-            new std::shared_ptr<void>(std::move(owner)));
-    } catch (...) {
-        return nullptr;
-    }
+    return detail::allocate_from_pool(nbytes, usm_kind, *q, true);
 }
 
 /*! @brief Whether the allocation owned by `opaque_ptr` comes from a pool */
@@ -200,11 +233,6 @@ bool OpaqueSmartPtr_RecordUse(void *opaque_ptr, DPCTLSyclEventRef ERef) noexcept
 void MemoryPool_EmptyCache() noexcept
 {
     dpctl::memory::MemoryPoolRegistry::empty_cache();
-}
-
-void MemoryPool_WaitForReleased() noexcept
-{
-    dpctl::memory::MemoryPoolRegistry::wait_for_released();
 }
 
 void MemoryPool_GetStats(dpctl::memory::MemoryPoolStats *stats) noexcept

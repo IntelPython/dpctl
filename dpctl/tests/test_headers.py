@@ -90,3 +90,33 @@ def test_c_memory_pool_record_use(dpctl_c_extension):
     finally:
         dpm.set_cache_limit(limit)
     assert res == (1, 1, 1)
+
+
+def test_c_memory_pool_does_not_wait_with_gil(dpctl_c_extension):
+    import dpctl.memory as dpm
+
+    try:
+        q = dpctl.SyclQueue()
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclQueueCreationError):
+        pytest.skip()
+
+    limit = dpm.get_cache_limit()
+    dpm.set_cache_limit(None)
+    try:
+        n = 40 * 1024 * 1024 + 17
+        m = dpm.MemoryUSMDevice(n, queue=q)
+        # compiles the keep-alive kernel
+        q.keep_args_alive(()).wait()
+        ev = None
+        for _ in range(32):
+            ev = q.memset_async(m, 0, n, [ev] if ev else [])
+        gate = q.keep_args_alive((m,), [ev])
+        del m
+        # the extension holds the GIL while it allocates
+        with pytest.raises(MemoryError):
+            dpctl_c_extension.pool_roundtrip(q, 1 << 62)
+        pending = dpm.get_pool_stats(q, "device")["pending_bytes"]
+        gate.wait()
+    finally:
+        dpm.set_cache_limit(limit)
+    assert pending >= n

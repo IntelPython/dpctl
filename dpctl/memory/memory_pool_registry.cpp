@@ -179,19 +179,6 @@ void MemoryPoolRegistry::empty_cache() noexcept
     drop_unused_pools();
 }
 
-void MemoryPoolRegistry::wait_for_released() noexcept
-{
-    std::vector<std::shared_ptr<MemoryPool>> pools;
-    try {
-        pools = all_pools();
-    } catch (...) {
-        return;
-    }
-    for (const auto &pool : pools) {
-        pool->wait_for_released();
-    }
-}
-
 std::size_t MemoryPoolRegistry::pool_count() noexcept
 {
     auto &state = get_state();

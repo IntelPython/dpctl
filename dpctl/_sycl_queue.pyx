@@ -134,7 +134,7 @@ cdef extern from "_async_dec_ref.hpp":
     # runs the releases that have come due, and so arbitrary Python code:
     # requires the GIL
     bint drain_deferred_releases()
-    void wait_for_deferred_releases() nogil
+    size_t wait_for_deferred_releases(size_t) nogil
     void start_deferred_release_watcher() nogil
     # waits for the thread, which may be waiting for the GIL
     void stop_deferred_release_watcher() nogil
@@ -2637,10 +2637,11 @@ cdef bint drain_releases():
     return drain_deferred_releases()
 
 
-cdef void wait_for_releases() noexcept nogil:
-    """Wait for the work that the deferred releases are held for, running
-    none of them."""
-    wait_for_deferred_releases()
+cdef size_t wait_for_releases(size_t max_items) noexcept nogil:
+    """Wait for the work that the first ``max_items`` deferred releases not
+    yet due are held for, running none of them. Returns how many were waited
+    for."""
+    return wait_for_deferred_releases(max_items)
 
 
 def _drain_deferred_releases():
