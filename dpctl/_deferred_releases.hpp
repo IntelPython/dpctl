@@ -116,6 +116,9 @@ public:
                      std::size_t *scanned = nullptr,
                      std::size_t *not_due = nullptr)
     {
+        // held while the items are off the list
+        std::lock_guard<std::mutex> scan_lock(scan_mutex_);
+
         auto items = std::make_unique<std::vector<Item>>();
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -254,7 +257,8 @@ public:
      * @brief Copy the events of the first `max_items` releases on the list
      * that have not come due.
      *
-     * Misses the items a concurrent `collect_due` has taken off the list.
+     * Waits for a concurrent `collect_due` to put back what it took off the
+     * list.
      *
      * @return The number of releases whose events were copied.
      */
@@ -262,6 +266,7 @@ public:
                                std::vector<sycl::event> &events)
     {
         std::size_t n = 0;
+        std::lock_guard<std::mutex> scan_lock(scan_mutex_);
         std::lock_guard<std::mutex> lock(mutex_);
         for (const Item &item : deferred_) {
             if (n == max_items) {
@@ -339,13 +344,14 @@ public:
     /*!
      * @brief Make the list usable in the child of a `fork`.
      *
-     * Replaces the lock and condition variable, which a thread that does not
+     * Replaces the locks and condition variable, which a thread that does not
      * exist in the child may have held, and leaks the parent's items, whose
      * events belong to the parent.
      */
     void reset_after_fork()
     {
         new (&mutex_) std::mutex();
+        new (&scan_mutex_) std::mutex();
         new (&deferred_or_stopped_) std::condition_variable();
         static_cast<void>(new std::vector<Item>(std::move(deferred_)));
         deferred_.clear();
@@ -434,6 +440,8 @@ private:
     std::vector<Item> deferred_;
     std::atomic<bool> stop_waiting_{false};
     std::mutex mutex_;
+    // taken before mutex_, by collect_due for the whole of its scan
+    std::mutex scan_mutex_;
     std::condition_variable deferred_or_stopped_;
 
     /*!
