@@ -303,12 +303,11 @@ cdef class _Memory:
             while opaque is NULL:
                 with nogil:
                     waited = wait_for_releases(batch)
-                if waited == 0:
-                    break
-                drain_releases()
-                with nogil:
-                    MemoryPool_EmptyCache()
-                    opaque = _usm_alloc(alignment, nbytes, kind, QRef)
+                # what has come due since the last drain too
+                if drain_releases() or waited > 0:
+                    with nogil:
+                        MemoryPool_EmptyCache()
+                        opaque = _usm_alloc(alignment, nbytes, kind, QRef)
                 if waited < batch:
                     break
                 batch *= 2
