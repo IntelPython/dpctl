@@ -76,12 +76,21 @@ public:
     static std::size_t get_max_split_size() noexcept;
     static void set_max_split_size(std::size_t nbytes) noexcept;
 
-    /*! @brief Bytes in blocks handed out by the pools and not released */
-    static std::size_t used_bytes() noexcept;
-    /*! @brief Bytes in released blocks waiting for their uses to complete */
-    static std::size_t pending_bytes() noexcept;
-    /*! @brief Bytes in free blocks of the pools' USM allocations */
-    static std::size_t cached_bytes() noexcept;
+    /*! @brief The totals over all pools, including those dropped */
+    static MemoryPoolStats total_stats() noexcept;
+
+    /*! @brief The stats of the pool for the context, device and USM kind, if
+     * there is one.
+     */
+    static bool pool_stats(const sycl::context &ctx,
+                           const sycl::device &dev,
+                           sycl::usm::alloc kind,
+                           MemoryPoolStats &stats) noexcept;
+
+    /*! @brief Sets the peaks of the totals and of all pools to the current
+     * values
+     */
+    static void reset_peak_stats() noexcept;
 
     /*! @brief Whether the cached bytes exceed the limit */
     static bool cache_exceeded() noexcept;
@@ -91,6 +100,9 @@ public:
     static void remove_used(std::size_t nbytes) noexcept;
     static void add_pending(std::size_t nbytes) noexcept;
     static void remove_pending(std::size_t nbytes) noexcept;
+    static void add_reserved(std::size_t nbytes) noexcept;
+    static void remove_reserved(std::size_t nbytes) noexcept;
+    static void count_failed_allocation() noexcept;
 };
 
 } // namespace memory

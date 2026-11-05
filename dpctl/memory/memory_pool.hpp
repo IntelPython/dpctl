@@ -40,6 +40,26 @@ namespace dpctl
 namespace memory
 {
 
+/*! @brief Bytes and counts of a pool, or of all pools */
+struct MemoryPoolStats
+{
+    // bytes in blocks in use
+    std::size_t used_bytes = 0;
+    // bytes in blocks released while work may still use them
+    std::size_t pending_bytes = 0;
+    // bytes in free blocks
+    std::size_t cached_bytes = 0;
+    // bytes in the USM allocations made and not freed
+    std::size_t reserved_bytes = 0;
+    std::size_t peak_used_bytes = 0;
+    std::size_t peak_reserved_bytes = 0;
+    std::size_t free_blocks = 0;
+    // USM allocations made, freed, and that failed
+    std::size_t allocations = 0;
+    std::size_t frees = 0;
+    std::size_t failed_allocations = 0;
+};
+
 class MemoryPool
 {
 public:
@@ -97,6 +117,11 @@ public:
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;
 
+    MemoryPoolStats stats() noexcept;
+
+    /*! @brief Sets the peaks to the current values */
+    void reset_peak_stats() noexcept;
+
 private:
     struct BlockLess
     {
@@ -119,8 +144,7 @@ private:
     FreeBlocks free_large_;
     // released blocks waiting for their uses to complete, oldest first
     std::vector<Block *> released_;
-    // bytes in the USM allocations made by the pool and not freed
-    std::size_t reserved_ = 0;
+    MemoryPoolStats stats_;
 
     FreeBlocks &free_blocks(bool small)
     {
@@ -129,6 +153,15 @@ private:
     Block *take_free(std::size_t size, bool small);
     void split(Block *block, std::size_t size);
     void *make_free(Block *block);
+    // update stats_ and the totals, expecting mutex_ to be held
+    void add_used(std::size_t nbytes);
+    void remove_used(std::size_t nbytes);
+    void add_pending(std::size_t nbytes);
+    void remove_pending(std::size_t nbytes);
+    void add_cached(std::size_t nbytes);
+    void remove_cached(std::size_t nbytes);
+    void add_reserved(std::size_t nbytes);
+    void remove_reserved(std::size_t nbytes);
     void reuse_released(bool all, std::vector<void *> &to_free);
     char *sycl_malloc(std::size_t nbytes) noexcept;
     void sycl_free(void *ptr) noexcept;

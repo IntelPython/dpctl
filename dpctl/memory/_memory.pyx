@@ -94,11 +94,31 @@ __all__ = [
     "get_max_split_size",
     "set_max_split_size",
     "get_pool_stats",
+    "reset_peak_pool_stats",
 ]
 
 include "_sycl_usm_array_interface_utils.pxi"
 
+cdef extern from "memory_pool.hpp" namespace "dpctl::memory":
+    cdef struct MemoryPoolStats:
+        size_t used_bytes
+        size_t pending_bytes
+        size_t cached_bytes
+        size_t reserved_bytes
+        size_t peak_used_bytes
+        size_t peak_reserved_bytes
+        size_t free_blocks
+        size_t allocations
+        size_t frees
+        size_t failed_allocations
+
+
 cdef extern from "_opaque_smart_ptr.hpp":
+    void MemoryPool_GetStats(MemoryPoolStats *) nogil
+    void MemoryPool_GetPoolStats(
+        DPCTLSyclQueueRef, _usm_type, MemoryPoolStats *
+    ) nogil
+    void MemoryPool_ResetPeakStats() nogil
     void * OpaqueSmartPtr_Make(void *, DPCTLSyclQueueRef) nogil
     void * OpaqueSmartPtr_Allocate(size_t, _usm_type, DPCTLSyclQueueRef) nogil
     void * OpaqueSmartPtr_Copy(void *) nogil
@@ -113,9 +133,6 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_SetCacheLimit(size_t) nogil
     size_t MemoryPool_GetMaxSplitSize() nogil
     void MemoryPool_SetMaxSplitSize(size_t) nogil
-    size_t MemoryPool_UsedBytes() nogil
-    size_t MemoryPool_PendingBytes() nogil
-    size_t MemoryPool_CachedBytes() nogil
     size_t MemoryPool_Count() nogil
 
 
@@ -1152,23 +1169,76 @@ def set_max_split_size(nbytes):
     MemoryPool_SetMaxSplitSize(limit)
 
 
-def get_pool_stats():
-    """get_pool_stats()
+def get_pool_stats(queue=None, usm_type=None):
+    """get_pool_stats(queue=None, usm_type=None)
 
-    Returns a dictionary with the bytes of the USM allocations made by
-    dpctl's pool that are in use, ``"used_bytes"``, that were released while
-    offloaded work may still use them, ``"pending_bytes"``, that are cached
-    for reuse, ``"cached_bytes"``, and in total, ``"reserved_bytes"``.
+    Returns a dictionary of the statistics of dpctl's memory pools, in total,
+    or of the pool for the context and device of ``queue`` and USM kind
+    ``usm_type``, ``"device"``, ``"shared"`` or ``"host"``, if both are given.
+
+    The bytes of the blocks of the pools' USM allocations that are in use are
+    ``"used_bytes"``, that were released while offloaded work may still use
+    them ``"pending_bytes"``, and that are cached for reuse ``"cached_bytes"``.
+    The bytes of the USM allocations are ``"reserved_bytes"``, and the highest
+    used and reserved bytes since the last :func:`reset_peak_pool_stats` are
+    ``"peak_used_bytes"`` and ``"peak_reserved_bytes"``. ``"free_blocks"`` is
+    the number of cached blocks, and ``"num_allocations"``, ``"num_frees"``
+    and ``"num_failed_allocations"`` count the USM allocations that the pools
+    made, freed, and failed to make.
+
+    The totals include pools that :func:`empty_cache` dropped for having no
+    USM allocation left.
     """
-    cdef size_t used = MemoryPool_UsedBytes()
-    cdef size_t pending = MemoryPool_PendingBytes()
-    cdef size_t cached = MemoryPool_CachedBytes()
+    cdef MemoryPoolStats stats
+    cdef _usm_type kind
+    cdef DPCTLSyclQueueRef QRef = NULL
+
+    if (queue is None) != (usm_type is None):
+        raise TypeError("queue and usm_type must be given together")
+    if queue is None:
+        with nogil:
+            MemoryPool_GetStats(&stats)
+    else:
+        if not isinstance(queue, SyclQueue):
+            raise TypeError(
+                f"Expected dpctl.SyclQueue, got {type(queue).__name__}"
+            )
+        if usm_type == "device":
+            kind = _usm_type._USM_DEVICE
+        elif usm_type == "shared":
+            kind = _usm_type._USM_SHARED
+        elif usm_type == "host":
+            kind = _usm_type._USM_HOST
+        else:
+            raise ValueError(
+                f"usm_type must be 'device', 'shared' or 'host', got "
+                f"{usm_type!r}"
+            )
+        QRef = (<SyclQueue>queue).get_queue_ref()
+        with nogil:
+            MemoryPool_GetPoolStats(QRef, kind, &stats)
     return {
-        "used_bytes": used,
-        "pending_bytes": pending,
-        "cached_bytes": cached,
-        "reserved_bytes": used + pending + cached,
+        "used_bytes": stats.used_bytes,
+        "pending_bytes": stats.pending_bytes,
+        "cached_bytes": stats.cached_bytes,
+        "reserved_bytes": stats.reserved_bytes,
+        "peak_used_bytes": stats.peak_used_bytes,
+        "peak_reserved_bytes": stats.peak_reserved_bytes,
+        "free_blocks": stats.free_blocks,
+        "num_allocations": stats.allocations,
+        "num_frees": stats.frees,
+        "num_failed_allocations": stats.failed_allocations,
     }
+
+
+def reset_peak_pool_stats():
+    """reset_peak_pool_stats()
+
+    Sets the peak used and reserved bytes of dpctl's memory pools, in total
+    and of each pool, to the current ones.
+    """
+    with nogil:
+        MemoryPool_ResetPeakStats()
 
 
 def _pool_count():

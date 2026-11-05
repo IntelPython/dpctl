@@ -128,7 +128,7 @@ def test_pool_stats(queue, caching):
     dpm.empty_cache()
     before = dpm.get_pool_stats()
     assert before["reserved_bytes"] == (
-        before["used_bytes"] + before["cached_bytes"]
+        before["used_bytes"] + before["pending_bytes"] + before["cached_bytes"]
     )
     m = dpm.MemoryUSMDevice(_LARGE, queue=queue)
     during = dpm.get_pool_stats()
@@ -138,6 +138,58 @@ def test_pool_stats(queue, caching):
     assert after["cached_bytes"] >= before["cached_bytes"] + _LARGE
     dpm.empty_cache()
     assert dpm.get_pool_stats()["cached_bytes"] == before["cached_bytes"]
+
+
+def test_pool_stats_of_one_pool(queue, caching):
+    # keeps the pool from being dropped
+    keep = dpm.MemoryUSMDevice(_SMALL, queue=queue)
+    dpm.empty_cache()
+    dpm.reset_peak_pool_stats()
+    before = dpm.get_pool_stats(queue, "device")
+    shared_before = dpm.get_pool_stats(queue, "shared")
+    assert before["used_bytes"] > 0
+    assert before["peak_used_bytes"] == before["used_bytes"]
+    assert before["peak_reserved_bytes"] == before["reserved_bytes"]
+
+    m = dpm.MemoryUSMDevice(_LARGE, queue=queue)
+    during = dpm.get_pool_stats(queue, "device")
+    assert during["used_bytes"] >= before["used_bytes"] + _LARGE
+    assert during["reserved_bytes"] >= before["reserved_bytes"] + _LARGE
+    assert during["num_allocations"] == before["num_allocations"] + 1
+    assert during["peak_used_bytes"] == during["used_bytes"]
+    assert dpm.get_pool_stats(queue, "shared") == shared_before
+
+    del m
+    after = dpm.get_pool_stats(queue, "device")
+    assert after["used_bytes"] == before["used_bytes"]
+    assert after["cached_bytes"] >= before["cached_bytes"] + _LARGE
+    assert after["free_blocks"] > before["free_blocks"]
+    assert after["peak_used_bytes"] == during["used_bytes"]
+
+    dpm.empty_cache()
+    emptied = dpm.get_pool_stats(queue, "device")
+    assert emptied["num_frees"] == before["num_frees"] + 1
+    assert emptied["reserved_bytes"] == before["reserved_bytes"]
+    assert emptied["peak_reserved_bytes"] == during["reserved_bytes"]
+
+    dpm.reset_peak_pool_stats()
+    reset = dpm.get_pool_stats(queue, "device")
+    assert reset["peak_used_bytes"] == reset["used_bytes"]
+    assert reset["peak_reserved_bytes"] == reset["reserved_bytes"]
+    total = dpm.get_pool_stats()
+    assert total["peak_used_bytes"] == total["used_bytes"]
+    del keep
+
+
+def test_pool_stats_validation(queue):
+    with pytest.raises(TypeError):
+        dpm.get_pool_stats(queue)
+    with pytest.raises(TypeError):
+        dpm.get_pool_stats(usm_type="device")
+    with pytest.raises(TypeError):
+        dpm.get_pool_stats(object(), "device")
+    with pytest.raises(ValueError):
+        dpm.get_pool_stats(queue, "managed")
 
 
 def test_aligned_allocation_bypasses_pool(queue, caching):
@@ -309,9 +361,11 @@ def test_failed_allocation_releases_held_objects(queue):
         for _ in range(8):
             ev = queue.memset_async(m, 0, n, [ev] if ev else [])
         queue.keep_args_alive((_Released(log),), [ev])
+        failed = dpm.get_pool_stats()["num_failed_allocations"]
         with pytest.raises(dpm.USMAllocationError):
             dpm.MemoryUSMDevice(1 << 62, queue=queue)
         assert log
+        assert dpm.get_pool_stats()["num_failed_allocations"] > failed
     finally:
         _start_deferred_release_watcher()
 

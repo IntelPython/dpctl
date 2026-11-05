@@ -81,6 +81,7 @@ USM allocations, and caches them for reuse once they are freed. Setting the envi
     get_max_split_size
     set_max_split_size
     get_pool_stats
+    reset_peak_pool_stats
 
 .. rubric:: IPC (Inter-Process Communication) Memory
 
