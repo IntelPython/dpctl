@@ -28,9 +28,11 @@
 
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <sycl/sycl.hpp>
+#include <utility>
 
 namespace dpctl
 {
@@ -75,6 +77,9 @@ public:
     /*! @brief Frees the USM allocations that have no block in use */
     void empty_cache() noexcept;
 
+    /*! @brief Whether the pool holds no USM allocation */
+    bool unused() noexcept;
+
 private:
     struct BlockLess
     {
@@ -95,6 +100,8 @@ private:
     std::mutex mutex_;
     FreeBlocks free_small_;
     FreeBlocks free_large_;
+    // bytes in the USM allocations made by the pool and not freed
+    std::size_t reserved_ = 0;
 
     FreeBlocks &free_blocks(bool small)
     {
@@ -109,15 +116,15 @@ private:
 class USMPoolDeleter
 {
 public:
-    USMPoolDeleter(MemoryPool *pool, MemoryPool::Block *block)
-        : pool_(pool), block_(block)
+    USMPoolDeleter(std::shared_ptr<MemoryPool> pool, MemoryPool::Block *block)
+        : pool_(std::move(pool)), block_(block)
     {
     }
 
     void operator()(void *) const noexcept { pool_->release(block_); }
 
 private:
-    MemoryPool *pool_;
+    std::shared_ptr<MemoryPool> pool_;
     MemoryPool::Block *block_;
 };
 

@@ -266,3 +266,26 @@ def test_exit_with_cached_and_live_blocks():
         print(dpm.get_pool_stats()["cached_bytes"] > 0)
         """)
     assert out == "True"
+
+
+def test_unused_pool_is_dropped():
+    out = _run_python("""
+        import dpctl
+        import dpctl.memory as dpm
+        from dpctl.memory._memory import _pool_count
+        try:
+            q = dpctl.SyclQueue()
+        except dpctl.SyclQueueCreationError:
+            print("skip: no default queue")
+            raise SystemExit(0)
+        dpm.set_cache_limit(None)
+        m = dpm.MemoryUSMShared(1024, queue=q)
+        counts = [_pool_count()]
+        dpm.empty_cache()
+        counts.append(_pool_count())
+        del m
+        dpm.empty_cache()
+        counts.append(_pool_count())
+        print(counts)
+        """)
+    assert out == "[1, 1, 0]"

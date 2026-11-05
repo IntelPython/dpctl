@@ -103,6 +103,7 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_SetCacheLimit(size_t) nogil
     size_t MemoryPool_UsedBytes() nogil
     size_t MemoryPool_CachedBytes() nogil
+    size_t MemoryPool_Count() nogil
 
 
 class USMAllocationError(Exception):
@@ -1120,6 +1121,15 @@ def get_pool_stats():
         "cached_bytes": cached,
         "reserved_bytes": used + cached,
     }
+
+
+def _pool_count():
+    """_pool_count()
+
+    Returns the number of pools, one per context, device and USM kind
+    allocated from.
+    """
+    return MemoryPool_Count()
 
 
 def _shutdown_memory_pool():
