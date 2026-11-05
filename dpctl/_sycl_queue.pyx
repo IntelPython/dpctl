@@ -126,7 +126,7 @@ cdef extern from "_async_dec_ref.hpp":
         DPCTLSyclQueueRef, DPCTLSyclEventRef *, size_t, DPCTLSyclEventRef
     ) nogil
     # defers the decrement without running it, so touches no Python object
-    int defer_dec_ref(PyObject *, DPCTLSyclEventRef) nogil
+    int defer_dec_ref(PyObject *, DPCTLSyclQueueRef, DPCTLSyclEventRef) nogil
     int defer_release(
         DPCTLSyclQueueRef, DPCTLSyclEventRef *, size_t,
         void (*)(void *) noexcept nogil, void *, DPCTLSyclEventRef
@@ -134,7 +134,7 @@ cdef extern from "_async_dec_ref.hpp":
     # runs the releases that have come due, and so arbitrary Python code:
     # requires the GIL
     bint drain_deferred_releases()
-    size_t wait_for_deferred_releases(size_t) nogil
+    size_t wait_for_deferred_releases(size_t, DPCTLSyclQueueRef) nogil
     void start_deferred_release_watcher() nogil
     # waits for the thread, which may be waiting for the GIL
     void stop_deferred_release_watcher() nogil
@@ -178,12 +178,15 @@ cdef void set_pool_use_hooks(
     _record_use = record_use
 
 
-cdef int _hold_until(object obj, DPCTLSyclEventRef marker) except -1:
-    """Hold a reference to ``obj`` until the event behind ``marker``
-    completes. If that cannot be scheduled the reference is leaked, as the
-    work may still be using ``obj``, and ``RuntimeError`` is raised."""
+cdef int _hold_until(
+    object obj, DPCTLSyclQueueRef QRef, DPCTLSyclEventRef marker
+) except -1:
+    """Hold a reference to ``obj`` until the event behind ``marker``,
+    submitted to ``QRef``, completes. If that cannot be scheduled the
+    reference is leaked, as the work may still be using ``obj``, and
+    ``RuntimeError`` is raised."""
     Py_INCREF(obj)
-    if defer_dec_ref(<PyObject *>obj, marker) != 0:
+    if defer_dec_ref(<PyObject *>obj, QRef, marker) != 0:
         raise RuntimeError("Could not schedule keep_args_alive")
     return 0
 
@@ -1532,10 +1535,10 @@ cdef class SyclQueue(_SyclQueue):
         ERef = marker.get_event_ref()
 
         if not pooled:
-            _hold_until(args, ERef)
+            _hold_until(args, QRef, ERef)
             return marker
         if held:
-            _hold_until(tuple(held), ERef)
+            _hold_until(tuple(held), QRef, ERef)
 
         # pooled allocations are not reused before the marker completes, so
         # the objects owning them need not be held
@@ -1543,7 +1546,7 @@ cdef class SyclQueue(_SyclQueue):
             if not _record_use(_pooled_owner(obj), ERef):
                 not_recorded.append(obj)
         if not_recorded:
-            _hold_until(tuple(not_recorded), ERef)
+            _hold_until(tuple(not_recorded), QRef, ERef)
 
         return marker
 
@@ -2637,11 +2640,14 @@ cdef bint drain_releases():
     return drain_deferred_releases()
 
 
-cdef size_t wait_for_releases(size_t max_items) noexcept nogil:
+cdef size_t wait_for_releases(
+    size_t max_items, DPCTLSyclQueueRef QRef
+) noexcept nogil:
     """Wait for the work that the first ``max_items`` deferred releases not
-    yet due are held for, running none of them. Returns how many were waited
-    for."""
-    return wait_for_deferred_releases(max_items)
+    yet due are held for, running none of them. Unless ``QRef`` is NULL, only
+    the releases deferred for its device, or for no device, are waited for.
+    Returns how many were waited for."""
+    return wait_for_deferred_releases(max_items, QRef)
 
 
 def _drain_deferred_releases():

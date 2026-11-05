@@ -162,23 +162,26 @@ inline int submit_keep_alive_marker_into(DPCTLSyclQueueRef QRef,
 }
 
 /*!
- * @brief Schedule a DECREF of `obj` for once the event behind `markerERef`
- * has completed.
+ * @brief Schedule a DECREF of `obj` for once the event behind `markerERef`,
+ * submitted to `QRef`, has completed.
  *
  * @return 0 on success, and 1 if nothing was scheduled, in which case the
  * caller still owns the reference.
  */
-inline int defer_dec_ref(PyObject *obj, DPCTLSyclEventRef markerERef)
+inline int defer_dec_ref(PyObject *obj,
+                         DPCTLSyclQueueRef QRef,
+                         DPCTLSyclEventRef markerERef)
 {
     using dpctl::syclinterface::unwrap;
 
     try {
+        sycl::queue &q = unwrap_queue(QRef);
         sycl::event *marker = unwrap<sycl::event>(markerERef);
         if (!marker) {
             throw std::invalid_argument("An event is required");
         }
         dpctl::detail::local_deferred_releases().defer(
-            {*marker}, [obj]() { Py_DECREF(obj); });
+            {*marker}, [obj]() { Py_DECREF(obj); }, q.get_device());
         return 0;
     } catch (...) {
         // no exception may escape into the calling Cython code
@@ -217,7 +220,7 @@ inline int defer_release(DPCTLSyclQueueRef QRef,
             q, unwrap_events(depERefs, nDepERefs));
 
         dpctl::detail::local_deferred_releases().defer(
-            {*marker}, [release, data]() { release(data); });
+            {*marker}, [release, data]() { release(data); }, q.get_device());
 
         return 0;
     } catch (...) {
