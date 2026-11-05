@@ -85,7 +85,7 @@ std::size_t initial_cache_limit()
 struct RegistryState
 {
     std::mutex mutex;
-    std::unordered_map<PoolKey, std::unique_ptr<MemoryPool>, PoolKeyHash> pools;
+    std::unordered_map<PoolKey, std::shared_ptr<MemoryPool>, PoolKeyHash> pools;
 
     std::atomic<std::size_t> cache_limit{initial_cache_limit()};
     std::atomic<std::size_t> cached{0};
@@ -101,23 +101,40 @@ RegistryState &get_state()
     return *state;
 }
 
-std::vector<MemoryPool *> all_pools()
+std::vector<std::shared_ptr<MemoryPool>> all_pools()
 {
     auto &state = get_state();
-    std::vector<MemoryPool *> pools;
+    std::vector<std::shared_ptr<MemoryPool>> pools;
     std::lock_guard<std::mutex> lock(state.mutex);
     pools.reserve(state.pools.size());
     for (auto &entry : state.pools) {
-        pools.push_back(entry.second.get());
+        pools.push_back(entry.second);
     }
     return pools;
 }
 
+// drops the pools that hold no USM allocation and that no block or caller
+// still refers to, which get_pool cannot hand out again under the lock
+void drop_unused_pools() noexcept
+{
+    auto &state = get_state();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    for (auto it = state.pools.begin(); it != state.pools.end();) {
+        if (it->second.use_count() == 1 && it->second->unused()) {
+            it = state.pools.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+}
+
 } // namespace
 
-MemoryPool *MemoryPoolRegistry::get_pool(const sycl::context &ctx,
-                                         const sycl::device &dev,
-                                         sycl::usm::alloc kind)
+std::shared_ptr<MemoryPool>
+MemoryPoolRegistry::get_pool(const sycl::context &ctx,
+                             const sycl::device &dev,
+                             sycl::usm::alloc kind)
 {
     auto &state = get_state();
     PoolKey key{ctx, dev, kind};
@@ -125,22 +142,32 @@ MemoryPool *MemoryPoolRegistry::get_pool(const sycl::context &ctx,
     std::lock_guard<std::mutex> lock(state.mutex);
     auto &pool = state.pools[key];
     if (!pool) {
-        pool = std::make_unique<MemoryPool>(ctx, dev, kind);
+        pool = std::make_shared<MemoryPool>(ctx, dev, kind);
     }
-    return pool.get();
+    return pool;
 }
 
 void MemoryPoolRegistry::empty_cache() noexcept
 {
-    std::vector<MemoryPool *> pools;
-    try {
-        pools = all_pools();
-    } catch (...) {
-        return;
+    {
+        std::vector<std::shared_ptr<MemoryPool>> pools;
+        try {
+            pools = all_pools();
+        } catch (...) {
+            return;
+        }
+        for (const auto &pool : pools) {
+            pool->empty_cache();
+        }
     }
-    for (MemoryPool *pool : pools) {
-        pool->empty_cache();
-    }
+    drop_unused_pools();
+}
+
+std::size_t MemoryPoolRegistry::pool_count() noexcept
+{
+    auto &state = get_state();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    return state.pools.size();
 }
 
 void MemoryPoolRegistry::shutdown() noexcept

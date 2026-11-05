@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <sycl/sycl.hpp>
 
 #include "memory_pool.hpp"
@@ -40,14 +41,19 @@ class MemoryPoolRegistry
 {
 public:
     /*! @brief Returns the pool for the context, device and USM kind. Host
-     * allocations share one pool per context. Pools are never destroyed.
+     * allocations share one pool per context.
      */
-    static MemoryPool *get_pool(const sycl::context &ctx,
-                                const sycl::device &dev,
-                                sycl::usm::alloc kind);
+    static std::shared_ptr<MemoryPool> get_pool(const sycl::context &ctx,
+                                                const sycl::device &dev,
+                                                sycl::usm::alloc kind);
 
-    /*! @brief Frees the blocks cached by all pools */
+    /*! @brief Frees the blocks cached by all pools, and drops the pools left
+     * with no USM allocation and no other owner.
+     */
     static void empty_cache() noexcept;
+
+    /*! @brief Number of pools */
+    static std::size_t pool_count() noexcept;
 
     /*! @brief Empties the caches and stops caching for good */
     static void shutdown() noexcept;

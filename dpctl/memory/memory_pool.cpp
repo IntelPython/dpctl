@@ -100,9 +100,12 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
         sycl_free(ptr);
         return nullptr;
     }
-    if (caching) {
+    {
         std::lock_guard<std::mutex> lock(mutex_);
-        split(block, size);
+        reserved_ += alloc_size;
+        if (caching) {
+            split(block, size);
+        }
     }
     MemoryPoolRegistry::add_used(block->size);
     return block;
@@ -142,6 +145,7 @@ void MemoryPool::release(Block *block) noexcept
         const bool whole = !block->prev && !block->next;
         if (whole && MemoryPoolRegistry::cache_exceeded()) {
             MemoryPoolRegistry::remove_cached(block->size);
+            reserved_ -= block->size;
             to_free = block->ptr;
             delete block;
         }
@@ -178,6 +182,7 @@ void MemoryPool::empty_cache() noexcept
                     break;
                 }
                 MemoryPoolRegistry::remove_cached(block->size);
+                reserved_ -= block->size;
                 it = free_set->erase(it);
                 delete block;
             }
@@ -186,6 +191,12 @@ void MemoryPool::empty_cache() noexcept
     for (void *ptr : to_free) {
         sycl_free(ptr);
     }
+}
+
+bool MemoryPool::unused() noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return reserved_ == 0;
 }
 
 // expects mutex_ to be held

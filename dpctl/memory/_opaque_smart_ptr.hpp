@@ -118,7 +118,7 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
         return nullptr;
     }
 
-    dpctl::memory::MemoryPool *pool = nullptr;
+    std::shared_ptr<dpctl::memory::MemoryPool> pool;
     try {
         const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
         pool = dpctl::memory::MemoryPoolRegistry::get_pool(
@@ -132,11 +132,12 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
         return nullptr;
     }
     try {
-        auto sptr = new std::shared_ptr<void>(
-            block->ptr, dpctl::memory::USMPoolDeleter(pool, block));
-        return reinterpret_cast<void *>(sptr);
+        // the block is released if either of these throws
+        std::shared_ptr<void> owner(
+            block->ptr, dpctl::memory::USMPoolDeleter(std::move(pool), block));
+        return reinterpret_cast<void *>(
+            new std::shared_ptr<void>(std::move(owner)));
     } catch (...) {
-        pool->release(block);
         return nullptr;
     }
 }
@@ -169,6 +170,11 @@ std::size_t MemoryPool_UsedBytes() noexcept
 std::size_t MemoryPool_CachedBytes() noexcept
 {
     return dpctl::memory::MemoryPoolRegistry::cached_bytes();
+}
+
+std::size_t MemoryPool_Count() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::pool_count();
 }
 
 void OpaqueSmartPtr_Delete(void *opaque_ptr)
