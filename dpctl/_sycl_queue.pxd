@@ -148,3 +148,4 @@ cdef public api class RawKernelArg(_RawKernelArg) [
     pass
 
 cdef bint drain_releases()
+cdef void wait_for_releases() noexcept nogil

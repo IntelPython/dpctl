@@ -64,7 +64,7 @@ from dpctl._backend cimport (  # noqa: E211
 
 from .._sycl_context cimport SyclContext
 from .._sycl_device cimport SyclDevice
-from .._sycl_queue cimport SyclQueue, drain_releases
+from .._sycl_queue cimport SyclQueue, drain_releases, wait_for_releases
 from .._sycl_queue_manager cimport get_device_cached_queue
 
 import atexit
@@ -246,6 +246,15 @@ cdef class _Memory:
                         opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
             if opaque is NULL:
+                with nogil:
+                    MemoryPool_EmptyCache()
+                    opaque = _usm_alloc(alignment, nbytes, kind, QRef)
+
+            if opaque is NULL:
+                # the objects held for tasks still running
+                with nogil:
+                    wait_for_releases()
+                drain_releases()
                 with nogil:
                     MemoryPool_EmptyCache()
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)

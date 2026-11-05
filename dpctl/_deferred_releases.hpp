@@ -251,6 +251,22 @@ public:
     }
 
     /*!
+     * @brief Copy the events that the releases on the list are held for.
+     *
+     * Misses the items a concurrent `collect_due` has taken off the list.
+     */
+    std::vector<sycl::event> held_events()
+    {
+        std::vector<sycl::event> events;
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const Item &item : deferred_) {
+            events.insert(events.end(), item.depends.begin(),
+                          item.depends.end());
+        }
+        return events;
+    }
+
+    /*!
      * @brief Wait for something that may have come due.
      *
      * Blocks while the list is empty, as nothing can come due until something
