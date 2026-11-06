@@ -925,10 +925,11 @@ cdef class MemoryUSMShared(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
@@ -975,10 +976,11 @@ cdef class MemoryUSMHost(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
@@ -1025,10 +1027,11 @@ cdef class MemoryUSMDevice(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation

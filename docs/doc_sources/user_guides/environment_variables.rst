@@ -13,6 +13,31 @@ Other relevant environment variables that may not be documented here can be foun
 - `OneAPI <https://oneapi-src.github.io/level-zero-spec/level-zero/latest/core/PROG.html#environment-variables>`_
 
 
+Variable ``DPCTL_USM_POOL``
+---------------------------
+
+Setting ``DPCTL_USM_POOL=0`` stops :py:mod:`dpctl.memory` from caching USM allocations in its
+:ref:`memory pool <dpctl_memory_pool>`: each allocation is then made and freed by the SYCL
+runtime, and :meth:`dpctl.SyclQueue.keep_args_alive` holds the objects owning them. It takes
+precedence over ``DPCTL_USM_POOL_CACHE_LIMIT``.
+
+Variable ``DPCTL_USM_POOL_CACHE_LIMIT``
+---------------------------------------
+
+The number of bytes the :ref:`memory pool <dpctl_memory_pool>` may cache, as set by
+:py:func:`dpctl.memory.set_cache_limit`. Unset by default, meaning no limit.
+
+Variable ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``
+------------------------------------------
+
+The size in bytes from which cached blocks of the :ref:`memory pool <dpctl_memory_pool>` are
+neither split nor used for smaller allocations, as set by
+:py:func:`dpctl.memory.set_max_split_size`. It must be larger than 1 MiB. Unset by default,
+meaning no limit.
+
+Both take a whole number of bytes. An invalid value is ignored with a ``RuntimeWarning`` when
+:py:mod:`dpctl.memory` is imported.
+
 Variable ``ONEAPI_DEVICE_SELECTOR``
 -----------------------------------
 

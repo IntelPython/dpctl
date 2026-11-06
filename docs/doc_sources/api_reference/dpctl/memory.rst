@@ -66,10 +66,51 @@ Should the USM allocation fail, the following Python exception will be raised:
 
     USMAllocationError
 
+.. _dpctl_memory_pool:
+
 .. rubric:: Memory pool
 
-USM allocations made without an alignment come from a pool that carves them out of larger
-USM allocations, and caches them for reuse once they are freed. Setting the environment variable ``DPCTL_USM_POOL=0`` disables caching.
+USM allocations made with no alignment, or with a power of two up to 512 bytes, come from a
+memory pool that carves them out of larger USM allocations and caches them for reuse once they
+are freed, so that most allocations do not reach the SYCL runtime. There is a pool for each SYCL
+context, device and USM type, and one for host allocations per context.
+
+- Requests of up to 1 MiB are carved out of 2 MiB USM allocations, and larger requests come from
+  USM allocations rounded up to a multiple of 2 MiB. Sizes are rounded up to 512 bytes.
+- A request is served from the smallest cached block that fits. The block is split if at least
+  512 bytes would be left of a block up to 1 MiB, or more than 1 MiB of a larger one. Cached
+  blocks of at least :func:`get_max_split_size` are neither split nor used for smaller requests.
+- A USM allocation is freed by :func:`empty_cache` once none of its blocks is in use, or as it is
+  released if the cached bytes exceed :func:`get_cache_limit`. Cached memory is freed at exit.
+
+Setting ``DPCTL_USM_POOL=0`` disables caching, and the cache limit and the maximal split size can
+be set with ``DPCTL_USM_POOL_CACHE_LIMIT`` and ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``. See
+:ref:`Environment variables <user_guides_env_variables>`.
+
+.. rubric:: Memory used by offloaded work
+
+:meth:`dpctl.SyclQueue.keep_args_alive` does not hold :mod:`dpctl.memory` objects whose
+allocation comes from the pool. It records its kernel as a use of the allocation instead, and an
+allocation released before its uses have completed is not reused or freed until they have, so
+the object may be deleted while the work runs. ``dpctl::utils::keep_args_alive`` and
+``dpctl::utils::keep_usm_alive`` behave the same. Work that is neither covered by one of these
+nor waited for before the object is deleted may find its memory reused.
+
+.. rubric:: When an allocation fails
+
+An allocation that fails is attempted again after releasing the objects held for offloaded work
+that has completed, and after emptying the cache. If it still fails, it waits for the uses of the
+blocks released to its pool while in use, and then for the work on its device that objects are
+held for, on any device for host memory, a growing number at a time and trying again after each
+wait. There is no time limit, so a failing allocation can wait as long as that work runs. The
+:class:`USMAllocationError` raised in the end gives the bytes the pool has reserved, in use,
+released while in use and cached.
+
+.. rubric:: Shared allocations
+
+A shared allocation from the pool may have been used before, and keeps the memory advice and the
+residency its previous user left it with. Advice that the program relies on should be given after
+allocating.
 
 .. autosummary::
     :toctree: generated
