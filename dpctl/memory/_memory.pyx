@@ -75,6 +75,8 @@ from .._sycl_queue_manager cimport get_device_cached_queue
 import atexit
 import collections
 import numbers
+import os
+import warnings
 
 import numpy as np
 
@@ -1350,6 +1352,29 @@ def _shutdown_memory_pool():
 
 # runs while the SYCL runtime is still up
 atexit.register(_shutdown_memory_pool)
+
+
+def _configure_pool_from_environment():
+    """Sets the cache limit and maximal split size from
+    ``DPCTL_USM_POOL_CACHE_LIMIT`` and ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``,
+    numbers of bytes, warning about and ignoring invalid values.
+    ``DPCTL_USM_POOL=0`` takes precedence over the cache limit."""
+    settings = [("DPCTL_USM_POOL_MAX_SPLIT_SIZE", set_max_split_size)]
+    if os.environ.get("DPCTL_USM_POOL") != "0":
+        settings.append(("DPCTL_USM_POOL_CACHE_LIMIT", set_cache_limit))
+    for name, setter in settings:
+        value = os.environ.get(name)
+        if value is None:
+            continue
+        try:
+            setter(int(value))
+        except ValueError as e:
+            warnings.warn(
+                f"Ignoring {name}={value!r}: {e}", RuntimeWarning, stacklevel=2
+            )
+
+
+_configure_pool_from_environment()
 
 
 cdef void *_pooled_owner(object obj) noexcept:
