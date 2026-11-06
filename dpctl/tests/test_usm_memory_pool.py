@@ -383,7 +383,7 @@ def test_failed_allocation_releases_held_objects(queue):
             ev = queue.memset_async(m, 0, n, [ev] if ev else [])
         queue.keep_args_alive((_Released(log),), [ev])
         failed = dpm.get_pool_stats()["num_failed_allocations"]
-        with pytest.raises(dpm.USMAllocationError):
+        with pytest.raises(dpm.USMAllocationError, match="reserved"):
             dpm.MemoryUSMDevice(1 << 62, queue=queue)
         assert log
         assert dpm.get_pool_stats()["num_failed_allocations"] > failed

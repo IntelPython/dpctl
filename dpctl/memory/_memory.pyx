@@ -265,6 +265,28 @@ cdef void *_usm_alloc(Py_ssize_t alignment, Py_ssize_t nbytes,
     return OpaqueSmartPtr_Make(<void *>p, QRef)
 
 
+def _format_bytes(n):
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if n < 1024 or unit == "GiB":
+            return f"{n} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+
+
+def _allocation_failure_message(nbytes, usm_type, queue):
+    msg = f"USM allocation of {_format_bytes(nbytes)} failed"
+    if get_cache_limit() == 0:
+        return msg
+    stats = get_pool_stats(queue, usm_type)
+    return (
+        f"{msg}; dpctl's memory pool for this device and USM kind has "
+        f"{_format_bytes(stats['reserved_bytes'])} reserved, of which "
+        f"{_format_bytes(stats['used_bytes'])} is in use, "
+        f"{_format_bytes(stats['pending_bytes'])} released while offloaded "
+        f"work may still use it, and {_format_bytes(stats['cached_bytes'])} "
+        f"cached"
+    )
+
+
 cdef class _Memory:
     """ Internal class implementing methods common to
         MemoryUSMShared, MemoryUSMDevice, MemoryUSMHost
@@ -355,7 +377,9 @@ cdef class _Memory:
                 self.queue = queue
             else:
                 raise USMAllocationError(
-                    "USM allocation failed"
+                    _allocation_failure_message(
+                        nbytes, ptr_type.decode("UTF-8"), queue
+                    )
                 )
         else:
             raise ValueError(
