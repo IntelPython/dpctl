@@ -524,3 +524,49 @@ def test_memory_is_held_when_not_caching():
         env=env,
     )
     assert out == "1"
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        (
+            {
+                "DPCTL_USM_POOL_CACHE_LIMIT": "1048576",
+                "DPCTL_USM_POOL_MAX_SPLIT_SIZE": "8388608",
+            },
+            "1048576 8388608 []",
+        ),
+        (
+            {
+                "DPCTL_USM_POOL": "0",
+                "DPCTL_USM_POOL_CACHE_LIMIT": "1048576",
+            },
+            "0 None []",
+        ),
+        (
+            {
+                "DPCTL_USM_POOL_CACHE_LIMIT": "-1",
+                "DPCTL_USM_POOL_MAX_SPLIT_SIZE": "1MiB",
+            },
+            "None None ['DPCTL_USM_POOL_MAX_SPLIT_SIZE', "
+            "'DPCTL_USM_POOL_CACHE_LIMIT']",
+        ),
+    ],
+    ids=["valid", "pool-disabled", "invalid"],
+)
+def test_pool_environment_variables(env, expected):
+    env = dict(os.environ, **env)
+    out = _run_python(
+        """
+        import warnings
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            import dpctl.memory as dpm
+        names = [str(w.message).split("=")[0].split()[-1] for w in caught
+                 if issubclass(w.category, RuntimeWarning)
+                 and "DPCTL_USM_POOL" in str(w.message)]
+        print(dpm.get_cache_limit(), dpm.get_max_split_size(), names)
+        """,
+        env=env,
+    )
+    assert out == expected
