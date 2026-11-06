@@ -45,7 +45,6 @@ namespace memory
 namespace
 {
 
-constexpr std::size_t block_granularity = 512;
 // requests up to this size come from small allocations, and blocks of large
 // allocations are only split if more than this would be left over
 constexpr std::size_t small_block_limit = std::size_t(1) << 20;

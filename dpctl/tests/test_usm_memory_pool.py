@@ -211,6 +211,14 @@ def test_aligned_allocation_bypasses_pool(queue, caching):
     assert dpm.get_pool_stats()["used_bytes"] == used
 
 
+@pytest.mark.parametrize("alignment", [8, 64, 512])
+@pytest.mark.parametrize("nbytes", [_SMALL, _LARGE])
+def test_small_alignment_is_pooled(queue, caching, alignment, nbytes):
+    m = dpm.MemoryUSMDevice(nbytes, alignment=alignment, queue=queue)
+    assert _is_pooled(m)
+    assert m._pointer % alignment == 0
+
+
 def test_cache_limit(queue, caching):
     assert dpm.get_cache_limit() is None
     dpm.empty_cache()
@@ -341,7 +349,7 @@ def test_pooled_memory_is_not_held(queue, caching):
 
 
 def test_aligned_memory_is_held(queue, caching):
-    m = dpm.MemoryUSMDevice(_SMALL, alignment=64, queue=queue)
+    m = dpm.MemoryUSMDevice(_SMALL, alignment=4096, queue=queue)
     assert not _is_pooled(m)
     refs = sys.getrefcount(m)
     _stop_deferred_release_watcher()
