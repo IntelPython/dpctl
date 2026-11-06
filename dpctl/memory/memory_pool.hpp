@@ -40,6 +40,11 @@ namespace dpctl
 namespace memory
 {
 
+/*! @brief Blocks start at multiples of this from the start of their USM
+ * allocation
+ */
+constexpr std::size_t block_granularity = 512;
+
 /*! @brief Bytes and counts of a pool, or of all pools */
 struct MemoryPoolStats
 {

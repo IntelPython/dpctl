@@ -105,6 +105,7 @@ cdef extern from "Python.h":
 
 
 cdef extern from "memory_pool.hpp" namespace "dpctl::memory":
+    const size_t block_granularity
     cdef struct MemoryPoolStats:
         size_t used_bytes
         size_t pending_bytes
@@ -212,17 +213,45 @@ def _to_memory(unsigned char[::1] b, str usm_kind, SyclQueue queue=None):
     return res
 
 
+cdef bint _is_pooled_alignment(Py_ssize_t alignment) noexcept nogil:
+    """Whether allocations with ``alignment``, if any, come from the memory
+    pool"""
+    return alignment <= 0 or (
+        <size_t>alignment <= block_granularity
+        and (alignment & (alignment - 1)) == 0
+    )
+
+
+cdef void *_check_alignment(void *opaque, Py_ssize_t alignment) noexcept nogil:
+    """Returns ``opaque``, or NULL after deleting it if its allocation is not
+    aligned to ``alignment``"""
+    if opaque is NULL or alignment <= 0:
+        return opaque
+    if (<size_t>OpaqueSmartPtr_Get(opaque)) % (<size_t>alignment) == 0:
+        return opaque
+    OpaqueSmartPtr_Delete(opaque)
+    return NULL
+
+
 cdef void *_usm_alloc(Py_ssize_t alignment, Py_ssize_t nbytes,
                       _usm_type kind, DPCTLSyclQueueRef QRef) noexcept nogil:
     """
     Allocates `nbytes` of USM of `kind`, returning the opaque pointer owning
-    it, or NULL if it could not be done. Allocations without an alignment
-    come from the memory pool.
+    it, or NULL if it could not be done. Allocations with no alignment, or a
+    power of two up to the pool's block granularity, come from the memory
+    pool.
     """
     cdef DPCTLSyclUSMRef p = NULL
+    cdef void *opaque = NULL
 
-    if alignment <= 0:
-        return OpaqueSmartPtr_Allocate(<size_t>nbytes, kind, QRef)
+    if _is_pooled_alignment(alignment):
+        opaque = OpaqueSmartPtr_Allocate(<size_t>nbytes, kind, QRef)
+        if opaque is NULL:
+            return NULL
+        opaque = _check_alignment(opaque, alignment)
+        if opaque is not NULL:
+            return opaque
+        # the USM allocation the block is part of is less aligned
 
     if kind == _usm_type._USM_SHARED:
         p = DPCTLaligned_alloc_shared(alignment, nbytes, QRef)
@@ -291,11 +320,14 @@ cdef class _Memory:
                     MemoryPool_EmptyCache()
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
-            if opaque is NULL and alignment <= 0:
+            if opaque is NULL and _is_pooled_alignment(alignment):
                 # the blocks released to the pool while in use
                 with nogil:
-                    opaque = OpaqueSmartPtr_AllocateAfterReleased(
-                        <size_t>nbytes, kind, QRef
+                    opaque = _check_alignment(
+                        OpaqueSmartPtr_AllocateAfterReleased(
+                            <size_t>nbytes, kind, QRef
+                        ),
+                        alignment,
                     )
 
             # the objects held for tasks still running on this device, or on
