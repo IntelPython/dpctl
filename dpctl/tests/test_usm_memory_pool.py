@@ -81,6 +81,18 @@ def _rounded(nbytes):
     return -(-nbytes // 512) * 512
 
 
+def test_slightly_larger_block_reuses_allocation(queue, caching):
+    MiB = 1024 * 1024
+    dpm.empty_cache()
+    before = dpm.get_pool_stats(queue, "device")["num_allocations"]
+    m = dpm.MemoryUSMDevice(8 * MiB + 17, queue=queue)
+    ptr = m._pointer
+    del m
+    m = dpm.MemoryUSMDevice(8 * MiB + 600 * 1024, queue=queue)
+    assert m._pointer == ptr
+    assert dpm.get_pool_stats(queue, "device")["num_allocations"] == before + 1
+
+
 def test_larger_block_is_split(queue, caching):
     dpm.empty_cache()
     m = dpm.MemoryUSMDevice(4 * _LARGE, queue=queue)
@@ -239,7 +251,8 @@ def test_max_split_size(queue, caching, max_split_size):
     assert dpm.get_max_split_size() == 4 * MiB
 
     dpm.empty_cache()
-    big = dpm.MemoryUSMDevice(16 * MiB + 17, queue=queue)
+    # a multiple of 2 MiB, so that it is the whole of its allocation
+    big = dpm.MemoryUSMDevice(16 * MiB, queue=queue)
     ptr = big._pointer
     del big
     # smaller than the limit
@@ -258,7 +271,7 @@ def test_max_split_size(queue, caching, max_split_size):
     dpm.set_max_split_size(None)
     assert dpm.get_max_split_size() is None
     dpm.empty_cache()
-    big = dpm.MemoryUSMDevice(16 * MiB + 17, queue=queue)
+    big = dpm.MemoryUSMDevice(16 * MiB, queue=queue)
     ptr = big._pointer
     del big
     m = dpm.MemoryUSMDevice(3 * MiB + 17, queue=queue)

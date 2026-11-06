@@ -50,6 +50,9 @@ constexpr std::size_t block_granularity = 512;
 // allocations are only split if more than this would be left over
 constexpr std::size_t small_block_limit = std::size_t(1) << 20;
 constexpr std::size_t small_allocation_size = std::size_t(2) << 20;
+// large allocations are rounded up to this, so that blocks of nearby sizes
+// can be reused for each other
+constexpr std::size_t large_allocation_step = std::size_t(2) << 20;
 
 std::size_t round_up(std::size_t n, std::size_t step)
 {
@@ -127,7 +130,8 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
         return block;
     }
 
-    const std::size_t alloc_size = small ? small_allocation_size : size;
+    const std::size_t alloc_size =
+        small ? small_allocation_size : round_up(size, large_allocation_step);
     char *ptr = sycl_malloc(alloc_size);
     if (ptr) {
         block = new (std::nothrow)
