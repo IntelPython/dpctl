@@ -66,20 +66,20 @@ from the conda-forge channel.
 
 .. code-block:: bash
 
-    conda build conda-recipe -c conda-forge --override-channels
+    conda build conda-recipe -c conda-forge --override-channels --python 3.14
 
 On Windows OS to cope with `long file names <https://github.com/IntelPython/dpctl/issues/15>`_,
 use ``croot`` with a short folder path:
 
 .. code-block:: bat
 
-    conda build --croot=C:/tmp conda-recipe -c conda-forge --override-channels
+    conda build --croot=C:/tmp conda-recipe -c conda-forge --override-channels --python 3.14
 
 After building the Conda package, install it by executing:
 
 .. code-block:: bash
 
-    conda install dpctl
+    conda install dpctl -c local -c conda-forge --override-channels
 
 
 Build and Install with scikit-build
