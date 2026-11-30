@@ -1,0 +1,5 @@
+name: Index a local conda channel
+channels:
+  - conda-forge
+dependencies:
+  - conda-index=0.11.0

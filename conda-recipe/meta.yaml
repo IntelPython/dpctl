@@ -20,7 +20,7 @@ requirements:
     - {{ compiler('cxx') }}
     - {{ stdlib('c') }}
     - {{ compiler('dpcpp') }} >={{ required_compiler_version }}
-    - ninja >=1.11.1          # [linux]
+    - ninja >=1.11.1
     - cmake >=3.29.0
   host:
     - python

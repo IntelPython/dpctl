@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Miniforge 26.9.4-0 fails setup-miniconda's conda init on Windows runners; 26.7.2-0 works.
+  MINIFORGE_VERSION: 26.7.2-0
+
 # A push or tag run gets a group of its own, so a queued master push is never dropped.
 concurrency:
   group: intel-ci-${{ github.event.pull_request.number || github.run_id }}
@@ -23,6 +27,8 @@ jobs:
     outputs:
       matrix: ${{ steps.declared.outputs.matrix }}
       wheel: ${{ steps.declared.outputs.wheel }}
+      examples-linux: ${{ steps.declared.outputs.examples-linux }}
+      examples-windows: ${{ steps.declared.outputs.examples-windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +43,8 @@ jobs:
         run: |
           python ci/matrix.py --event "$GITHUB_EVENT_NAME" --github-output matrix
           python ci/matrix.py --system wheel --event "$GITHUB_EVENT_NAME" --github-output wheel
+          python ci/matrix.py --newest --platform linux --event "$GITHUB_EVENT_NAME" --github-output examples-linux
+          python ci/matrix.py --newest --platform windows --event "$GITHUB_EVENT_NAME" --github-output examples-windows
 
   # The recipe and pyproject.toml declare no macOS, as SYCL has none.
   build:
@@ -57,15 +65,14 @@ jobs:
           # The recipe takes its version from git describe.
           fetch-depth: 0
 
-      # Miniforge 26.9.4-0 fails setup-miniconda's conda init on Windows runners; 26.7.2-0 works.
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          miniforge-version: 26.7.2-0
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
           activate-environment: ""
           conda-remove-defaults: "true"
 
       - name: Install conda-build
-        run: conda install -y -q -n base --override-channels -c conda-forge conda-build
+        run: conda env update -q -n base --file environments/build_conda_pkg.yml
 
       - name: Build and run the recipe tests
         env:
@@ -77,8 +84,8 @@ jobs:
           name: dpctl ${{ matrix.name }} Python ${{ matrix.python }}
           path: ${{ runner.temp }}/output/*.conda
           if-no-files-found: error
-          # Tags keep them 30 days, pull requests and pushes to master 3.
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
+          # Tags and pushes to master keep them 30 days, pull requests 7.
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   test:
     name: Test ${{ matrix.name }} Python ${{ matrix.python }}
@@ -103,7 +110,7 @@ jobs:
 
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          miniforge-version: 26.7.2-0
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
           activate-environment: ""
           conda-remove-defaults: "true"
 
@@ -143,7 +150,7 @@ jobs:
         if: matrix.platform == 'windows'
 
       - name: Install cibuildwheel
-        run: python -m pip install --no-input cibuildwheel==4.3.5
+        run: python -m pip install --no-input -r environments/cibuildwheel.txt
 
       - name: Build the wheel
         env:
@@ -155,7 +162,7 @@ jobs:
           name: dpctl ${{ matrix.name }} Wheels Python ${{ matrix.python }}
           path: ${{ runner.temp }}/output/*.whl
           if-no-files-found: error
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   test-wheel:
     name: Test ${{ matrix.name }} Wheels Python ${{ matrix.python }}
@@ -180,7 +187,7 @@ jobs:
 
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          miniforge-version: 26.7.2-0
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
           activate-environment: ""
           conda-remove-defaults: "true"
 
@@ -192,6 +199,245 @@ jobs:
         run: >-
           python ci/hooks.py --kind wheel --python "$PYTHON_VERSION" --artifacts "$RUNNER_TEMP/artifacts"
           --work "$RUNNER_TEMP/hooks" --event "$EVENT" --commit "$COMMIT"
+
+  # The examples build against the newest regular and free-threaded packages; they wait for the builds, not the tests.
+  examples-linux:
+    name: Test examples ${{ matrix.name }} Python ${{ matrix.python }}
+    needs: [matrix, build, build-wheel]
+    runs-on: ${{ vars.GH_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.examples-linux) }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      DPCPP_CMPLR: "dpcpp_linux-64>=2026.0"
+      # keep in sync with conda-recipe/conda_build_config.yaml
+      GCC_CMPLR_VERSION: '15'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dpctl ${{ matrix.name }} Python ${{ matrix.python }}
+          path: ${{ runner.temp }}/channel/linux-64
+
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
+          activate-environment: ""
+          conda-remove-defaults: "true"
+
+      - name: Index the package and name its exact build
+        env:
+          PYTHON_VER: ${{ matrix.python }}
+        run: |
+          conda env update -q -n base --file environments/conda_index.yml
+          conda index "$RUNNER_TEMP/channel"
+          python ci/package_spec.py "$RUNNER_TEMP/channel" "$PYTHON_VER" >> "$GITHUB_ENV"
+
+      - name: Create the examples and compiler environments
+        # The exact build keeps conda-forge's dpctl out; tbb-devel carries TBBConfig.cmake, which the
+        # oneMKL example looks for, and intel-opencl-rt provides the OpenCL CPU device to run them on
+        run: |
+          conda create -y -p "$RUNNER_TEMP/examples" "$DPCTL_SPEC" "$PYTHON_SPEC" pytest \
+            "setuptools<72.2.0" cmake ninja pybind11 cython scikit-build \
+            mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt \
+            -c "$RUNNER_TEMP/channel" -c conda-forge --override-channels
+          conda create -y -p "$RUNNER_TEMP/build_env" \
+            "gcc_linux-64=$GCC_CMPLR_VERSION" "gxx_linux-64=$GCC_CMPLR_VERSION" \
+            "$DPCPP_CMPLR" "sysroot_linux-64>=2.28" -c conda-forge --override-channels
+          conda list -p "$RUNNER_TEMP/examples"
+          conda list -p "$RUNNER_TEMP/build_env"
+
+      - name: Build and run examples of pybind11 extensions
+        working-directory: examples/pybind11
+        run: |
+          conda activate "$RUNNER_TEMP/examples"
+          while IFS= read -r d; do
+            pushd "$d" > /dev/null
+            conda activate --stack "$RUNNER_TEMP/build_env"
+            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja
+            conda deactivate
+            if [ -e tests ]; then
+              LD_LIBRARY_PATH="${CONDA_PREFIX}/lib" python -m pytest tests
+            else
+              LD_LIBRARY_PATH="${CONDA_PREFIX}/lib" python example.py
+            fi
+            popd > /dev/null
+          done < <(find . -maxdepth 1 -type d -not -path ".")
+
+      - name: Build and run examples of Cython extensions
+        working-directory: examples/cython
+        run: |
+          conda activate "$RUNNER_TEMP/examples"
+          while IFS= read -r d; do
+            pushd "$d" > /dev/null
+            conda activate --stack "$RUNNER_TEMP/build_env"
+            CC=icx CXX=icpx python setup.py build_ext --inplace -G Ninja
+            conda deactivate
+            python -m pytest tests
+            popd > /dev/null
+          done < <(find . -maxdepth 1 -type d -not -path ".")
+
+      - name: Build and run examples of C-extensions
+        working-directory: examples/c
+        run: |
+          conda activate "$RUNNER_TEMP/examples"
+          while IFS= read -r d; do
+            pushd "$d" > /dev/null
+            conda activate --stack "$RUNNER_TEMP/build_env"
+            python setup.py build_ext --inplace
+            conda deactivate
+            python -m pytest tests
+            popd > /dev/null
+          done < <(find . -maxdepth 1 -type d -not -path ".")
+
+      - name: Run Python examples
+        working-directory: examples/python
+        run: |
+          conda activate "$RUNNER_TEMP/examples"
+          while IFS= read -r script; do
+            echo "Executing ${script}"
+            python "${script}" --run all
+          done < <(find . \( -not -name "_*" -and -name "*.py" \))
+
+  examples-windows:
+    name: Test examples ${{ matrix.name }} Python ${{ matrix.python }}
+    needs: [matrix, build, build-wheel]
+    runs-on: ${{ vars.GH_CI_WINDOWS_RUNNER || 'windows-2022' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.examples-windows) }}
+    defaults:
+      run:
+        shell: cmd /C CALL {0}
+    env:
+      DPCPP_CMPLR: "dpcpp_win-64>=2026.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dpctl ${{ matrix.name }} Python ${{ matrix.python }}
+          path: ${{ runner.temp }}/channel/win-64
+
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
+          activate-environment: ""
+          conda-remove-defaults: "true"
+
+      - name: Index the package and name its exact build
+        shell: bash -el {0}
+        env:
+          PYTHON_VER: ${{ matrix.python }}
+        run: |
+          conda env update -q -n base --file environments/conda_index.yml
+          conda index "$RUNNER_TEMP/channel"
+          python ci/package_spec.py "$RUNNER_TEMP/channel" "$PYTHON_VER" >> "$GITHUB_ENV"
+
+      - name: Create the examples and compiler environments
+        # The exact build keeps conda-forge's dpctl out; intel-opencl-rt provides the OpenCL CPU device
+        # to run the examples on, and the compiler's environment is stacked on it while extensions build
+        run: |
+          @echo on
+          call conda create -y -p "%RUNNER_TEMP%\examples" "%DPCTL_SPEC%" "%PYTHON_SPEC%" pytest ^
+              "setuptools<72.2.0" cmake ninja pybind11 cython scikit-build ^
+              mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt ^
+              -c "%RUNNER_TEMP%\channel" -c conda-forge --override-channels || exit /b 1
+          call conda create -y -p "%RUNNER_TEMP%\build_env" "%DPCPP_CMPLR%" vs2022_win-64 ^
+              -c conda-forge --override-channels || exit /b 1
+          call conda list -p "%RUNNER_TEMP%\examples" || exit /b 1
+          call conda list -p "%RUNNER_TEMP%\build_env" || exit /b 1
+
+      - name: Register the OpenCL CPU driver with the ICD loader
+        shell: pwsh
+        run: |
+          $vendors = "HKLM:\SOFTWARE\Khronos\OpenCL\Vendors"
+          $prefix = Join-Path $env:RUNNER_TEMP examples
+          $drivers = @(Get-ChildItem -Recurse -ErrorAction SilentlyContinue -Filter intelocl64.dll -Path "$prefix\Library\bin")
+          if ($drivers.Count -eq 0) { throw "intel-opencl-rt installed no OpenCL CPU driver under $prefix" }
+          if (-not (Test-Path $vendors)) { New-Item -Path $vendors -Force | Out-Null }
+          foreach ($driver in $drivers) {
+            New-ItemProperty -Path $vendors -Name $driver.FullName -Value 0 -PropertyType DWord -Force | Out-Null
+          }
+          Get-ItemProperty -Path $vendors
+
+      - name: Smoke test
+        # Not from the checkout root, where the dpctl sources would shadow the package
+        working-directory: examples
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
+          python -m dpctl -f || exit /b 1
+
+      - name: Build and run examples of pybind11 extensions
+        working-directory: examples/pybind11
+        env:
+          CC: icx
+          CXX: icx
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
+          for /d %%d in (*) do (
+            pushd %%d || exit /b 1
+            call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
+            python setup.py build_ext --inplace -G Ninja || exit /b 1
+            call conda deactivate || exit /b 1
+            if exist tests (
+              python -m pytest -v tests || exit /b 1
+            ) else (
+              python example.py || exit /b 1
+            )
+            popd
+          )
+
+      - name: Build and run examples of Cython extensions
+        working-directory: examples/cython
+        env:
+          CC: icx
+          CXX: icx
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
+          for /d %%d in (*) do (
+            pushd %%d || exit /b 1
+            call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
+            python setup.py build_ext --inplace -G Ninja || exit /b 1
+            call conda deactivate || exit /b 1
+            python -m pytest -v tests || exit /b 1
+            popd
+          )
+
+      - name: Build and run examples of C-extensions
+        working-directory: examples/c
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
+          for /d %%d in (*) do (
+            pushd %%d || exit /b 1
+            python setup.py build_ext --inplace || exit /b 1
+            python -m pytest -v tests || exit /b 1
+            popd
+          )
+
+      - name: Run Python examples
+        working-directory: examples/python
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
+          for /f "delims=" %%f in ('dir /b *.py ^| findstr /v "^_"') do (
+            echo Executing %%f
+            python %%f --run all || exit /b 1
+          )
 
   # The dev channel on anaconda.org, which docs and the nightly run-tests-from-dppy-bits.yaml read.
   upload:
@@ -207,6 +453,10 @@ jobs:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dpctl *
@@ -218,7 +468,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install anaconda-client
-        run: python -m pip install --no-input anaconda-client
+        run: python -m pip install --no-input -r environments/anaconda_client.txt
 
       - name: Upload the conda packages and the wheels
         env:
@@ -254,18 +504,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
           repository: IntelPython/devops-tools
           ref: 08ffddf88627957e8b094817aac4ce0bde7cff63 # main
           fetch-depth: 0
+          path: devops-tools
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
 
       - name: Install anaconda-client
-        run: python -m pip install --no-input anaconda-client
+        run: python -m pip install --no-input -r environments/anaconda_client.txt
 
       - name: Remove the old dev packages
+        working-directory: devops-tools
         env:
           ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
         run: python scripts/cleanup-old-packages.py --verbose --force --token "$ANACONDA_TOKEN" --package dppy/dpctl --label dev

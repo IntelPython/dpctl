@@ -1,3 +1,19 @@
+#                      Data Parallel Control (dpctl)
+#
+# Copyright 2026 Intel Corporation
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """
 Builds this repository's packages for one Python version.
 
@@ -29,7 +45,12 @@ Wheels build with cibuildwheel, in a manylinux container on Linux, as
 pyproject.toml's [tool.cibuildwheel] says. Run-time requirements that
 pyproject.toml cannot declare, because the conda package gets them from its
 recipe instead, such as MKL's libraries, go in [tool.gh-ci] wheel-requires:
-build.py adds them to each wheel's metadata.
+build.py adds them to each wheel's metadata. [tool.gh-ci] pin-compatible maps a
+run-time requirement to the build dependency it follows, like conda's
+pin_compatible: build.py requires >= the version the build logged for it, < its
+next major. The versions come from the list python -m build logs, and from the
+same list headed "Installed SDK versions:", which a before-all step can print
+for what it installs outside pip.
 """
 
 import argparse
@@ -37,6 +58,7 @@ import base64
 import hashlib
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -49,6 +71,13 @@ from pathlib import Path
 import matrix
 
 ROOT = matrix.ROOT
+PACKAGE_SUFFIXES = (".conda", ".tar.bz2", ".whl")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+# The headings of the version lists build_versions reads
+VERSION_HEADINGS = (
+    "Installed build dependency versions:",
+    "Installed SDK versions:",
+)
 PACKAGE_SUFFIXES = (".conda", ".tar.bz2", ".whl")
 # cibuildwheel's platform part of a build identifier, per system.
 WHEEL_PLATFORMS = {
@@ -122,8 +151,8 @@ def cibuildwheel_identifier(python: matrix.Python) -> str:
     return f'cp3{minor}{"t" if threaded else ""}-{tag}'
 
 
-def wheel_requires() -> list[str]:
-    """[tool.gh-ci] wheel-requires from pyproject.toml."""
+def wheel_settings() -> tuple[list[str], dict[str, str]]:
+    """[tool.gh-ci] wheel-requires and pin-compatible from pyproject.toml."""
     if matrix.TOMLLIB is None:
         raise BuildError("reading pyproject.toml needs Python 3.11 or newer")
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -133,7 +162,68 @@ def wheel_requires() -> list[str]:
         isinstance(r, str) for r in requires
     ):
         raise BuildError("[tool.gh-ci] wheel-requires must be a list of specs")
-    return requires
+    pins = tool.get("pin-compatible", {})
+    if not isinstance(pins, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in pins.items()
+    ):
+        raise BuildError(
+            "[tool.gh-ci] pin-compatible must map a run-time requirement to "
+            "a build dependency"
+        )
+    return requires, pins
+
+
+def canonical(name: str) -> str:
+    """A distribution name as PEP 503 compares it."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def build_versions(log: list[str]) -> dict[str, str]:
+    """
+    The version of each build dependency, from the "- name==version" lists
+    under VERSION_HEADINGS in the build's log.
+    """
+    versions, listing = {}, False
+    for line in log:
+        text = ANSI_RE.sub("", line).strip()
+        if text.endswith(VERSION_HEADINGS):
+            listing = True
+        elif listing and (match := re.fullmatch(r"- ([\w.-]+)==(\S+)", text)):
+            versions[canonical(match[1])] = match[2]
+        else:
+            listing = False
+    return versions
+
+
+def pinned(pins: dict[str, str], versions: dict[str, str]) -> list[str]:
+    """Each pinned run-time requirement: >= its build version, < next major."""
+    specs = []
+    for runtime, build in pins.items():
+        version = versions.get(canonical(build))
+        major = version.split(".")[0] if version else ""
+        if not major.isdigit():
+            raise BuildError(
+                f"the build logged no installed {build} version, which "
+                f"[tool.gh-ci] pin-compatible pins {runtime} to"
+            )
+        specs.append(f"{runtime} >={version},<{int(major) + 1}")
+    return specs
+
+
+def run_logged(command: list[str]) -> list[str]:
+    """Runs a command, passing its output through, and returns that output."""
+    lines = []
+    sys.stdout.flush()
+    with subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    ) as process:
+        for line in process.stdout:
+            sys.stdout.buffer.write(line)
+            sys.stdout.buffer.flush()
+            lines.append(line.decode("utf-8", "replace"))
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, command)
+    return lines
 
 
 def record_hash(data: bytes) -> str:
@@ -256,7 +346,7 @@ def commands(
 
 def collect(scratch: Path, output: Path) -> list[Path]:
     """
-    Moves built packages into output, flat, and lists them.
+    Moves built packages into output, flat, and lists the ones it moved.
     Two packages of one name are an error: flat, one would overwrite the other.
     """
     output.mkdir(parents=True, exist_ok=True)
@@ -274,11 +364,7 @@ def collect(scratch: Path, output: Path) -> list[Path]:
                 )
             sources[package.name] = package
             shutil.move(str(package), output / package.name)
-    built = sorted(
-        path
-        for path in output.iterdir()
-        if path.name.endswith(PACKAGE_SUFFIXES)
-    )
+    built = [output / name for name in sorted(sources)]
     if not built:
         raise BuildError(f"the build left no package in {output}")
     return built
@@ -333,7 +419,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     if system == "rattler-build":
         ensure_rattler_build(args.tools)
+    requires, pins = wheel_settings() if system == "wheel" else ([], {})
     output = args.output.resolve()
+    log: list[str] = []
     with tempfile.TemporaryDirectory() as scratch:
         for command in commands(
             system,
@@ -343,11 +431,13 @@ def main(argv: list[str] | None = None) -> int:
             Path(scratch),
         ):
             print(f"+ {shlex.join(command)}", flush=True)
-            subprocess.run(command, check=True)
-        built = collect(Path(scratch), output)
-    if system == "wheel" and (requires := wheel_requires()):
-        for wheel in built:
+            log += run_logged(command)
+        if system == "wheel":
+            requires = requires + pinned(pins, build_versions(log))
+        for wheel in sorted(Path(scratch).rglob("*.whl")) if requires else []:
             add_requirements(wheel, requires)
+        built = collect(Path(scratch), output)
+    if requires:
         print("build: added Requires-Dist " + ", ".join(requires))
     print("build: " + ", ".join(path.name for path in built))
     return 0

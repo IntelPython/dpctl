@@ -1,0 +1,5 @@
+name: Build dpctl conda package
+channels:
+  - conda-forge
+dependencies:
+  - conda-build=26.9.1

@@ -15,7 +15,8 @@ permissions:
 env:
   MODULE_NAME: dpctl
   TEST_ENV_NAME: test_dpctl
-  INTEL_CHANNEL: "https://software.repos.intel.com/python/conda/"
+  # The dev packages build against conda-forge, so they are tested with it
+  CHANNELS: "-c dppy/label/dev -c conda-forge --override-channels"
 
 jobs:
   test_linux:
@@ -27,20 +28,10 @@ jobs:
 
     strategy:
       matrix:
-        dependencies: [conda-forge, intel]
-        # TODO: add '3.15.* *_cp315t' when NumPy cp315t builds are available on conda-forge
-        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315']
+        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
         runner: [ubuntu-22.04, ubuntu-24.04]
 
     steps:
-      - name: Construct channels line
-        run: |
-          if [ "${{ matrix.dependencies }}" = "intel" ]; then
-            echo "CHANNELS=-c dppy/label/dev -c ${{ env.INTEL_CHANNEL }} -c conda-forge --override-channels" >> "$GITHUB_ENV"
-          else
-            echo "CHANNELS=-c dppy/label/dev -c conda-forge --override-channels" >> "$GITHUB_ENV"
-          fi
-
       - name: Set pkgs_dirs
         run: |
           echo "pkgs_dirs: [~/.conda/pkgs]" >> ~/.condarc
@@ -86,24 +77,12 @@ jobs:
         shell: cmd /C CALL {0}
     strategy:
       matrix:
-        # see the comment on the dependencies of test_linux
-        dependencies: [conda-forge, intel]
-        # TODO: add '3.15.* *_cp315t' when NumPy cp315t builds are available on conda-forge
-        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315']
+        python_spec: ['3.10', '3.11', '3.12', '3.13', '3.14.* *_cp314', '3.14.* *_cp314t', '3.15.* *_cp315', '3.15.* *_cp315t']
         runner: [windows-latest]
     env:
       workdir: '${{ github.workspace }}'
 
     steps:
-      - name: Construct channels line
-        shell: pwsh
-        run: |
-          if ("${{ matrix.dependencies }}" -eq "intel") {
-            echo "CHANNELS=-c dppy/label/dev -c ${{ env.INTEL_CHANNEL }} -c conda-forge --override-channels" >> $env:GITHUB_ENV
-          } else {
-            echo "CHANNELS=-c dppy/label/dev -c conda-forge --override-channels" >> $env:GITHUB_ENV
-          }
-
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           miniforge-version: latest

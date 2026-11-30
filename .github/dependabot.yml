@@ -12,6 +12,31 @@ updates:
       github-actions:
         patterns: ["*"]
 
+  # The CI's tool pins in environments/: pip requirements files and conda environment files
+  - package-ecosystem: "pip"
+    directory: "/environments"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+    cooldown:
+      default-days: 7
+    labels: ["autoupdate"]
+    groups:
+      pip:
+        patterns: ["*"]
+
+  - package-ecosystem: "conda"
+    directory: "/environments"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+    cooldown:
+      default-days: 7
+    labels: ["autoupdate"]
+    groups:
+      conda:
+        patterns: ["*"]
+
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:

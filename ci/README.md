@@ -4,18 +4,21 @@
 
 | File | Role |
 |---|---|
-| `../conda-recipe/` | The conda recipe, built against conda-forge only. `conda_build_config.yaml` lists the Python versions. The recipe skips macOS in `meta.yaml`, and its own tests only import dpctl and list the devices, so they need no device. |
-| `../pyproject.toml` | What the wheels are built from. Its Python classifiers list the wheels' Python versions, and its Operating System classifiers their platforms. `[tool.cibuildwheel]` holds the wheel build settings, and `[tool.gh-ci]` holds the run-time requirements the wheels need on top of `[project]`'s. |
-| `../.github/workflows/intel-ci.yml` | One job reads both matrices. One job per platform and Python version builds and uploads `dpctl <Platform> Python <version>`, and one builds `dpctl <Platform> Wheels Python <version>`. Then one job per package tests it. On a push to `master` or a tag, two more jobs upload the tested packages to the `dev` label of `dppy` on anaconda.org and remove its old ones. |
-| `matrix.py` | Reads the platforms and Python versions from the recipe, or with `--system wheel` from `pyproject.toml`. A pull request gets the oldest and the newest regular versions and the newest free-threaded one. |
+| `../conda-recipe/` | The conda recipe, built against conda-forge only. `conda_build_config.yaml` lists the Python versions. The recipe skips macOS in `meta.yaml`, and its own tests are `pip check`, the import and `python -m dpctl -f`, so they need no device; the test suite runs in `test.py`. |
+| `../pyproject.toml` | What the wheels are built from. Its Python classifiers list the wheels' Python versions, and its Operating System classifiers their platforms. `[tool.cibuildwheel]` holds the wheel build settings, and `[tool.gh-ci.pin-compatible]` the run-time requirements the wheels need on top of `[project]`'s, which the conda packages get from the recipe. |
+| `../.github/workflows/intel-ci.yml` | One job reads both matrices. One job per platform and Python version builds and uploads `dpctl <Platform> Python <version>`, and one builds `dpctl <Platform> Wheels Python <version>`. Then one job per package tests it, and once the builds are done, one job per platform and the newest regular and free-threaded Python builds and runs `../examples/` against the conda package. On a push to `master` or a tag, two more jobs upload the tested packages to the `dev` label of `dppy` on anaconda.org and remove its old ones. |
+| `matrix.py` | Reads the platforms and Python versions from the recipe, or with `--system wheel` from `pyproject.toml`. A pull request gets the oldest and the newest regular versions and the newest free-threaded one; `--newest` and `--platform` narrow that down for the examples jobs. |
 | `build.py` | Builds one Python version: with conda-build, which runs the recipe's own tests, or with `--system wheel` with cibuildwheel, in a manylinux container on Linux. |
-| `hooks.py` | The workflow's test jobs: installs one package into a clean environment with the requirements in `config.yml`, and runs `test.py`. A conda package's environment comes from conda-forge; a wheel's has only Python from conda-forge and everything else from PyPI. |
-| `install_icx.py` | Installs Intel's icx, which the conda recipe builds with too, for the Windows wheel builds: `[tool.cibuildwheel.windows]` in `../pyproject.toml` runs it first. The Linux wheel builds get icx from Intel's yum repository. Both get the Level Zero headers from a pinned tag of its GitHub repository. |
+| `hooks.py` | The workflow's test jobs: installs one package into a clean environment with the requirements in `config.yml`, and runs `test.py`. A conda package's environment comes from conda-forge; a wheel's has only Python from conda-forge and everything else from PyPI. Of the runner's environment the tests see only what `KEEP` lists, which has `GH_CI_DEVICE` and `ONEAPI_DEVICE_SELECTOR`. |
+| `install_icx.py` | Installs Intel's icx, which the conda recipe builds with too, and the Level Zero headers for the wheel builds, which `[tool.cibuildwheel]`'s `before-all` in `../pyproject.toml` runs: icx from conda-forge on Windows and from Intel's yum repository on Linux, the headers from a pinned tag of their GitHub repository. It holds the compiler version and that tag for both platforms, and prints the compiler version for `build.py`. |
+| `package_spec.py` | Prints the specs the examples jobs install the built conda package with: its exact build, and the Python of its ABI. |
 | `config.yml` | Names the workflow that builds the packages, its artifact names, and what the tests and benchmarks need. |
 | `test.py` | Runs the installed package's test suite with pytest. |
 | `benchmark.py` | Runs the asv suite in `../benchmarks/` against the installed package. |
 
-The scripts need only the Python standard library. `build.py` also handles the CRLF `METADATA` that setuptools writes on Windows.
+The scripts need the Python standard library and the tools each one's docstring names. `build.py` also handles the CRLF `METADATA` that setuptools writes on Windows.
+
+Nothing in `intel-ci.yml` reads `workflow`, `artifacts` or `benchmark` from `config.yml`, runs `benchmark.py`, or keeps the JUnit reports `test.py` writes; they are there to run the same build, tests and benchmarks outside this workflow. The scripts also handle rattler-build recipes, macOS and a `conda-recipe-cf/` directory, which dpctl doesn't use.
 
 ## Devices
 
@@ -28,7 +31,7 @@ Two tests compile an extension when they run, `test_c_headers` and `test_cython_
 
 ## Wheels
 
-The wheels link the SYCL runtime that `intel-sycl-rt` and `intel-cmplr-lib-rt` ship, and find it through their RPATH, or the DLL search path on Windows, so `auditwheel` and `delvewheel` leave those libraries out. `[tool.gh-ci] wheel-requires` adds the two as requirements to each wheel, as the wheels on PyPI have. icx is pinned to 2026.2 to match.
+The wheels link the SYCL runtime that `intel-sycl-rt` and `intel-cmplr-lib-rt` ship, and find it through their RPATH, or the DLL search path on Windows, so `auditwheel` and `delvewheel` leave those libraries out. `[tool.gh-ci.pin-compatible]` adds the two as requirements to each wheel, as the wheels on PyPI have: each at least the icx version the build installed and below its next major, like conda's `pin_compatible`. `install_icx.py` prints that version for `build.py`. On Linux the wheels link as conda-forge does, with `--as-needed` and `--disable-new-dtags`, so their RPATH takes precedence over `LD_LIBRARY_PATH`.
 
 ## Uploads
 

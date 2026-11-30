@@ -1,3 +1,19 @@
+#                      Data Parallel Control (dpctl)
+#
+# Copyright 2026 Intel Corporation
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """
 The platforms and Python versions this repository builds.
 
@@ -32,6 +48,7 @@ new build system, one more entry in SYSTEMS.
 
 Usage:
   python ci/matrix.py [--system SYSTEM] [--event EVENT] [--github-output NAME]
+                      [--newest] [--platform PLATFORM]
 
 Prints the build matrix as JSON for strategy.matrix: {"include": [{"platform":
 "linux", "name": "Linux", "python": "3.14"}, ...]}, every platform with every
@@ -43,6 +60,7 @@ reading pyproject.toml needs Python 3.11 or newer for tomllib.
 
 import argparse
 import ast
+import fnmatch
 import json
 import os
 import re
@@ -75,6 +93,13 @@ SYSTEMS = {
 
 # The platforms CI builds and tests, and how artifact names spell them.
 PLATFORMS = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
+# cibuildwheel's platform part of a build identifier, which [tool.cibuildwheel]
+# skip patterns match
+WHEEL_PLATFORMS = {
+    "linux": "manylinux_x86_64",
+    "windows": "win_amd64",
+    "macos": "macosx_x86_64",
+}
 # The platforms the workflow can build on: GitHub-hosted runners have all
 # three. A declared platform missing here is reported and left out.
 BUILT_PLATFORMS = ("linux", "windows", "macos")
@@ -131,7 +156,12 @@ SELECTORS = {
         "s390x": False,
     },
 }
-CONDA_SKIP_RE = re.compile(r"\s*skip\s*:\s*(?:true|True|yes)\s*#\s*\[(.+)\]\s*")
+# conda-build reads x86 as any x86 CPU and has no osx64; None refuses a skip
+# that uses it.
+CONDA_BUILD_SELECTORS = {"x86": True, "osx64": None}
+CONDA_SKIP_RE = re.compile(r"\s*skip\s*:")
+# conda-build's own selector pattern, which lets a comment follow the selector
+CONDA_SELECTOR_RE = re.compile(r"(.+?)\s*(#.*)?\[([^\[\]]+)\](?(2)[^\(\)]*)$")
 OS_CLASSIFIERS = {
     "Operating System :: OS Independent": tuple(PLATFORMS),
     "Operating System :: POSIX": ("linux",),
@@ -327,15 +357,51 @@ def from_pyproject(path: Path) -> list[Python]:
         for minor in minors
         if threaded and minor >= CLASSIFIED_FREE_THREADED_MINOR
     ]
-    return [Python(version, version) for version in versions]
+    skips = (
+        TOMLLIB.loads(path.read_text(encoding="utf-8"))
+        .get("tool", {})
+        .get("cibuildwheel", {})
+        .get("skip", [])
+    )
+    skips = skips.split() if isinstance(skips, str) else skips
+    return [
+        Python(version, version)
+        for version in versions
+        if not wheel_skipped(version, skips)
+    ]
 
 
-def skips_platform(expression: str, platform: str) -> bool | None:
+def wheel_skipped(version: str, skips: list[str]) -> bool:
     """
-    Whether a skip expression rules out a whole platform: True or False when it
-    depends on the platform alone, None when it also depends on anything else,
-    such as the Python version.
+    Whether [tool.cibuildwheel] skip leaves out a version on every platform;
+    a skip that leaves it out on some platforms only is refused.
     """
+    minor, threaded = version_key(version)
+    identifiers = [
+        f'cp3{minor}{"t" if threaded else ""}-{tag}'
+        for tag in WHEEL_PLATFORMS.values()
+    ]
+    matched = [
+        any(fnmatch.fnmatchcase(identifier, skip) for skip in skips)
+        for identifier in identifiers
+    ]
+    if any(matched) and not all(matched):
+        raise DeclarationError(
+            f"pyproject.toml: [tool.cibuildwheel] skip leaves out Python "
+            f"{version} on some platforms only, which the matrix cannot list"
+        )
+    return all(matched)
+
+
+def skips_platform(expression: str, platform: str, system: str) -> bool | None:
+    """
+    Whether a skip expression rules out a whole platform, as the build system
+    reads it: True or False when it depends on the platform alone, None when it
+    also depends on anything else, such as the Python version.
+    """
+    names = SELECTORS[platform] | (
+        CONDA_BUILD_SELECTORS if system == "conda-build" else {}
+    )
     try:
         tree = ast.parse(
             expression.strip().removeprefix("${{").removesuffix("}}").strip(),
@@ -350,8 +416,8 @@ def skips_platform(expression: str, platform: str) -> bool | None:
             return all(values) if isinstance(node.op, ast.And) else any(values)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
             return not value(node.operand)
-        if isinstance(node, ast.Name) and node.id in SELECTORS[platform]:
-            return SELECTORS[platform][node.id]
+        if isinstance(node, ast.Name) and names.get(node.id) is not None:
+            return names[node.id]
         if isinstance(node, ast.Constant) and isinstance(node.value, bool):
             return node.value
         raise ValueError(ast.dump(node))
@@ -362,12 +428,25 @@ def skips_platform(expression: str, platform: str) -> bool | None:
         return None
 
 
-def platforms_without(skips: list[str], where: str) -> list[str]:
-    """Every platform in PLATFORMS, but those a platform-only skip rules out."""
+def platforms_without(skips: list[str], where: str, system: str) -> list[str]:
+    """
+    Every platform in PLATFORMS, but those a skip rules out; a skip that
+    depends on more than the platform, or on a name the build system doesn't
+    define, is refused.
+    """
+    for skip in skips:
+        if any(
+            skips_platform(skip, platform, system) is None
+            for platform in PLATFORMS
+        ):
+            raise DeclarationError(
+                f"{where}: cannot tell which platforms the skip {skip!r} rules "
+                "out, so the matrix would still list the builds it skips"
+            )
     kept = [
         platform
         for platform in PLATFORMS
-        if not any(skips_platform(skip, platform) for skip in skips)
+        if not any(skips_platform(skip, platform, system) for skip in skips)
     ]
     if not kept:
         raise DeclarationError(
@@ -440,26 +519,42 @@ def from_rattler_recipe(recipe: Path) -> list[str]:
         else str(recipe)
     )
     return platforms_without(
-        yaml_build_skips(recipe.read_text(encoding="utf-8"), where), where
+        yaml_build_skips(recipe.read_text(encoding="utf-8"), where),
+        where,
+        "rattler-build",
     )
 
 
 def from_conda_recipe(recipe: Path) -> list[str]:
     """
     The platforms a conda-build meta.yaml builds on, from its skip: true  #
-    [selector] lines.
+    [selector] lines; a skip: line it cannot read is refused.
     """
     where = (
         recipe.relative_to(ROOT).as_posix()
         if recipe.is_relative_to(ROOT)
         else str(recipe)
     )
-    skips = [
-        match[1]
-        for line in recipe.read_text(encoding="utf-8").splitlines()
-        if (match := CONDA_SKIP_RE.fullmatch(line))
-    ]
-    return platforms_without(skips, where)
+    skips = []
+    for line in recipe.read_text(encoding="utf-8").splitlines():
+        if not CONDA_SKIP_RE.match(line):
+            continue
+        selected = CONDA_SELECTOR_RE.match(line)
+        key, selector = (
+            (selected[1], selected[3])
+            if selected
+            else (line.split(" #")[0], "True")
+        )
+        value = key.split(":", 1)[1].strip()
+        if value in ("false", "False", "no"):
+            continue
+        if value not in ("true", "True", "yes"):
+            raise DeclarationError(
+                f"{where}: cannot read {line.strip()!r}; write "
+                "skip: true  # [selector]"
+            )
+        skips.append(selector)
+    return platforms_without(skips, where, "conda-build")
 
 
 def from_os_classifiers(path: Path) -> list[str]:
@@ -565,6 +660,13 @@ def for_event(pythons: list[Python], event: str) -> list[Python]:
     return list(dict.fromkeys(regular[:1] + regular[-1:] + threaded[-1:]))
 
 
+def newest(pythons: list[Python]) -> list[Python]:
+    """The newest regular and the newest free-threaded version."""
+    regular = [python for python in pythons if not python.version.endswith("t")]
+    threaded = [python for python in pythons if python.version.endswith("t")]
+    return list(dict.fromkeys(regular[-1:] + threaded[-1:]))
+
+
 def build_matrix(system: str, selector: Path, event: str) -> dict:
     """
     Every declared platform Actions can build on, with every Python version the
@@ -620,6 +722,18 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME",
         help="also write NAME=<matrix> to $GITHUB_OUTPUT",
     )
+    parser.add_argument(
+        "--newest",
+        action="store_true",
+        help="only the newest regular and free-threaded versions, which "
+        "every event builds",
+    )
+    parser.add_argument(
+        "--platform",
+        default="",
+        choices=("", *PLATFORMS),
+        help="only this platform",
+    )
     args = parser.parse_args(argv)
     if args.github_output:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", args.github_output):
@@ -632,6 +746,18 @@ def main(argv: list[str] | None = None) -> int:
             )
     system, selector = detect(ROOT, args.system)
     matrix = build_matrix(system, selector, args.event)
+    keep = [python.version for python in newest(declared(system, selector))]
+    matrix["include"] = [
+        cell
+        for cell in matrix["include"]
+        if (not args.newest or cell["python"] in keep)
+        and (not args.platform or cell["platform"] == args.platform)
+    ]
+    if args.newest:
+        # The regular version first, for a job that needs just one
+        matrix["include"].sort(key=lambda cell: keep.index(cell["python"]))
+    if not matrix["include"]:
+        raise DeclarationError("--newest and --platform leave no build")
     cells = ", ".join(
         f'{cell["name"]} {cell["python"]}' for cell in matrix["include"]
     )
