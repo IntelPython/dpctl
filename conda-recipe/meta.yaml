@@ -43,6 +43,9 @@ requirements:
         - {{ dep }}
         {% elif dep.startswith('build>=') %}
         - {{ 'python-' ~ dep }}
+        {% elif '[' in dep %}
+        # strip pip extras, conda does not accept them
+        - {{ dep.split('[')[0] ~ dep.split(']')[1] }}
         {% else %}
         - {{ dep|replace('_','-') }}
         {% endif %}
