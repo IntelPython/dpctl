@@ -389,9 +389,11 @@ jobs:
           call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
           for /d %%d in (*) do (
             pushd %%d || exit /b 1
+            REM endlocal drops the compiler's PATH, which conda deactivate leaves behind
+            setlocal
             call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
             python setup.py build_ext --inplace -G Ninja || exit /b 1
-            call conda deactivate || exit /b 1
+            endlocal
             if exist tests (
               python -m pytest -v tests || exit /b 1
             ) else (
@@ -410,9 +412,11 @@ jobs:
           call conda activate "%RUNNER_TEMP%\examples" || exit /b 1
           for /d %%d in (*) do (
             pushd %%d || exit /b 1
+            REM endlocal drops the compiler's PATH, which conda deactivate leaves behind
+            setlocal
             call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
             python setup.py build_ext --inplace -G Ninja || exit /b 1
-            call conda deactivate || exit /b 1
+            endlocal
             python -m pytest -v tests || exit /b 1
             popd
           )
