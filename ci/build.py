@@ -78,7 +78,6 @@ VERSION_HEADINGS = (
     "Installed build dependency versions:",
     "Installed SDK versions:",
 )
-PACKAGE_SUFFIXES = (".conda", ".tar.bz2", ".whl")
 # cibuildwheel's platform part of a build identifier, per system.
 WHEEL_PLATFORMS = {
     "Linux": "manylinux_x86_64",

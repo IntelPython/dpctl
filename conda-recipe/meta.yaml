@@ -26,6 +26,8 @@ requirements:
     - python
     - pip >=24.0
     - level-zero-devel >=1.16
+    # libsyclinterface includes CL/cl.h; intel-sycl-rt declares it only from 2026.1.1
+    - opencl-headers >=2025.06.13
     - pybind11 >=3.0.2
     - intel-sycl-rt
     - intel-cmplr-lib-rt

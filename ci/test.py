@@ -39,7 +39,12 @@ import tempfile
 
 PACKAGE = "dpctl"
 
-CPU_ICD = {"win32": "intelocl64.dll", "linux": "libintelocl.so"}
+# Where intel-opencl-rt installs its CPU runtime: the conda package in
+# intel-ocl-cpu/ of that directory, the PyPI wheel in it
+CPU_ICD = {
+    "win32": ("Library/bin", "intelocl64.dll"),
+    "linux": ("lib", "libintelocl.so"),
+}
 
 DEVICES = """
 import json
@@ -125,9 +130,12 @@ def skipped_tests(compilers: bool) -> list:
 
 def cpu_runtime_icd() -> str | None:
     """The OpenCL CPU runtime of the test environment, if it has one."""
-    name = CPU_ICD.get(sys.platform, CPU_ICD["linux"])
-    found = next(pathlib.Path(sys.prefix).rglob(name), None)
-    return str(found) if found else None
+    directory, name = CPU_ICD.get(sys.platform, CPU_ICD["linux"])
+    base = pathlib.Path(sys.prefix, directory)
+    for path in (base / "intel-ocl-cpu" / name, base / name):
+        if path.is_file():
+            return str(path)
+    return None
 
 
 def merge_icd_vendors(env: dict, merged: pathlib.Path) -> None:
