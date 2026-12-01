@@ -11,6 +11,10 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    # Dependabot would bump `uses:` only, not the `dokimi-ref` input that has to match it;
+    # both are bumped by hand in agent-guidance.yml (a reusable workflow is named by its path)
+    ignore:
+      - dependency-name: "intel/dokimi/*"
 
   - package-ecosystem: "pre-commit"
     directory: "/"
