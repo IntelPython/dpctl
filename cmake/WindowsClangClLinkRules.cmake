@@ -8,7 +8,7 @@ if(CMAKE_GENERATOR MATCHES "Visual Studio")
 endif()
 
 foreach(_lang C CXX)
-  if(NOT CMAKE_${_lang}_COMPILER_ID STREQUAL "Clang"
+  if(NOT CMAKE_${_lang}_COMPILER_ID MATCHES "^(Clang|DPClang)$"
      OR NOT CMAKE_${_lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"
      OR CMAKE_${_lang}_LINK_MODE STREQUAL "DRIVER")
     continue()
