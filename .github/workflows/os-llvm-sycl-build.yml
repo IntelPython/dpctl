@@ -55,6 +55,11 @@ jobs:
         run: |
           sudo apt install lld
 
+      - name: Install GTest
+        shell: bash -l {0}
+        run: |
+          sudo apt install -y libgtest-dev
+
       - name: Cache sycl bundle
         id: cache-sycl-bundle
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -190,7 +195,8 @@ jobs:
         run: |
           source set_allvars.sh
           python scripts/build_locally.py --c-compiler=clang --cxx-compiler=clang++ \
-              --compiler-root="${SYCL_BUNDLE_FOLDER}/dpcpp_compiler/bin" || exit 1
+              --compiler-root="${SYCL_BUNDLE_FOLDER}/dpcpp_compiler/bin" \
+              --cmake-opts="-DDPCTL_BUILD_CAPI_TESTS=ON" || exit 1
 
       - name: Run lsplatforms
         shell: bash -l {0}
@@ -205,3 +211,18 @@ jobs:
         run: |
           source set_allvars.sh
           python -m pytest -sv dpctl/tests
+
+      - name: Build C-API tests
+        shell: bash -l {0}
+        run: |
+          source set_allvars.sh
+          cmake --build _skbuild/*/cmake-build --target dpctl_c_api_tests
+
+      - name: Run C-API tests
+        shell: bash -l {0}
+        env:
+          DPCTL_VERBOSITY: warning
+        run: |
+          source set_allvars.sh
+          cd _skbuild/*/cmake-build/libsyclinterface/tests
+          ./dpctl_c_api_tests
