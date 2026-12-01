@@ -39,6 +39,10 @@ TEST(TestServicesFns, ChkDPCPPVersion)
     ASSERT_TRUE(ver.length() > 0);
 
     std::string ver_from_cmplr(ASSTR(__VERSION__));
+#ifdef __clang_version__
+    // open source DPC++ reports its clang version, which __VERSION__ omits
+    ver_from_cmplr += ASSTR(__clang_version__);
+#endif
     auto found = ver_from_cmplr.find(ver);
 
     // version returned by DPCTLService_GetDPCPPVersion
