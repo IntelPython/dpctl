@@ -183,5 +183,15 @@ if(DPCTL_GENERATE_COVERAGE)
     )
 endif()
 
+if(WIN32)
+    # Windows has no rpath, and test discovery runs the executable after the
+    # link, so put DPCTLSyclInterface.dll next to it
+    add_custom_command(TARGET dpctl_c_api_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:DPCTLSyclInterface>
+            $<TARGET_FILE_DIR:dpctl_c_api_tests>
+    )
+endif()
+
 gtest_discover_tests(dpctl_c_api_tests)
 add_dependencies(check dpctl_c_api_tests)
