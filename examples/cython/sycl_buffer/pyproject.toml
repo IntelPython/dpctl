@@ -27,3 +27,7 @@ requires = [
 [project]
 name = "syclbuffer"
 version = "0.0.0"
+
+[tool.scikit-build]
+# the Visual Studio generator ignores CC and CXX
+cmake.args = ["-GNinja"]
