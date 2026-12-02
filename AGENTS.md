@@ -17,7 +17,8 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
 
 - Build in place + editable install: `python scripts/build_locally.py --verbose`
   - defaults to `icx`/`icpx` on `PATH`; for other compilers pass absolute
-    `--c-compiler`/`--cxx-compiler` paths, or names plus `--compiler-root=<bin dir>`
+    `--c-compiler`/`--cxx-compiler` paths (`--compiler-root` only checks that
+    the names exist there; CMake still looks them up on `PATH`)
   - `--debug`, `--clean`, `--target-cuda[=sm_XX]`, `--target-hip=<arch>`,
     `--cmake-opts="-D..."`
   - the first configure clones the Level Zero headers and downloads pybind11;
@@ -32,6 +33,8 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
 - Coverage (Linux; C + Python, rebuilds in place with `-DDPCTL_BUILD_CAPI_TESTS=ON`,
   then runs the full pytest suite unless `--skip-pytest`): `python scripts/gen_coverage.py`,
   then `python scripts/build_locally.py --clean` for a normal build
+  - also needs `lcov`, GoogleTest (`--gtest-config`), `llvm-cov`/`llvm-profdata`
+    (found next to the compiler, or `--bin-llvm`), and `pytest-cov`
 - Docs (Linux only; needs Doxygen and the `docs` extras from `pyproject.toml`):
   `python scripts/gen_docs.py`, plus `--doxyrest-root=<path>` for the C API reference
 - Lint/format one file (no build needed): `pre-commit run --files <path>`
@@ -50,7 +53,7 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
   - `tests/*.cpp` — GoogleTest suite; `*.spv` are prebuilt kernel fixtures
 - `dpctl/` — Python package
   - `_backend.pxd` — Cython `extern` declarations of the C API
-  - `_sycl_*.pyx/.pxd` — `SyclDevice`, `SyclQueue`, `SyclContext`, `SyclEvent`, ...
+  - `_sycl_*.pyx`, `_sycl_*.pxd` — `SyclDevice`, `SyclQueue`, `SyclContext`, `SyclEvent`, ...
   - `memory/` — USM memory objects (`MemoryUSMDevice`, ...), IPC memory
   - `compiler/` — `SyclKernelBundle` creation (SPIR-V, SYCL source)
   - `utils/` — order manager, device queries, Intel device info
