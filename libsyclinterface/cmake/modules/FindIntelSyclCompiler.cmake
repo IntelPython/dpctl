@@ -30,8 +30,6 @@
 # IntelSyclCompiler_SYCL_INCLUDE_DIR
 # IntelSyclCompiler_LIBRARY_DIR
 # IntelSyclCompiler_SYCL_LIBRARY
-# IntelSyclCompiler_OPENCL_LIBRARY, if the toolchain bundles the OpenCL ICD
-# loader, which open source DPC++ builds don't
 
 include(FindPackageHandleStandardArgs)
 if(NOT DEFINED IntelSYCL_FOUND OR NOT IntelSYCL_FOUND)
@@ -129,20 +127,10 @@ if(${clangxx_result} MATCHES "0")
             NAMES "sycl.lib" "sycl6.lib" "sycl7.lib" "sycl8.lib"
             PATHS ${IntelSyclCompiler_LIBRARY_DIR}
         )
-        find_file(
-            IntelSyclCompiler_OPENCL_LIBRARY
-            NAMES "OpenCL.lib"
-            PATHS ${IntelSyclCompiler_LIBRARY_DIR}
-        )
     elseif("x${CMAKE_SYSTEM_NAME}" STREQUAL "xLinux")
         find_file(
             IntelSyclCompiler_SYCL_LIBRARY
             NAMES "libsycl.so"
-            PATHS ${IntelSyclCompiler_LIBRARY_DIR}
-        )
-        find_file(
-            IntelSyclCompiler_OPENCL_LIBRARY
-            NAMES "libOpenCL.so"
             PATHS ${IntelSyclCompiler_LIBRARY_DIR}
         )
     endif()
