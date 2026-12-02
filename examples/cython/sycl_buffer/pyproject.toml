@@ -29,5 +29,7 @@ name = "syclbuffer"
 version = "0.0.0"
 
 [tool.scikit-build]
+# cython -w fails to write its depfile if the build is on another drive
+build-dir = "build/{wheel_tag}"
 # the Visual Studio generator ignores CC and CXX
 cmake.args = ["-GNinja"]
