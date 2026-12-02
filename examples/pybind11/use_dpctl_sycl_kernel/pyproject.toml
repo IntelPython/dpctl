@@ -24,12 +24,5 @@ requires = [
 ]
 
 [project]
-authors = [{ name = "Intel Scripting" }]
-dependencies = ["dpctl", "numpy"]
-description = "an example of SYCL-powered Python package (with pybind11)"
-license = "Apache-2.0"
 name = "use_kernel"
 version = "0.0.1"
-
-[project.urls]
-Repository = "https://github.com/IntelPython/dpctl"
