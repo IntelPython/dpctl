@@ -245,7 +245,7 @@ jobs:
         # oneMKL example looks for, and intel-opencl-rt provides the OpenCL CPU device to run them on
         run: |
           conda create -y -p "$RUNNER_TEMP/examples" "$DPCTL_SPEC" "$PYTHON_SPEC" pytest \
-            "setuptools<72.2.0" cmake ninja pybind11 cython scikit-build \
+            "setuptools<72.2.0" cmake ninja pybind11 cython "scikit-build<1.0" \
             mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt \
             -c "$RUNNER_TEMP/channel" -c conda-forge --override-channels
           conda create -y -p "$RUNNER_TEMP/build_env" \
@@ -350,7 +350,7 @@ jobs:
         run: |
           @echo on
           call conda create -y -p "%RUNNER_TEMP%\examples" "%DPCTL_SPEC%" "%PYTHON_SPEC%" pytest ^
-              "setuptools<72.2.0" cmake ninja pybind11 cython scikit-build ^
+              "setuptools<72.2.0" cmake ninja pybind11 cython "scikit-build<1.0" ^
               mkl-dpcpp mkl-devel-dpcpp tbb-devel intel-opencl-rt ^
               -c "%RUNNER_TEMP%\channel" -c conda-forge --override-channels || exit /b 1
           call conda create -y -p "%RUNNER_TEMP%\build_env" "%DPCPP_CMPLR%" vs2022_win-64 ^
