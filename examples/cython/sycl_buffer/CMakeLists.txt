@@ -41,14 +41,7 @@ target_link_libraries(${py_module_name} PRIVATE Python::NumPy)
 
 install(TARGETS ${py_module_name} DESTINATION syclbuffer)
 
-foreach(_src_fn ${_sources})
-    get_source_file_property(_compile_options ${_src_fn} COMPILE_OPTIONS)
-    set(_combined_options ${_compile_options} "-O3")
-    set_source_files_properties(${_src_fn}
-        PROPERTIES
-        COMPILE_OPTIONS "${_combined_options}"
-    )
-endforeach()
+set_property(SOURCE ${_generated_cy_src} APPEND PROPERTY COMPILE_OPTIONS "-O3")
 if(NOT DPCTL_SYCL_PROVIDER STREQUAL "AdaptiveCpp")
     target_link_options(${py_module_name} PRIVATE -fsycl-device-code-split=per_kernel)
 endif()
