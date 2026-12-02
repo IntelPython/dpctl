@@ -64,19 +64,18 @@ guide](https://www.intel.com/content/www/us/en/developer/articles/guide/installa
 
 ## Conda
 
-To install `dpctl` from the Intel(R) conda channel, use the following command:
+To install `dpctl` from the conda-forge channel, use the following command:
 
 ```bash
-conda install dpctl -c https://software.repos.intel.com/python/conda/ -c conda-forge --override-channels
+conda install dpctl -c conda-forge --override-channels
 ```
 
 ## Pip
 
-The `dpctl` can be installed using `pip` obtaining wheel packages either from PyPi or from Intel(R) channel.
-To install `dpctl` wheel package from Intel(R) channel, run the following command:
+To install the `dpctl` wheel package from PyPI, run the following command:
 
 ```bash
-python -m pip install --index-url https://software.repos.intel.com/python/pypi dpctl
+python -m pip install dpctl
 ```
 
 Installing the bleeding edge

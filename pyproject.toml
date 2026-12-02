@@ -5,7 +5,7 @@ requires = [
   "wheel>=0.43",
   "build>=1.1",
   "setuptools>=63.0.0",
-  "scikit-build>=0.17.0",
+  "scikit-build>=0.17.0,<1.0",
   "ninja>=1.11.1; platform_system!='Windows'",
   "cmake>=3.29.0",
   "cython>=3.1.0",
@@ -89,6 +89,43 @@ Repository = "https://github.com/IntelPython/dpctl.git"
 exclude = "dpctl/_version.py"
 line-length = 80
 
+[tool.cibuildwheel]
+build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+# Intel's icx, as the conda recipe builds with, from Intel's repository, and the Level Zero headers
+before-all = "python {project}/ci/install_icx.py /opt/icx /opt/level-zero"
+# The SYCL and icx runtime libraries come from wheels at run time, see [tool.gh-ci];
+# libsycl matches any soname, as the wheels accept any newer 2026 runtime
+repair-wheel-command = "auditwheel repair --exclude 'libsycl.so.*' --exclude libintlc.so.5 --exclude libimf.so --exclude libsvml.so --exclude libirng.so -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.linux.environment]
+# ci/install_icx.py links icx and clones the Level Zero headers here
+CC = "/opt/icx/bin/icx"
+CMAKE_ARGS = "-DDPCTL_LEVEL_ZERO_INCLUDE_DIR=/opt/level-zero/include -DDPCTL_WITH_REDIST=ON"
+CMAKE_GENERATOR = "Ninja"
+CXX = "/opt/icx/bin/icpx"
+# As conda-forge links: full RELRO, also for libDPCTLSyclInterface, only the libraries
+# a module uses, and RPATH over LD_LIBRARY_PATH
+LDFLAGS = "-Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--disable-new-dtags -Wl,--gc-sections"
+
+[tool.cibuildwheel.windows]
+# icx from conda-forge, and the Level Zero headers
+before-all = "python {project}/ci/install_icx.py C:/icx C:/level-zero"
+# The SYCL and icx runtime libraries come from wheels at run time, see [tool.gh-ci];
+# sycl matches any version, as the wheels accept any newer 2026 runtime
+repair-wheel-command = "delvewheel repair --no-dll DPCTLSyclInterface.dll;sycl*.dll;irc_msg.dll;libmmd.dll;svml_dispmd.dll;libircmd.dll;libirngmd.dll;ze_loader.dll;OpenCL.dll -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.windows.environment]
+# ci/install_icx.py installs icx and clones the Level Zero headers here
+CC = "C:/icx/Library/bin/icx.exe"
+CMAKE_ARGS = "-DDPCTL_LEVEL_ZERO_INCLUDE_DIR=C:/level-zero/include -DCMAKE_INTERPROCEDURAL_OPTIMIZATION:BOOL=FALSE"
+CMAKE_GENERATOR = "Ninja"
+CXX = "C:/icx/Library/bin/icx.exe"
+LIB = "C:/icx/Library/lib;$LIB"
+LINK = "/LIBPATH:C:/icx/Library/lib"
+PATH = "C:/icx/Library/bin;C:/icx/Library/bin/compiler;$PATH"
+
 [tool.codespell]
 builtin = "clear,rare,informal,names"
 check-filenames = true
@@ -118,6 +155,12 @@ source = [
 
 [tool.cython-lint]
 max-line-length = 80
+
+[tool.gh-ci.pin-compatible]
+# What the wheels need at run time, which conda packages get from the recipe:
+# each >= the version the build installed of what it maps to, < its next major
+intel-cmplr-lib-rt = "dpcpp"
+intel-sycl-rt = "dpcpp"
 
 [tool.isort]
 ensure_newline_before_comments = true
