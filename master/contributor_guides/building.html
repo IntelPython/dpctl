@@ -768,20 +768,18 @@ to remove it.</p>
 <section id="build-and-install-using-conda-build">
 <h3>Build and Install Using Conda-Build<a class="headerlink" href="#build-and-install-using-conda-build" title="Permalink to this heading">¶</a></h3>
 <p>You can use the conda-recipe included with the sources to build the dpctl
-package. The advantage of this approach is that all oneAPI library dependencies are
-pulled in from oneAPI’s local conda channel that is installed as a part of oneAPI.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">ONEAPI_ROOT</span><span class="o">=</span>/opt/intel/oneapi
-conda<span class="w"> </span>build<span class="w"> </span>conda-recipe<span class="w"> </span>-c<span class="w"> </span><span class="si">${</span><span class="nv">ONEAPI_ROOT</span><span class="si">}</span>/conda_channel
+package. The advantage of this approach is that all dependencies are pulled in
+from the conda-forge channel.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>build<span class="w"> </span>conda-recipe<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.14
 </pre></div>
 </div>
 <p>On Windows OS to cope with <a class="reference external" href="https://github.com/IntelPython/dpctl/issues/15">long file names</a>,
 use <code class="docutils literal notranslate"><span class="pre">croot</span></code> with a short folder path:</p>
-<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span><span class="k">set</span> <span class="s2">"ONEAPI_ROOT=C:\Program Files (x86)\Intel\oneAPI\"</span>
-conda build --croot=C:/tmp conda-recipe -c <span class="s2">"</span><span class="nv">%ONEAPI_ROOT%</span><span class="s2">\conda_channel"</span>
+<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span>conda build --croot=C:/tmp conda-recipe -c conda-forge --override-channels --python 3.14
 </pre></div>
 </div>
 <p>After building the Conda package, install it by executing:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>install<span class="w"> </span>dpctl
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>install<span class="w"> </span>dpctl<span class="w"> </span>-c<span class="w"> </span><span class="nb">local</span><span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>--override-channels
 </pre></div>
 </div>
 </section>
