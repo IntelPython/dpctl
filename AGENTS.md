@@ -38,6 +38,8 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
 - Lint/format everything: `pre-commit run --all-files`
   (black, isort, flake8, cython-lint, clang-format, codespell, bandit, shellcheck,
   gitleaks, actionlint). Config: `pyproject.toml`, `.flake8`, `.clang-format`.
+- Package CI locally (conda-build or cibuildwheel, then the test suite against
+  the installed package): `ci/build.py` and `ci/hooks.py`, see `ci/README.md`
 
 ## Structure
 
@@ -56,7 +58,9 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
   - `tests/` — pytest suite; `tests/helper/` has `get_queue_or_skip` and friends
 - `examples/` — python, cython, pybind11, c extension examples (each with README)
 - `docs/doc_sources/` — Sphinx sources
-- `conda-recipe/`, `conda-recipe-cf/` — conda packaging used by CI
+- `conda-recipe/` — conda recipe (conda-forge only); its own tests only import dpctl
+- `ci/` — scripts `.github/workflows/intel-ci.yml` runs to build and test the
+  conda packages and wheels (`ci/README.md`)
 - `scripts/` — build, coverage, docs drivers
 - `benchmarks/` — asv benchmarks
 - `cmake/` — CMake config for downstream projects (`dpctl-config.cmake`)
@@ -141,5 +145,7 @@ Reference PRs to copy from:
   list at the top of the `[dev]` section (as under 0.23.0).
 - `.github/workflows/` actions are pinned to commit SHAs (checked by zizmor);
   keep that when adding steps.
-- Don't change `conda-recipe*/`, release versions, or `docs/doc_versions.txt`
-  unless asked; call such changes out in the PR.
+- Don't change `conda-recipe/`, `ci/`, `[tool.cibuildwheel]`, release versions,
+  or `docs/doc_versions.txt` unless asked; call such changes out in the PR.
+- Supported Python versions are listed in `conda-recipe/conda_build_config.yaml`
+  and the `pyproject.toml` classifiers; change both together.
