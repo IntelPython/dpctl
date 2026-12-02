@@ -42,6 +42,6 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: OS, Python version (and whether free-threaded), how dpctl was installed (conda/pip/source), DPC++ runtime version (`intel-sycl-rt` in `conda list`/`pip list`), DPC++ compiler version if built from source.
+      description: OS, Python version (and whether free-threaded), how dpctl was installed (conda-forge, PyPI, `dppy/label/dev`, or source), DPC++ runtime version (`intel-sycl-rt` in `conda list`/`pip list`), DPC++ compiler version if built from source.
     validations:
       required: true
