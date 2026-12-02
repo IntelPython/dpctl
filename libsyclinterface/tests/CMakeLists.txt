@@ -79,8 +79,6 @@ target_link_libraries(dpctl_c_api_tests
     GTest::gtest_main
     GTest::GTest
     DPCTLSyclInterface
-    # Seems to work without it...
-    ${CMAKE_DL_LIBS}
 )
 target_include_directories(dpctl_c_api_tests
     PRIVATE
