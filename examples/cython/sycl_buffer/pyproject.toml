@@ -25,12 +25,5 @@ requires = [
 ]
 
 [project]
-authors = [{ name = "Intel Corporation" }]
-dependencies = ["dpctl", "numpy"]
-description = "An example of Cython extension calling SYCL routines"
-license = "Apache-2.0"
 name = "syclbuffer"
 version = "0.0.0"
-
-[project.urls]
-Repository = "https://github.com/IntelPython/dpctl"
