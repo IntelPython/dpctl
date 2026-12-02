@@ -58,7 +58,7 @@ def test_submit_work_group_memory():
     try:
         q = dpctl.SyclQueue("level_zero")
     except dpctl.SyclQueueCreationError:
-        pytest.skip("LevelZero queue could not be created")
+        pytest.skip("Level Zero queue could not be created")
     spirv_file = get_spirv_abspath("work-group-memory-kernel.spv")
     with open(spirv_file, "br") as spv:
         spv_bytes = spv.read()
