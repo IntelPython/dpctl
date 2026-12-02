@@ -317,7 +317,7 @@ def test_submit_local_accessor_arg():
     try:
         q = dpctl.SyclQueue("level_zero")
     except dpctl.SyclQueueCreationError:
-        pytest.skip("OpenCL queue could not be created")
+        pytest.skip("Level Zero queue could not be created")
     fn = get_spirv_abspath("local_accessor_kernel_inttys_fp32.spv")
     with open(fn, "br") as f:
         spirv_bytes = f.read()
