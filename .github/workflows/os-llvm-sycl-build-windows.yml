@@ -186,9 +186,20 @@ jobs:
           python scripts\build_locally.py --c-compiler=clang-cl.exe --cxx-compiler=clang-cl.exe ^
               --compiler-root="%SYCL_BUNDLE_FOLDER%\dpcpp_compiler\bin" ^
               --cmake-opts="-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DDPCTL_BUILD_CAPI_TESTS=ON -DGTest_DIR=%GTEST_DIR%" || exit /b 1
+          set "BUILD_DIR="
           for /d %%d in (_skbuild\*) do (
-              cmake --build "%%d\cmake-build" --target dpctl_c_api_tests || exit /b 1
+              if defined BUILD_DIR (
+                  echo ::error::more than one build directory in _skbuild
+                  exit /b 1
+              )
+              set "BUILD_DIR=%CD%\%%d\cmake-build"
           )
+          if not defined BUILD_DIR (
+              echo ::error::no build directory in _skbuild
+              exit /b 1
+          )
+          cmake --build "%BUILD_DIR%" --target dpctl_c_api_tests || exit /b 1
+          echo BUILD_DIR=%BUILD_DIR%>> "%GITHUB_ENV%"
 
       - name: Run lsplatforms
         shell: pwsh
@@ -213,5 +224,5 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          Set-Location (Resolve-Path '_skbuild\*\cmake-build\libsyclinterface\tests')
+          Set-Location (Join-Path $env:BUILD_DIR 'libsyclinterface\tests')
           .\dpctl_c_api_tests.exe
