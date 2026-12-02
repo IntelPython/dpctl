@@ -17,7 +17,7 @@ triple of the form:
     Backend:DeviceType:RelativeDeviceNumber
 
 Every element of the triple is optional and the elements may be given in
-any order.
+any order, but a filter must contain at least one component.
 
 ``Backend`` specifies the desired backend of targeted devices, while
 ``DeviceType`` specifies the type of targeted devices.
