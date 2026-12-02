@@ -59,6 +59,8 @@ list_of_invalid_filter_selectors = [
     "0:1",
     "opencl:gpu:0:0",
     "",
+    ":",
+    "gpu:0,:",
     1,
 ]
 

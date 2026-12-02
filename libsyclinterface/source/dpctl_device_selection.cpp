@@ -181,7 +181,7 @@ dpctl_filter_selector::dpctl_filter_selector(const std::string &fs)
     std::vector<std::pair<filter, std::optional<int>>> parsed;
     for (const auto &filter_str : tokenize(fs, ',')) {
         auto tokens = tokenize(filter_str, ':');
-        if (tokens.size() > 3)
+        if (tokens.empty() || tokens.size() > 3)
             throw_invalid_filter(fs);
 
         filter f;
