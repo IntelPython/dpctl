@@ -730,10 +730,7 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>kernel</strong> (<a class="reference internal" href="../dpctl.compiler.SyclKernel.html#dpctl.compiler.SyclKernel" title="dpctl.compiler.SyclKernel"><em>dpctl.compiler.SyclKernel</em></a>) – SYCL kernel object</p></li>
 <li><p><strong>args</strong> (<em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a><em>]</em>) – List of kernel arguments. A NumPy scalar is passed as its
-bytes. A Python <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">float</span></code> or <code class="docutils literal notranslate"><span class="pre">complex</span></code> is
-passed as a <code class="docutils literal notranslate"><span class="pre">numpy.bool</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy.int64</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy.float64</span></code>
-or <code class="docutils literal notranslate"><span class="pre">numpy.complex128</span></code> respectively, which must match the type
-of the kernel parameter.</p></li>
+bytes, and must match the type of the kernel parameter.</p></li>
 <li><p><strong>gS</strong> (<em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Global iteration range. Must be a list of length 1, 2, or 3.</p></li>
 <li><p><strong>lS</strong> (<em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – Local iteration range. Must be <code class="docutils literal notranslate"><span class="pre">None</span></code> or have the same
 length as <code class="docutils literal notranslate"><span class="pre">gS</span></code> and each element of <code class="docutils literal notranslate"><span class="pre">gS</span></code> must be divisible
@@ -764,6 +761,8 @@ as unified address space pointers.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the number of arguments in <code class="docutils literal notranslate"><span class="pre">args</span></code> differs from the number
     of arguments the kernel takes.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If an argument in <code class="docutils literal notranslate"><span class="pre">args</span></code> is of an unsupported type, such as
+    a Python scalar.</p></li>
 <li><p><strong>SyclKernelSubmitError</strong> – If <code class="docutils literal notranslate"><span class="pre">kernel</span></code> does not reference a <code class="docutils literal notranslate"><span class="pre">sycl::kernel</span></code>, or if
     submission to the queue fails.</p></li>
 </ul>
