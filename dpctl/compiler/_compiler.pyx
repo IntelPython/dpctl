@@ -137,8 +137,22 @@ cdef class SyclKernel:
 
     def get_num_args(self):
         """ Returns the number of arguments for this kernel function.
+
+        For a kernel compiled from SYCL source, this is the number of
+        arguments of the backend kernel, in which a ``sycl::local_accessor``
+        parameter is four arguments.
+
+        Raises:
+            RuntimeError:
+                If the number of arguments can not be queried.
         """
-        return DPCTLKernel_GetNumArgs(self._kernel_ref)
+        cdef size_t n = DPCTLKernel_GetNumArgs(self._kernel_ref)
+        if n == <size_t>-1:
+            raise RuntimeError(
+                "The number of arguments of kernel "
+                f"'{self._function_name}' can not be queried."
+            )
+        return n
 
     cdef DPCTLSyclKernelRef get_kernel_ref(self):
         """ Returns the ``DPCTLSyclKernelRef`` pointer for this SyclKernel.
