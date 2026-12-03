@@ -543,6 +543,23 @@ zeKernelCreateFT get_zeKernelCreate()
     return st_zeKernelCreateF;
 }
 
+typedef ze_result_t (*zeKernelDestroyFT)(ze_kernel_handle_t);
+const char *zeKernelDestroy_Name = "zeKernelDestroy";
+zeKernelDestroyFT get_zeKernelDestroy()
+{
+    static auto st_zeKernelDestroyF =
+        ze_loader::get().getSymbol<zeKernelDestroyFT>(zeKernelDestroy_Name);
+
+    return st_zeKernelDestroyF;
+}
+
+void _DestroyKernel_ze_impl(ze_kernel_handle_t ZeKernel)
+{
+    if (auto zeKernelDestroyFn = get_zeKernelDestroy()) {
+        zeKernelDestroyFn(ZeKernel);
+    }
+}
+
 std::string _GetErrorCode_ze_impl(ze_result_t code)
 {
     switch (code) {
@@ -616,7 +633,7 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
     ZeModuleDesc.pBuildFlags = CompileOpts;
     ZeModuleDesc.pConstants = &ZeSpecConstants;
 
-    ze_module_handle_t ZeModule;
+    ze_module_handle_t ZeModule = nullptr;
 
     auto ret_code = zeModuleCreateFn(ZeContext, ZeDevice, &ZeModuleDesc,
                                      &ZeModule, nullptr);
@@ -627,12 +644,14 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
         return nullptr;
     }
 
+    // With ownership::transfer the kernel bundle destroys ZeModule. Assumes
+    // ownership is not taken if make_kernel_bundle throws.
+    using ekbTy = kernel_bundle<bundle_state::executable>;
     try {
-        const auto &kb = make_kernel_bundle<ze_be, bundle_state::executable>(
-            {ZeModule, ext::oneapi::level_zero::ownership::keep}, SyclCtx);
-
-        return wrap<kernel_bundle<bundle_state::executable>>(
-            new kernel_bundle<bundle_state::executable>(kb));
+        return wrap<ekbTy>(
+            new ekbTy(make_kernel_bundle<ze_be, bundle_state::executable>(
+                {ZeModule, ext::oneapi::level_zero::ownership::transfer},
+                SyclCtx)));
     } catch (std::exception const &e) {
         error_handler(e, __FILE__, __func__, __LINE__);
         auto zeModuleDestroyFn = get_zeModuleDestroy();
@@ -655,25 +674,29 @@ _GetKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
     }
 
     auto ZeKernelBundle = sycl::get_native<ze_be>(kb);
-    bool found = false;
 
     // Populate the Level Zero kernel descriptions
     ze_kernel_desc_t ZeKernelDescr = {ZE_STRUCTURE_TYPE_KERNEL_DESC, nullptr,
                                       0, // flags
                                       kernel_name};
 
-    std::unique_ptr<sycl::kernel> syclInteropKern_ptr;
-    ze_kernel_handle_t ZeKern;
     for (auto &ZeM : ZeKernelBundle) {
+        ze_kernel_handle_t ZeKern = nullptr;
         ze_result_t ze_status = zeKernelCreateFn(ZeM, &ZeKernelDescr, &ZeKern);
 
         if (ze_status == ZE_RESULT_SUCCESS) {
-            found = true;
-            const auto &ctx = kb.get_context();
-            const auto &k = make_kernel<ze_be>(
-                {kb, ZeKern, ext::oneapi::level_zero::ownership::keep}, ctx);
-            syclInteropKern_ptr = std::unique_ptr<kernel>(new kernel(k));
-            break;
+            // With ownership::transfer the kernel destroys ZeKern. Assumes
+            // ownership is not taken if make_kernel throws.
+            try {
+                const auto &ctx = kb.get_context();
+                return wrap<kernel>(new kernel(make_kernel<ze_be>(
+                    {kb, ZeKern, ext::oneapi::level_zero::ownership::transfer},
+                    ctx)));
+            } catch (std::exception const &e) {
+                error_handler(e, __FILE__, __func__, __LINE__);
+                _DestroyKernel_ze_impl(ZeKern);
+                return nullptr;
+            }
         }
         else {
             if (ze_status != ZE_RESULT_ERROR_INVALID_KERNEL_NAME) {
@@ -685,15 +708,10 @@ _GetKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
         }
     }
 
-    if (found) {
-        return wrap<kernel>(new kernel(*syclInteropKern_ptr));
-    }
-    else {
-        error_handler("Kernel named " + std::string(kernel_name) +
-                          " could not be found.",
-                      __FILE__, __func__, __LINE__, error_level::error);
-        return nullptr;
-    }
+    error_handler("Kernel named " + std::string(kernel_name) +
+                      " could not be found.",
+                  __FILE__, __func__, __LINE__, error_level::error);
+    return nullptr;
 }
 
 bool _HasKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
@@ -713,12 +731,12 @@ bool _HasKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
                                       0, // flags
                                       kernel_name};
 
-    std::unique_ptr<sycl::kernel> syclInteropKern_ptr;
-    ze_kernel_handle_t ZeKern;
     for (auto &ZeM : ZeKernelBundle) {
+        ze_kernel_handle_t ZeKern = nullptr;
         ze_result_t ze_status = zeKernelCreateFn(ZeM, &ZeKernelDescr, &ZeKern);
 
         if (ze_status == ZE_RESULT_SUCCESS) {
+            _DestroyKernel_ze_impl(ZeKern);
             return true;
         }
         else {
