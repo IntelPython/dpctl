@@ -198,8 +198,8 @@ jobs:
               echo ::error::no build directory in _skbuild
               exit /b 1
           )
-          cmake --build "%BUILD_DIR%" --target dpctl_c_api_tests || exit /b 1
           echo BUILD_DIR=%BUILD_DIR%>> "%GITHUB_ENV%"
+          echo VS_PATH=%VS_PATH%>> "%GITHUB_ENV%"
 
       - name: Run lsplatforms
         shell: pwsh
@@ -216,6 +216,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pytest -sv dpctl/tests
+
+      - name: Build C-API tests
+        shell: cmd
+        run: |
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "LIB=%SYCL_BUNDLE_FOLDER%\dpcpp_compiler\lib;%LIB%"
+          cmake --build "%BUILD_DIR%" --target dpctl_c_api_tests || exit /b 1
 
       - name: Run C-API tests
         shell: pwsh
