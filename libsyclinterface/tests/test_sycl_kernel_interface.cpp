@@ -118,8 +118,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetWorkGroupSize)
 {
 
     size_t add_wgsz = 0, axpy_wgsz = 0;
-    EXPECT_NO_FATAL_FAILURE(add_wgsz = DPCTLKernel_GetWorkGroupSize(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_wgsz = DPCTLKernel_GetWorkGroupSize(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(add_wgsz =
+                                DPCTLKernel_GetWorkGroupSize(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_wgsz = DPCTLKernel_GetWorkGroupSize(AxpyKRef, nullptr));
 
     ASSERT_TRUE(add_wgsz != 0);
     ASSERT_TRUE(axpy_wgsz != 0);
@@ -130,9 +132,11 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetPreferredWorkGroupSizeMultiple)
 
     size_t add_wgsz_m = 0, axpy_wgsz_m = 0;
     EXPECT_NO_FATAL_FAILURE(
-        add_wgsz_m = DPCTLKernel_GetPreferredWorkGroupSizeMultiple(AddKRef));
+        add_wgsz_m =
+            DPCTLKernel_GetPreferredWorkGroupSizeMultiple(AddKRef, nullptr));
     EXPECT_NO_FATAL_FAILURE(
-        axpy_wgsz_m = DPCTLKernel_GetPreferredWorkGroupSizeMultiple(AxpyKRef));
+        axpy_wgsz_m =
+            DPCTLKernel_GetPreferredWorkGroupSizeMultiple(AxpyKRef, nullptr));
 
     ASSERT_TRUE(add_wgsz_m != 0);
     ASSERT_TRUE(axpy_wgsz_m != 0);
@@ -142,10 +146,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetPrivateMemSize)
 {
 
     size_t add_private_mem_sz = 0, axpy_private_mem_sz = 0;
-    EXPECT_NO_FATAL_FAILURE(add_private_mem_sz =
-                                DPCTLKernel_GetPrivateMemSize(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_private_mem_sz =
-                                DPCTLKernel_GetPrivateMemSize(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(
+        add_private_mem_sz = DPCTLKernel_GetPrivateMemSize(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_private_mem_sz = DPCTLKernel_GetPrivateMemSize(AxpyKRef, nullptr));
 
     ASSERT_TRUE(add_private_mem_sz >= 0);
     ASSERT_TRUE(axpy_private_mem_sz >= 0);
@@ -155,9 +159,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetMaxNumSubGroups)
 {
 
     uint32_t add_mnsg = 0, axpy_mnsg = 0;
-    EXPECT_NO_FATAL_FAILURE(add_mnsg = DPCTLKernel_GetMaxNumSubGroups(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_mnsg =
-                                DPCTLKernel_GetMaxNumSubGroups(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(
+        add_mnsg = DPCTLKernel_GetMaxNumSubGroups(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_mnsg = DPCTLKernel_GetMaxNumSubGroups(AxpyKRef, nullptr));
 
     ASSERT_TRUE(add_mnsg != 0);
     ASSERT_TRUE(axpy_mnsg != 0);
@@ -167,10 +172,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetMaxSubGroupSize)
 {
 
     uint32_t add_msg_sz = 0, axpy_msg_sz = 0;
-    EXPECT_NO_FATAL_FAILURE(add_msg_sz =
-                                DPCTLKernel_GetMaxSubGroupSize(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_msg_sz =
-                                DPCTLKernel_GetMaxSubGroupSize(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(
+        add_msg_sz = DPCTLKernel_GetMaxSubGroupSize(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_msg_sz = DPCTLKernel_GetMaxSubGroupSize(AxpyKRef, nullptr));
 
     ASSERT_TRUE(add_msg_sz != 0);
     ASSERT_TRUE(axpy_msg_sz != 0);
@@ -180,10 +185,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetCompileNumSubGroups)
 {
 
     uint32_t add_cnsg = 0, axpy_cnsg = 0;
-    EXPECT_NO_FATAL_FAILURE(add_cnsg =
-                                DPCTLKernel_GetCompileNumSubGroups(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_cnsg =
-                                DPCTLKernel_GetCompileNumSubGroups(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(
+        add_cnsg = DPCTLKernel_GetCompileNumSubGroups(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_cnsg = DPCTLKernel_GetCompileNumSubGroups(AxpyKRef, nullptr));
 
     EXPECT_TRUE(add_cnsg >= 0);
     EXPECT_TRUE(axpy_cnsg >= 0);
@@ -193,10 +198,10 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetCompileSubGroupSize)
 {
 
     uint32_t add_csg_sz = 0, axpy_csg_sz = 0;
-    EXPECT_NO_FATAL_FAILURE(add_csg_sz =
-                                DPCTLKernel_GetCompileSubGroupSize(AddKRef));
-    EXPECT_NO_FATAL_FAILURE(axpy_csg_sz =
-                                DPCTLKernel_GetCompileSubGroupSize(AxpyKRef));
+    EXPECT_NO_FATAL_FAILURE(
+        add_csg_sz = DPCTLKernel_GetCompileSubGroupSize(AddKRef, nullptr));
+    EXPECT_NO_FATAL_FAILURE(
+        axpy_csg_sz = DPCTLKernel_GetCompileSubGroupSize(AxpyKRef, nullptr));
     EXPECT_TRUE(add_csg_sz >= 0);
     EXPECT_TRUE(axpy_csg_sz >= 0);
 }
@@ -226,7 +231,7 @@ TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetWorkGroupsSizeNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetWorkGroupSize(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetWorkGroupSize(NullKRef, nullptr), 0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs,
@@ -234,40 +239,41 @@ TEST_F(TestDPCTLSyclKernelNullArgs,
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetPreferredWorkGroupSizeMultiple(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetPreferredWorkGroupSizeMultiple(NullKRef, nullptr),
+              0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetPrivateMemSizeNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetPrivateMemSize(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetPrivateMemSize(NullKRef, nullptr), 0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetMaxNumSubGroupsNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetMaxNumSubGroups(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetMaxNumSubGroups(NullKRef, nullptr), 0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetMaxSubGroupSizeNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetMaxSubGroupSize(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetMaxSubGroupSize(NullKRef, nullptr), 0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetCompileNumSubGroupsNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetCompileNumSubGroups(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetCompileNumSubGroups(NullKRef, nullptr), 0);
 }
 
 TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetCompileSubGroupSizeNullKRef)
 {
     DPCTLSyclKernelRef NullKRef = nullptr;
 
-    ASSERT_EQ(DPCTLKernel_GetCompileSubGroupSize(NullKRef), 0);
+    ASSERT_EQ(DPCTLKernel_GetCompileSubGroupSize(NullKRef, nullptr), 0);
 }

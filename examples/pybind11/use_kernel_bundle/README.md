@@ -1,0 +1,27 @@
+# Usage of dpctl Kernel Bundles in Pybind11
+
+## Description
+
+This extension demonstrates how a Pybind11 extension can work with
+``dpctl.compiler.SyclKernelBundle`` objects in ``input``, ``object`` and
+``executable`` state, and with ``dpctl.compiler.SyclKernelId`` objects, to
+set a SYCL specialization constant defined in C++ on a kernel bundle that is
+obtained and built in Python.
+
+
+## Building
+
+To build the extension, run:
+```
+source /opt/intel/oneapi/compiler/latest/env/vars.sh
+CXX=icpx python setup.py build_ext --inplace
+python -m pytest tests
+python example.py
+```
+
+# Sample output
+
+```
+$ python example.py
+[ 0  3  6  9 12 15 18 21 24 27]
+```

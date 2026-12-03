@@ -81,13 +81,17 @@ DPCTLKernel_Copy(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to a SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the maximum number of work-items in a work-group
  *          that can be used to execute a kernel on the device it was
  *          built for.
  * @ingroup KernelInterface
  */
 DPCTL_API
-size_t DPCTLKernel_GetWorkGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
+size_t DPCTLKernel_GetWorkGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                    __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -95,13 +99,17 @@ size_t DPCTLKernel_GetWorkGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to a SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns a value, of which work-group size is preferred to be a
  * multiple, for executing a kernel on the device it was built for.
  * @ingroup KernelInterface
  */
 DPCTL_API
 size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
-    __dpctl_keep const DPCTLSyclKernelRef KRef);
+    __dpctl_keep const DPCTLSyclKernelRef KRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -109,13 +117,17 @@ size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to a SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the minimum amount of private memory, in bytes,
  *          used by each work-item in the kernel.
  * @ingroup KernelInterface
  */
 DPCTL_API
 size_t
-DPCTLKernel_GetPrivateMemSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
+DPCTLKernel_GetPrivateMemSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                              __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -123,12 +135,16 @@ DPCTLKernel_GetPrivateMemSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to an SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the maximum number of sub-groups for this kernel.
  * @ingroup KernelInterface
  */
 DPCTL_API
 uint32_t
-DPCTLKernel_GetMaxNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef);
+DPCTLKernel_GetMaxNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                               __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -136,12 +152,16 @@ DPCTLKernel_GetMaxNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to an SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the maximum sub-group size for this kernel.
  * @ingroup KernelInterface
  */
 DPCTL_API
 uint32_t
-DPCTLKernel_GetMaxSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
+DPCTLKernel_GetMaxSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                               __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -149,13 +169,17 @@ DPCTLKernel_GetMaxSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to an SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the number of sub-groups specified by the kernel,
  *          or 0 (if not specified).
  * @ingroup KernelInterface
  */
 DPCTL_API
 uint32_t
-DPCTLKernel_GetCompileNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef);
+DPCTLKernel_GetCompileNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                   __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 /*!
  * !brief Wrapper around
@@ -163,12 +187,16 @@ DPCTLKernel_GetCompileNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef);
  *
  * @param   KRef           DPCTLSyclKernelRef pointer to an SYCL
  *                         interoperability kernel.
+ * @param   DRef           DPCTLSyclDeviceRef pointer to a device of the
+ *                         kernel bundle of the kernel, or NULL for the
+ *                         first device of the kernel bundle.
  * @return  Returns the required sub-group size specified by this kernel,
  *          or 0 (if not specified).
  * @ingroup KernelInterface
  */
 DPCTL_API
 uint32_t
-DPCTLKernel_GetCompileSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef);
+DPCTLKernel_GetCompileSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                   __dpctl_keep const DPCTLSyclDeviceRef DRef);
 
 DPCTL_C_EXTERN_C_END

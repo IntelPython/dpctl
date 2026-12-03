@@ -259,10 +259,74 @@ def test_get_kernel_by_id():
     krn = kb.get_kernel(kid)
     assert isinstance(krn, dpc.SyclKernel)
     assert krn.get_function_name() == kid.name
-    assert krn.work_group_size > 0
+    assert krn.work_group_size() > 0
     inp = dpc.get_kernel_bundle(q, kernel_ids=[kid], state="input")
     with pytest.raises(ValueError):
         inp.get_kernel(kid)
     assert isinstance(dpc.build(inp).get_kernel(kid), dpc.SyclKernel)
     with pytest.raises(RuntimeError):
         krn.get_num_args()
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_get_kernel_bundle_with_selector(state):
+    q = _get_queue_or_skip()
+    kid = _get_kernel_ids_or_skip(q)[0]
+    seen = []
+
+    def _select(img):
+        seen.append(img)
+        assert img.state == state
+        return img.has_kernel(kid, q.sycl_device)
+
+    kb = dpc.get_kernel_bundle(q, state=state, selector=_select)
+    assert seen
+    assert kb.state == state
+    assert kb.has_kernel(kid)
+    with pytest.raises(ValueError):
+        seen[0].has_kernel(kid)
+    kb = dpc.get_kernel_bundle(q, state=state, selector=lambda img: False)
+    assert kb.is_empty
+
+
+def test_get_kernel_bundle_selector_raises():
+    q = _get_queue_or_skip()
+    _get_kernel_ids_or_skip(q)
+
+    class _SelectorError(Exception):
+        pass
+
+    def _select(img):
+        raise _SelectorError()
+
+    with pytest.raises(_SelectorError):
+        dpc.get_kernel_bundle(q, selector=_select)
+
+
+def test_get_kernel_bundle_selector_invalid_args():
+    q = _get_queue_or_skip()
+    with pytest.raises(ValueError):
+        dpc.get_kernel_bundle(q, kernel_ids=[], selector=lambda img: True)
+    with pytest.raises(TypeError):
+        dpc.get_kernel_bundle(q, selector=1)
+
+
+def test_kernel_info_for_device():
+    q = _get_queue_or_skip()
+    kb = _get_interop_bundle_or_skip(q)
+    krn = kb.get_sycl_kernel("add")
+    d = q.sycl_device
+    for name in [
+        "work_group_size",
+        "preferred_work_group_size_multiple",
+        "private_mem_size",
+        "max_num_sub_groups",
+        "max_sub_group_size",
+        "compile_num_sub_groups",
+        "compile_sub_group_size",
+    ]:
+        query = getattr(krn, name)
+        assert type(query(d)) is int
+        assert query(d) == query()
+        assert query(device=d) == query()
+    assert krn.work_group_size(d) > 0

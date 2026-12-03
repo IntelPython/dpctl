@@ -164,12 +164,12 @@ def _check_cpython_api_SyclKernel_Make(krn):
     )
     assert krn.get_function_name() == k2.get_function_name()
     assert krn.get_num_args() == k2.get_num_args()
-    assert krn.work_group_size == k2.work_group_size
+    assert krn.work_group_size() == k2.work_group_size()
 
     k3 = make_kernel_fn(krn.addressof_ref(), ctypes.c_void_p(None))
     assert k3.get_function_name() == "default_name"
     assert krn.get_num_args() == k3.get_num_args()
-    assert krn.work_group_size == k3.work_group_size
+    assert krn.work_group_size() == k3.work_group_size()
 
 
 def _check_multi_kernel_bundle(kb):
@@ -195,19 +195,19 @@ def _check_multi_kernel_bundle(kb):
 
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(kb)
@@ -634,19 +634,19 @@ def test_create_kernel_bundle_from_sycl_source(queue_selector):
         assert 3 == krn.get_num_args()
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(prog)

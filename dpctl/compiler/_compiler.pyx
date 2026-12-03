@@ -39,6 +39,7 @@ from cpython.bytes cimport PyBytes_FromStringAndSize
 from libc.stdint cimport UINT32_MAX, uint32_t
 from libc.stdlib cimport free, malloc
 from libc.string cimport memcmp, memcpy
+from libcpp cimport bool as cpp_bool
 
 from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLBuildOptionList_Append,
@@ -46,6 +47,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLBuildOptionList_Delete,
     DPCTLBuildOptionListRef,
     DPCTLCString_Delete,
+    DPCTLDeviceImage_HasKernel,
     DPCTLDeviceVector_CreateFromArray,
     DPCTLDeviceVector_Delete,
     DPCTLDeviceVector_GetAt,
@@ -55,7 +57,9 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLInputKernelBundle_CanCreateFromContext,
     DPCTLInputKernelBundle_Compile,
     DPCTLInputKernelBundle_ContainsSpecializationConstants,
+    DPCTLInputKernelBundle_Copy,
     DPCTLInputKernelBundle_CreateFromContext,
+    DPCTLInputKernelBundle_CreateFromContextWithSelector,
     DPCTLInputKernelBundle_Delete,
     DPCTLInputKernelBundle_DeviceImageHasKernel,
     DPCTLInputKernelBundle_GetBackend,
@@ -85,6 +89,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLKernelBundle_ContainsSpecializationConstants,
     DPCTLKernelBundle_Copy,
     DPCTLKernelBundle_CreateFromContext,
+    DPCTLKernelBundle_CreateFromContextWithSelector,
     DPCTLKernelBundle_CreateFromOCLSource,
     DPCTLKernelBundle_CreateFromSpirv,
     DPCTLKernelBundle_CreateFromSYCLSource,
@@ -106,6 +111,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLKernelBundle_Join,
     DPCTLKernelBundle_NativeSpecializationConstant,
     DPCTLKernelId_AreEq,
+    DPCTLKernelId_Copy,
     DPCTLKernelId_Delete,
     DPCTLKernelId_GetAll,
     DPCTLKernelId_GetName,
@@ -122,7 +128,9 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLKernelNameListRef,
     DPCTLObjectKernelBundle_CanCreateFromContext,
     DPCTLObjectKernelBundle_ContainsSpecializationConstants,
+    DPCTLObjectKernelBundle_Copy,
     DPCTLObjectKernelBundle_CreateFromContext,
+    DPCTLObjectKernelBundle_CreateFromContextWithSelector,
     DPCTLObjectKernelBundle_Delete,
     DPCTLObjectKernelBundle_DeviceImageHasKernel,
     DPCTLObjectKernelBundle_GetBackend,
@@ -136,6 +144,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLObjectKernelBundle_Link,
     DPCTLObjectKernelBundle_NativeSpecializationConstant,
     DPCTLSyclContextRef,
+    DPCTLSyclDeviceImageRef,
     DPCTLSyclDeviceRef,
     DPCTLSyclInputKernelBundleRef,
     DPCTLSyclKernelBundleRef,
@@ -213,6 +222,14 @@ cdef object _backend_type_to_enum(_backend_type BTy):
         return backend_type.opencl
     else:
         raise ValueError("Unknown backend type.")
+
+
+cdef str _state_to_str(int state):
+    if state == _KB_STATE_INPUT:
+        return "input"
+    elif state == _KB_STATE_OBJECT:
+        return "object"
+    return "executable"
 
 
 cdef _kernel_bundle_state _state_from_str(str state) except *:
@@ -370,61 +387,132 @@ cdef class SyclKernel:
         """
         return self.get_num_args()
 
-    @property
-    def work_group_size(self):
-        """ Returns the maximum number of work-items in a work-group that can
-        be used to execute the kernel on device it was built for.
+    def work_group_size(self, SyclDevice device=None):
+        """work_group_size(device=None)
+
+        Returns the maximum number of work-items in a work-group that can
+        be used to execute the kernel on the device.
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
         """
-        cdef size_t v = DPCTLKernel_GetWorkGroupSize(self._kernel_ref)
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef size_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetWorkGroupSize(self._kernel_ref, DRef)
         return v
 
-    @property
-    def preferred_work_group_size_multiple(self):
-        """ Returns a value, of which work-group size is preferred to be
-        a multiple, for executing the kernel on the device it was built for.
+    def preferred_work_group_size_multiple(self, SyclDevice device=None):
+        """preferred_work_group_size_multiple(device=None)
+
+        Returns a value, of which work-group size is preferred to be
+        a multiple, for executing the kernel on the device.
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
         """
-        cdef size_t v = DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
-            self._kernel_ref
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef size_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
+            self._kernel_ref, DRef
         )
         return v
 
-    @property
-    def private_mem_size(self):
-        """ Returns the minimum amount of private memory, in bytes, used by each
-        work-item in the kernel.
+    def private_mem_size(self, SyclDevice device=None):
+        """private_mem_size(device=None)
+
+        Returns the minimum amount of private memory, in bytes, used by each
+        work-item in the kernel on the device.
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
         """
-        cdef size_t v = DPCTLKernel_GetPrivateMemSize(self._kernel_ref)
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef size_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetPrivateMemSize(self._kernel_ref, DRef)
         return v
 
-    @property
-    def max_num_sub_groups(self):
-        """ Returns the maximum number of sub-groups for this kernel.
-        """
-        cdef uint32_t n = DPCTLKernel_GetMaxNumSubGroups(self._kernel_ref)
-        return n
+    def max_num_sub_groups(self, SyclDevice device=None):
+        """max_num_sub_groups(device=None)
 
-    @property
-    def max_sub_group_size(self):
-        """ Returns the maximum sub-groups size for this kernel.
-        """
-        cdef uint32_t sz = DPCTLKernel_GetMaxSubGroupSize(self._kernel_ref)
-        return sz
+        Returns the maximum number of sub-groups for this kernel on the
+        device.
 
-    @property
-    def compile_num_sub_groups(self):
-        """ Returns the number of sub-groups specified by this kernel,
-        or 0 (if not specified).
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
         """
-        cdef size_t n = DPCTLKernel_GetCompileNumSubGroups(self._kernel_ref)
-        return n
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef uint32_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetMaxNumSubGroups(self._kernel_ref, DRef)
+        return v
 
-    @property
-    def compile_sub_group_size(self):
-        """ Returns the required sub-group size specified by this kernel,
-        or 0 (if not specified).
+    def max_sub_group_size(self, SyclDevice device=None):
+        """max_sub_group_size(device=None)
+
+        Returns the maximum sub-group size for this kernel on the device.
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
         """
-        cdef size_t n = DPCTLKernel_GetCompileSubGroupSize(self._kernel_ref)
-        return n
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef uint32_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetMaxSubGroupSize(self._kernel_ref, DRef)
+        return v
+
+    def compile_num_sub_groups(self, SyclDevice device=None):
+        """compile_num_sub_groups(device=None)
+
+        Returns the number of sub-groups specified by this kernel, or 0
+        (if not specified).
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
+        """
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef uint32_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetCompileNumSubGroups(self._kernel_ref, DRef)
+        return v
+
+    def compile_sub_group_size(self, SyclDevice device=None):
+        """compile_sub_group_size(device=None)
+
+        Returns the required sub-group size specified by this kernel, or 0
+        (if not specified).
+
+        Args:
+            device (dpctl.SyclDevice, optional):
+                A device of the kernel bundle of the kernel. Default:
+                ``None``, meaning the first device of the kernel bundle.
+        """
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        cdef uint32_t v
+        if device is not None:
+            DRef = device.get_device_ref()
+        v = DPCTLKernel_GetCompileSubGroupSize(self._kernel_ref, DRef)
+        return v
 
 
 cdef api DPCTLSyclKernelRef SyclKernel_GetKernelRef(SyclKernel ker):
@@ -586,11 +674,7 @@ cdef class SyclKernelBundle:
         """ Returns the state of the kernel bundle: ``"input"``,
         ``"object"`` or ``"executable"``.
         """
-        if self._state == _KB_STATE_INPUT:
-            return "input"
-        elif self._state == _KB_STATE_OBJECT:
-            return "object"
-        return "executable"
+        return _state_to_str(self._state)
 
     @property
     def backend(self):
@@ -864,7 +948,9 @@ cdef class SyclKernelBundle:
 
 cdef class SyclDeviceImage:
     """ A device image of a :class:`.SyclKernelBundle`, obtained from
-    :meth:`.SyclKernelBundle.get_device_images`.
+    :meth:`.SyclKernelBundle.get_device_images`, or passed to the ``selector``
+    of :func:`.get_kernel_bundle`, in which case it is valid only during the
+    call of the selector.
     """
     def __init__(self):
         raise TypeError(
@@ -877,7 +963,9 @@ cdef class SyclDeviceImage:
         """ Returns the state of the kernel bundle the device image belongs
         to.
         """
-        return self._kernel_bundle.state
+        if self._kernel_bundle is not None:
+            return self._kernel_bundle.state
+        return _state_to_str(self._state)
 
     def has_kernel(self, SyclKernelId kernel_id not None,
                    SyclDevice device=None):
@@ -896,8 +984,20 @@ cdef class SyclDeviceImage:
             bool:
                 Whether the device image contains the kernel.
         """
-        return self._kernel_bundle._device_image_has_kernel(
-            self._index, kernel_id, device
+        cdef DPCTLSyclDeviceRef DRef = NULL
+        if self._kernel_bundle is not None:
+            return self._kernel_bundle._device_image_has_kernel(
+                self._index, kernel_id, device
+            )
+        if self._image_ref is NULL:
+            raise ValueError(
+                "A device image passed to a selector is valid only during "
+                "the call of the selector"
+            )
+        if device is not None:
+            DRef = device.get_device_ref()
+        return DPCTLDeviceImage_HasKernel(
+            self._image_ref, kernel_id.get_kernel_id_ref(), DRef
         )
 
 
@@ -918,6 +1018,68 @@ cdef api SyclKernelBundle SyclKernelBundle_Make(DPCTLSyclKernelBundleRef KBRef):
     """
     cdef DPCTLSyclKernelBundleRef copied_KBRef = DPCTLKernelBundle_Copy(KBRef)
     return SyclKernelBundle._create(copied_KBRef, False)
+
+
+cdef api DPCTLSyclInputKernelBundleRef SyclKernelBundle_GetInputKernelBundleRef(
+    SyclKernelBundle kb
+):
+    """ C-API function to access the opaque reference of a
+    :class:`dpctl.compiler.SyclKernelBundle` in ``input`` state, NULL for
+    other states.
+    """
+    return kb.get_input_kernel_bundle_ref()
+
+
+cdef api DPCTLSyclObjectKernelBundleRef \
+        SyclKernelBundle_GetObjectKernelBundleRef(SyclKernelBundle kb):
+    """ C-API function to access the opaque reference of a
+    :class:`dpctl.compiler.SyclKernelBundle` in ``object`` state, NULL for
+    other states.
+    """
+    return kb.get_object_kernel_bundle_ref()
+
+
+cdef api SyclKernelBundle SyclKernelBundle_MakeInput(
+    DPCTLSyclInputKernelBundleRef KBRef
+):
+    """
+    C-API function to create :class:`dpctl.compiler.SyclKernelBundle`
+    instance from opaque ``sycl::kernel_bundle<sycl::bundle_state::input>``
+    reference.
+    """
+    cdef DPCTLSyclInputKernelBundleRef copied_KBRef = (
+        DPCTLInputKernelBundle_Copy(KBRef)
+    )
+    return SyclKernelBundle._create_input(copied_KBRef)
+
+
+cdef api SyclKernelBundle SyclKernelBundle_MakeObject(
+    DPCTLSyclObjectKernelBundleRef KBRef
+):
+    """
+    C-API function to create :class:`dpctl.compiler.SyclKernelBundle`
+    instance from opaque ``sycl::kernel_bundle<sycl::bundle_state::object>``
+    reference.
+    """
+    cdef DPCTLSyclObjectKernelBundleRef copied_KBRef = (
+        DPCTLObjectKernelBundle_Copy(KBRef)
+    )
+    return SyclKernelBundle._create_object(copied_KBRef)
+
+
+cdef api DPCTLSyclKernelIdRef SyclKernelId_GetKernelIdRef(SyclKernelId kid):
+    """ C-API function to access opaque kernel id reference from
+    Python object of type :class:`dpctl.compiler.SyclKernelId`.
+    """
+    return kid.get_kernel_id_ref()
+
+
+cdef api SyclKernelId SyclKernelId_Make(DPCTLSyclKernelIdRef KIdRef):
+    """
+    C-API function to create :class:`dpctl.compiler.SyclKernelId`
+    instance from opaque ``sycl::kernel_id`` reference.
+    """
+    return SyclKernelId._create(DPCTLKernelId_Copy(KIdRef))
 
 
 cdef class SpecializationConstant:
@@ -1444,6 +1606,28 @@ cpdef bint is_compatible(object kernel_ids, SyclDevice device):
         DPCTLKernelIdVector_Delete(KIdVRef)
 
 
+cdef cpp_bool _device_image_selector(
+    DPCTLSyclDeviceImageRef ImgRef, void *UserData
+) noexcept with gil:
+    """ Calls the Python selector in ``UserData``, a list of the selector,
+    the bundle state and the first exception raised by the selector.
+    """
+    cdef list data = <list>UserData
+    cdef SyclDeviceImage img
+    if data[2] is not None:
+        return False
+    img = SyclDeviceImage.__new__(SyclDeviceImage)
+    img._image_ref = ImgRef
+    img._state = data[1]
+    try:
+        return bool(data[0](img))
+    except BaseException as e:
+        data[2] = e
+        return False
+    finally:
+        img._image_ref = NULL
+
+
 cdef SyclContext _context_and_devices(object ctx, list devices_out):
     """ Returns the context for ``ctx`` and appends the default devices for
     ``ctx`` to ``devices_out``.
@@ -1459,8 +1643,9 @@ cdef SyclContext _context_and_devices(object ctx, list devices_out):
 
 
 def get_kernel_bundle(ctx, devices=None, kernel_ids=None,
-                      str state="executable"):
-    """get_kernel_bundle(ctx, devices=None, kernel_ids=None, state="executable")
+                      str state="executable", selector=None):
+    """get_kernel_bundle(ctx, devices=None, kernel_ids=None, \
+state="executable", selector=None)
 
     Returns a kernel bundle with the kernels compiled into the application
     that are compatible with the given context and devices.
@@ -1478,6 +1663,10 @@ def get_kernel_bundle(ctx, devices=None, kernel_ids=None,
         state (str, optional):
             State of the kernel bundle: ``"input"``, ``"object"`` or
             ``"executable"``. Default: ``"executable"``.
+        selector (Callable[[dpctl.compiler.SyclDeviceImage], bool], optional):
+            Called on each device image of the application, which is
+            included in the kernel bundle if the selector returns True.
+            Cannot be combined with ``kernel_ids``. Default: ``None``.
 
     Returns:
         dpctl.compiler.SyclKernelBundle:
@@ -1496,30 +1685,59 @@ def get_kernel_bundle(ctx, devices=None, kernel_ids=None,
     cdef DPCTLSyclInputKernelBundleRef InRef = NULL
     cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
     cdef DPCTLSyclKernelBundleRef ExeRef = NULL
+    cdef list sel_data = None
+    if selector is not None:
+        if kernel_ids is not None:
+            raise ValueError("kernel_ids and selector cannot be combined")
+        if not callable(selector):
+            raise TypeError(f"selector must be callable, got {type(selector)}")
+        sel_data = [selector, st, None]
     if devices is None and default_devices:
         devices = default_devices
     try:
         DVRef = _device_vector(devices)
         KIdVRef = _kernel_id_vector(kernel_ids)
         if st == _KB_STATE_INPUT:
-            InRef = DPCTLInputKernelBundle_CreateFromContext(
-                CRef, DVRef, KIdVRef
-            )
-            if InRef is not NULL:
-                return SyclKernelBundle._create_input(InRef)
+            if sel_data is None:
+                InRef = DPCTLInputKernelBundle_CreateFromContext(
+                    CRef, DVRef, KIdVRef
+                )
+            else:
+                InRef = DPCTLInputKernelBundle_CreateFromContextWithSelector(
+                    CRef, DVRef, _device_image_selector, <void *>sel_data
+                )
         elif st == _KB_STATE_OBJECT:
-            ObjRef = DPCTLObjectKernelBundle_CreateFromContext(
-                CRef, DVRef, KIdVRef
-            )
-            if ObjRef is not NULL:
-                return SyclKernelBundle._create_object(ObjRef)
+            if sel_data is None:
+                ObjRef = DPCTLObjectKernelBundle_CreateFromContext(
+                    CRef, DVRef, KIdVRef
+                )
+            else:
+                ObjRef = DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+                    CRef, DVRef, _device_image_selector, <void *>sel_data
+                )
         else:
-            ExeRef = DPCTLKernelBundle_CreateFromContext(CRef, DVRef, KIdVRef)
-            if ExeRef is not NULL:
-                return SyclKernelBundle._create(ExeRef, False)
+            if sel_data is None:
+                ExeRef = DPCTLKernelBundle_CreateFromContext(
+                    CRef, DVRef, KIdVRef
+                )
+            else:
+                ExeRef = DPCTLKernelBundle_CreateFromContextWithSelector(
+                    CRef, DVRef, _device_image_selector, <void *>sel_data
+                )
     finally:
         DPCTLDeviceVector_Delete(DVRef)
         DPCTLKernelIdVector_Delete(KIdVRef)
+    if sel_data is not None and sel_data[2] is not None:
+        DPCTLInputKernelBundle_Delete(InRef)
+        DPCTLObjectKernelBundle_Delete(ObjRef)
+        DPCTLKernelBundle_Delete(ExeRef)
+        raise sel_data[2]
+    if InRef is not NULL:
+        return SyclKernelBundle._create_input(InRef)
+    elif ObjRef is not NULL:
+        return SyclKernelBundle._create_object(ObjRef)
+    elif ExeRef is not NULL:
+        return SyclKernelBundle._create(ExeRef, False)
     raise SyclKernelBundleCompilationError(
         f"Could not create a kernel bundle in '{state}' state"
     )
@@ -1583,13 +1801,9 @@ cdef SyclKernelBundle _check_state(
             f"{fn_name} expects SyclKernelBundle objects, got {type(kb)}"
         )
     if (<SyclKernelBundle>kb)._state != st:
-        expected = (
-            "input" if st == _KB_STATE_INPUT
-            else "object" if st == _KB_STATE_OBJECT
-            else "executable"
-        )
         raise ValueError(
-            f"{fn_name} expects kernel bundles in '{expected}' state, got a "
+            f"{fn_name} expects kernel bundles in '{_state_to_str(st)}' state, "
+            "got a "
             f"kernel bundle in '{kb.state}' state"
         )
     return <SyclKernelBundle>kb

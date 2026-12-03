@@ -88,6 +88,13 @@ typedef struct DPCTLOpaqueSyclObjectKernelBundle
 typedef struct DPCTLOpaqueSyclKernelId *DPCTLSyclKernelIdRef;
 
 /*!
+ * @brief Opaque pointer to a ``sycl::device_image`` in any bundle state,
+ * passed to a device image selector.
+ *
+ */
+typedef struct DPCTLOpaqueSyclDeviceImage *DPCTLSyclDeviceImageRef;
+
+/*!
  * @brief Opaque pointer to a ``sycl::platform``
  *
  */
