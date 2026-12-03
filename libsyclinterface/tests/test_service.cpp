@@ -26,6 +26,7 @@
 
 #include "Config/dpctl_config.h"
 #include "dpctl_service.h"
+#include "dpctl_utils.h"
 #include <gtest/gtest.h>
 #include <string>
 
@@ -36,6 +37,7 @@ TEST(TestServicesFns, ChkDPCPPVersion)
 {
     auto c_ver = DPCTLService_GetDPCPPVersion();
     std::string ver = std::string(c_ver);
+    DPCTLCString_Delete(c_ver);
     ASSERT_TRUE(ver.length() > 0);
 
     // version returned by DPCTLService_GetDPCPPVersion
