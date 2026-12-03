@@ -37,10 +37,21 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
+#include <string>
 #include <sycl/sycl.hpp>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 using namespace sycl;
 
@@ -410,6 +421,43 @@ create_with_selector_impl(DPCTLSyclContextRef CRef,
     }
 }
 
+// Kernel ids registered by each library loaded with DPCTLKernelId_LoadLibrary
+struct loaded_kernel_libraries
+{
+    std::mutex Mutex;
+    std::unordered_map<void *, std::vector<kernel_id>> KernelIds;
+};
+
+loaded_kernel_libraries &get_loaded_kernel_libraries()
+{
+    // never destroyed, as the libraries are never unloaded
+    static auto *Libs = new loaded_kernel_libraries;
+    return *Libs;
+}
+
+void *open_library(const char *Path, std::string &Error)
+{
+#ifdef _WIN32
+    // the search flags require an absolute path, ERROR_INVALID_PARAMETER
+    // otherwise
+    void *Handle = LoadLibraryExA(Path, nullptr,
+                                  LOAD_LIBRARY_SEARCH_DEFAULT_DIRS |
+                                      LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
+    if (!Handle && GetLastError() == ERROR_INVALID_PARAMETER)
+        Handle = LoadLibraryExA(Path, nullptr, 0);
+    if (!Handle)
+        Error = "LoadLibraryEx failed with error code " +
+                std::to_string(GetLastError());
+#else
+    void *Handle = dlopen(Path, RTLD_NOW | RTLD_LOCAL);
+    if (!Handle) {
+        const char *Msg = dlerror();
+        Error = Msg ? Msg : "dlopen failed";
+    }
+#endif
+    return Handle;
+}
+
 } // end of anonymous namespace
 
 #undef EL
@@ -481,6 +529,41 @@ __dpctl_give DPCTLKernelIdVectorRef DPCTLKernelId_GetAll(void)
 {
     try {
         return wrap_kernel_ids(sycl::get_kernel_ids());
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+}
+
+__dpctl_give DPCTLKernelIdVectorRef
+DPCTLKernelId_LoadLibrary(__dpctl_keep const char *Path)
+{
+    if (!Path) {
+        error_handler("Input Path is nullptr", __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+    auto &Libs = get_loaded_kernel_libraries();
+    try {
+        std::lock_guard<std::mutex> Lock(Libs.Mutex);
+        auto Before = sycl::get_kernel_ids();
+        std::string Error;
+        void *Handle = open_library(Path, Error);
+        if (!Handle) {
+            error_handler("Could not load " + std::string(Path) + ": " + Error,
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
+        auto It = Libs.KernelIds.find(Handle);
+        if (It == Libs.KernelIds.end()) {
+            std::unordered_set<kernel_id> Known(Before.begin(), Before.end());
+            std::vector<kernel_id> New;
+            for (const auto &KId : sycl::get_kernel_ids()) {
+                if (Known.count(KId) == 0)
+                    New.push_back(KId);
+            }
+            It = Libs.KernelIds.emplace(Handle, std::move(New)).first;
+        }
+        return wrap_kernel_ids(It->second);
     } catch (std::exception const &e) {
         error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;

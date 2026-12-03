@@ -622,6 +622,7 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_bundle_interface.h":
         const DPCTLSyclKernelIdRef KIdRef)
     cdef void DPCTLKernelId_Delete(DPCTLSyclKernelIdRef KIdRef)
     cdef DPCTLKernelIdVectorRef DPCTLKernelId_GetAll()
+    cdef DPCTLKernelIdVectorRef DPCTLKernelId_LoadLibrary(const char *Path)
     cdef bool DPCTLKernelId_IsCompatible(
         const DPCTLKernelIdVectorRef KIdVRef,
         const DPCTLSyclDeviceRef DRef)

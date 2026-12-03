@@ -117,6 +117,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
     DPCTLKernelId_GetName,
     DPCTLKernelId_Hash,
     DPCTLKernelId_IsCompatible,
+    DPCTLKernelId_LoadLibrary,
     DPCTLKernelIdVector_CreateFromArray,
     DPCTLKernelIdVector_Delete,
     DPCTLKernelIdVector_GetAt,
@@ -160,6 +161,7 @@ from dpctl._backend cimport (  # noqa: E211, E402;
 )
 
 import numbers
+import os
 
 import numpy as np
 
@@ -179,6 +181,7 @@ __all__ = [
     "is_sycl_source_compilation_available",
     "join",
     "link",
+    "load_kernel_library",
     "SyclDeviceImage",
     "SyclKernel",
     "SyclKernelBundle",
@@ -1578,6 +1581,39 @@ cpdef tuple get_kernel_ids():
     """
     return _kernel_ids_from_vector(DPCTLKernelId_GetAll())
 
+
+cpdef tuple load_kernel_library(object path):
+    """load_kernel_library(path)
+
+    Loads a shared library with SYCL device code and returns the ids of the
+    kernels it registered with the SYCL runtime, making them available to
+    :func:`.get_kernel_bundle`. This includes libraries compiled for CUDA or
+    HIP devices, e.g. with ``-fsycl-targets=nvptx64-nvidia-cuda``.
+
+    The library is never unloaded. Loading a library again returns the same
+    kernel ids; a library that was loaded by other means before returns none.
+
+    Args:
+        path (str, os.PathLike):
+            Path of the shared library.
+
+    Returns:
+        tuple:
+            A tuple of :class:`.SyclKernelId` objects.
+
+    Raises:
+        OSError:
+            If the library could not be loaded.
+    """
+    cdef bytes bpath = os.fsencode(path)
+    cdef DPCTLKernelIdVectorRef KIdVRef = DPCTLKernelId_LoadLibrary(
+        <const char *>bpath
+    )
+    if KIdVRef is NULL:
+        raise OSError(
+            f"Could not load the kernel library '{os.fsdecode(bpath)}'"
+        )
+    return _kernel_ids_from_vector(KIdVRef)
 
 cpdef bint is_compatible(object kernel_ids, SyclDevice device):
     """is_compatible(kernel_ids, device)
