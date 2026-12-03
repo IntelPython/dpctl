@@ -39,6 +39,7 @@ from ._backend cimport (  # noqa: E211
     DPCTLContext_GetAtomicFenceScopeCapabilities,
     DPCTLContext_GetAtomicMemoryOrderCapabilities,
     DPCTLContext_GetAtomicMemoryScopeCapabilities,
+    DPCTLContext_GetBackend,
     DPCTLContext_GetDevices,
     DPCTLContext_GetPlatform,
     DPCTLContext_Hash,
@@ -52,13 +53,14 @@ from ._backend cimport (  # noqa: E211
     DPCTLSyclContextRef,
     DPCTLSyclDeviceRef,
     DPCTLSyclPlatformRef,
+    _backend_type,
     error_handler_callback,
 )
 from ._sycl_device cimport SyclDevice
 from ._sycl_device import SyclDeviceCreationError
 from ._sycl_platform cimport SyclPlatform
 
-from .enum_types import memory_order, memory_scope
+from .enum_types import backend_type, memory_order, memory_scope
 
 __all__ = [
     "SyclContext",
@@ -515,6 +517,28 @@ cdef class SyclContext(_SyclContext):
                 "An error was encountered querying the number of devices "
                 "associated with this context"
             )
+
+    @property
+    def backend(self):
+        """ Returns the ``backend_type`` enum value for this context.
+
+        Returns:
+            backend_type:
+                The backend for the context.
+        """
+        cdef _backend_type BE = DPCTLContext_GetBackend(self._ctxt_ref)
+        if BE == _backend_type._OPENCL:
+            return backend_type.opencl
+        elif BE == _backend_type._LEVEL_ZERO:
+            return backend_type.level_zero
+        elif BE == _backend_type._CUDA:
+            return backend_type.cuda
+        elif BE == _backend_type._HIP:
+            return backend_type.hip
+        elif BE == _backend_type._OPENMP:
+            return backend_type.openmp
+        else:
+            raise ValueError("Unknown backend type.")
 
     @property
     def sycl_platform(self):
