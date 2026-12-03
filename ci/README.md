@@ -12,7 +12,7 @@
 | `hooks.py` | The workflow's test jobs: installs one package into a clean environment with the requirements in `config.yml`, and runs `test.py`. A conda package's environment comes from conda-forge; a wheel's has only Python from conda-forge and everything else from PyPI. Of the runner's environment the tests see only what `KEEP` lists, which has `GH_CI_DEVICE` and `ONEAPI_DEVICE_SELECTOR`. |
 | `install_icx.py` | Installs Intel's icx, which the conda recipe builds with too, and the Level Zero headers for the wheel builds, which `[tool.cibuildwheel]`'s `before-all` in `../pyproject.toml` runs: icx from conda-forge on Windows and from Intel's yum repository on Linux, the headers from a pinned tag of their GitHub repository. It holds the compiler version and that tag for both platforms, and prints the compiler version for `build.py`. |
 | `package_spec.py` | Prints the specs the examples jobs install the built conda package with: its exact build, and the Python of its ABI. |
-| `config.yml` | Names the workflow that builds the packages, its artifact names, and what the tests and benchmarks need. |
+| `config.yml` | Names the workflow that builds the packages, its artifact names, and what the tests and benchmarks need. A test requirement written `{spec: SPEC, skip: [VERSION, ...]}` is not installed on those Python versions, for a package that has no build for them yet. |
 | `test.py` | Runs the installed package's test suite with pytest. |
 | `benchmark.py` | Runs the asv suite in `../benchmarks/` against the installed package. |
 
