@@ -144,7 +144,7 @@ def test_get_wait_list():
     try:
         q = dpctl.SyclQueue("opencl:cpu")
     except dpctl.SyclQueueCreationError:
-        pytest.skip("Sycl queue for OpenCL gpu device could not be created.")
+        pytest.skip("OpenCL CPU queue could not be created")
     oclSrc = "                                                             \
         kernel void add_k(global float* a) {                               \
             size_t index = get_global_id(0);                               \
