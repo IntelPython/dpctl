@@ -198,50 +198,14 @@ def test_bcomplex32_scalar_arg():
     assert out.tolist() == [1.5, -2.25]
 
 
-@pytest.mark.parametrize(
-    "ctype,value",
-    [("uchar", True), ("long", -(2**40)), ("double", 0.1), ("double2", 1 - 2j)],
-)
-def test_python_scalar_arg(ctype, value):
+@pytest.mark.parametrize("arg", [True, 1, 1.5, 1 - 2j])
+def test_python_scalar_args(arg):
     q = _opencl_queue_or_skip()
-    _skip_if_no_aspect(q, ctype)
-    src = _pragmas(ctype) + (
-        f"kernel void put(global {ctype} *out, {ctype} d) {{ out[0] = d; }}"
-    )
-    krn = dpc.create_kernel_bundle_from_source(q, src).get_sycl_kernel("put")
-    expected = {
-        bool: np.bool_,
-        int: np.int64,
-        float: np.float64,
-        complex: np.complex128,
-    }[type(value)](value)
-    out = np.zeros(1, dtype=expected.dtype)
-    out_usm = _to_device(q, out)
-    q.submit(krn, [out_usm, value], [1]).wait()
-    q.memcpy(dest=out, src=out_usm, count=out.nbytes)
-    assert out[0] == expected
-
-
-def test_python_int_arg_out_of_range():
-    q = _opencl_queue_or_skip()
-    src = "kernel void put(global long *out, long d) { out[0] = d; }"
-    krn = dpc.create_kernel_bundle_from_source(q, src).get_sycl_kernel("put")
-    out_usm = dpm.MemoryUSMDevice(8, queue=q)
-    with pytest.raises(OverflowError):
-        q.submit(krn, [out_usm, 2**63], [1])
-
-
-def test_python_scalar_arg_size_mismatch():
-    try:
-        q = dpctl.SyclQueue("opencl:cpu")
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("OpenCL CPU queue could not be created")
-    src = "kernel void put(global float *out, float d) { out[0] = d; }"
-    krn = dpc.create_kernel_bundle_from_source(q, src).get_sycl_kernel("put")
-    out_usm = dpm.MemoryUSMDevice(4, queue=q)
-    with pytest.raises(dpctl.SyclKernelSubmitError, match="NumPy scalar"):
-        q.submit(krn, [out_usm, 1.5], [1]).wait()
-    q.submit(krn, [out_usm, np.float32(1.5)], [1]).wait()
+    src = "kernel void k(global int *a, int d) { a[get_global_id(0)] = d; }"
+    krn = dpc.create_kernel_bundle_from_source(q, src).get_sycl_kernel("k")
+    a_usm = dpm.MemoryUSMDevice(4 * 8, queue=q)
+    with pytest.raises(TypeError, match="NumPy scalar"):
+        q.submit(krn, [a_usm, arg], [8])
 
 
 def test_bfloat16_scalar_arg():

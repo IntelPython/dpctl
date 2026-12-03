@@ -91,7 +91,7 @@ import numbers
 
 import numpy as np
 
-from ._dtype_utils import as_dtype, as_scalar, is_supported_dtype, pack_value
+from ._dtype_utils import as_dtype, is_supported_dtype, pack_value
 from .enum_types import backend_type
 
 from cpython cimport pycapsule
@@ -1551,10 +1551,7 @@ cdef class SyclQueue(_SyclQueue):
                 SYCL kernel object
             args (List[object]):
                 List of kernel arguments. A NumPy scalar is passed as its
-                bytes. A Python ``bool``, ``int``, ``float`` or ``complex`` is
-                passed as a ``numpy.bool``, ``numpy.int64``, ``numpy.float64``
-                or ``numpy.complex128`` respectively, which must match the type
-                of the kernel parameter.
+                bytes, and must match the type of the kernel parameter.
             gS (List[int]):
                 Global iteration range. Must be a list of length 1, 2, or 3.
             lS (List[int], optional):
@@ -1586,6 +1583,9 @@ cdef class SyclQueue(_SyclQueue):
                 :class:`dpctl.LocalAccessor` may stand for up to 4 arguments,
                 and the number of arguments of a kernel that can not be
                 queried is not checked.
+            TypeError:
+                If an argument in ``args`` is of an unsupported type, such as
+                a Python scalar.
             SyclKernelSubmitError:
                 If ``kernel`` does not reference a ``sycl::kernel``, or if
                 submission to the queue fails.
@@ -1605,21 +1605,12 @@ cdef class SyclQueue(_SyclQueue):
         cdef size_t nLA = 0
         cdef size_t i
         cdef list _converted = []
-        cdef list scalars = []
-        cdef bint has_py_scalars = False
 
         if kernel.get_kernel_ref() is NULL:
             raise SyclKernelSubmitError(
                 "The kernel can not be submitted, as it does not reference a "
                 "``sycl::kernel``."
             )
-
-        # Python scalars are passed as the NumPy scalars they convert to
-        for arg in args:
-            scalar = as_scalar(arg)
-            has_py_scalars |= scalar is not arg
-            scalars.append(scalar)
-        args = scalars
 
         # Allocate the arrays to be sent to DPCTLQueue_Submit
         kargs = <void**>malloc(len(args) * sizeof(void*))
@@ -1658,6 +1649,16 @@ cdef class SyclQueue(_SyclQueue):
             free(kargs)
             free(kargty)
             free(depEvents)
+            for arg in args:
+                if (
+                    isinstance(arg, (int, float, complex))
+                    and not isinstance(arg, np.generic)
+                ):
+                    raise TypeError(
+                        "Python scalars are not supported as kernel "
+                        "arguments; pass a NumPy scalar matching the kernel "
+                        "parameter type"
+                    )
             raise TypeError("Unsupported type for a kernel argument")
 
         # the backend may not detect missing arguments, so check the number
@@ -1749,14 +1750,9 @@ cdef class SyclQueue(_SyclQueue):
         free(depEvents)
 
         if Eref is NULL:
-            msg = "Kernel submission to Sycl queue failed."
-            if has_py_scalars:
-                msg += (
-                    " Python scalars are passed as numpy.int64, numpy.float64 "
-                    "or numpy.complex128; pass a NumPy scalar matching the "
-                    "kernel parameter type."
-                )
-            raise SyclKernelSubmitError(msg)
+            raise SyclKernelSubmitError(
+                "Kernel submission to Sycl queue failed."
+            )
 
         return SyclEvent._create(Eref)
 
@@ -1776,10 +1772,7 @@ cdef class SyclQueue(_SyclQueue):
                 SYCL kernel object
             args (List[object]):
                 List of kernel arguments. A NumPy scalar is passed as its
-                bytes. A Python ``bool``, ``int``, ``float`` or ``complex`` is
-                passed as a ``numpy.bool``, ``numpy.int64``, ``numpy.float64``
-                or ``numpy.complex128`` respectively, which must match the type
-                of the kernel parameter.
+                bytes, and must match the type of the kernel parameter.
             gS (List[int]):
                 Global iteration range. Must be a list of length 1, 2, or 3.
             lS (List[int], optional):
@@ -1805,6 +1798,9 @@ cdef class SyclQueue(_SyclQueue):
                 :class:`dpctl.LocalAccessor` may stand for up to 4 arguments,
                 and the number of arguments of a kernel that can not be
                 queried is not checked.
+            TypeError:
+                If an argument in ``args`` is of an unsupported type, such as
+                a Python scalar.
             SyclKernelSubmitError:
                 If ``kernel`` does not reference a ``sycl::kernel``, or if
                 submission to the queue fails.

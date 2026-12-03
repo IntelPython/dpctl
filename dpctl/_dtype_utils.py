@@ -80,27 +80,6 @@ def as_dtype(dtype):
     return dt
 
 
-def as_scalar(value):
-    """Converts a Python ``bool``, ``int``, ``float`` or ``complex`` to a
-    ``numpy.bool``, ``numpy.int64``, ``numpy.float64`` or ``numpy.complex128``
-    respectively. Other values are returned unchanged.
-
-    Raises:
-        OverflowError: if an ``int`` does not fit in ``numpy.int64``.
-    """
-    if isinstance(value, np.generic):
-        return value
-    if isinstance(value, bool):
-        return np.bool_(value)
-    if isinstance(value, int):
-        return np.int64(value)
-    if isinstance(value, float):
-        return np.float64(value)
-    if isinstance(value, complex):
-        return np.complex128(value)
-    return value
-
-
 def pack_value(value, dt):
     """Returns the bytes of ``value`` converted to :class:`numpy.dtype` ``dt``.
 

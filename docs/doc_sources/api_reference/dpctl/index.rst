@@ -105,27 +105,9 @@ Scalars of 1, 2, 4, 8 or 16 bytes are always supported. Scalars of other sizes,
 such as a structured scalar matching a C++ ``struct``, require the
 ``raw_kernel_arg`` DPC++ extension.
 
-Python scalars are converted to a NumPy scalar of a fixed data type, which must
-match the type of the kernel parameter, as a mismatch is not detected:
-
-.. list-table::
-    :widths: 20 30 30
-
-    * - Python type
-      - NumPy type
-      - C++ type
-    * - :py:class:`bool`
-      - :py:class:`numpy.bool`
-      - ``bool``
-    * - :py:class:`int`
-      - :py:class:`numpy.int64`
-      - ``std::int64_t``
-    * - :py:class:`float`
-      - :py:class:`numpy.float64`
-      - ``double``
-    * - :py:class:`complex`
-      - :py:class:`numpy.complex128`
-      - ``std::complex<double>``
+Python scalars are not supported as kernel arguments, as the kernel parameter
+types are not known. Pass a NumPy scalar of the parameter type instead, e.g.
+``numpy.float32(1.5)`` for a ``float`` parameter.
 
 .. rubric:: Exceptions
 
