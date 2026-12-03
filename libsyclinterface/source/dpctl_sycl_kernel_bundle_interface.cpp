@@ -36,6 +36,7 @@
 #include "dpctl_sycl_kernel_bundle_interface.h"
 #include "dpctl_sycl_type_casters.hpp"
 #include <cstdint>
+#include <cstring>
 #include <sstream>
 #include <stddef.h>
 #include <sycl/sycl.hpp> /* Sycl headers       */
@@ -225,6 +226,22 @@ clReleaseContextFT get_clReleaseContext()
     return st_clReleaseContextF;
 }
 
+typedef cl_int (*clGetProgramBuildInfoFT)(cl_program,
+                                          cl_device_id,
+                                          cl_program_build_info,
+                                          size_t,
+                                          void *,
+                                          size_t *);
+const char *clGetProgramBuildInfo_Name = "clGetProgramBuildInfo";
+clGetProgramBuildInfoFT get_clGetProgramBuildInfo()
+{
+    static auto st_clGetProgramBuildInfoF =
+        cl_loader::get().getSymbol<clGetProgramBuildInfoFT>(
+            clGetProgramBuildInfo_Name);
+
+    return st_clGetProgramBuildInfoF;
+}
+
 void _Release_ocl_impl(cl_program clProgram)
 {
     if (auto clReleaseProgramF = get_clReleaseProgram()) {
@@ -267,6 +284,30 @@ private:
     T obj_;
 };
 
+std::string _GetBuildLog_ocl_impl(cl_program clProgram, cl_device_id clDevice)
+{
+    auto clGetProgramBuildInfoF = get_clGetProgramBuildInfo();
+    if (clGetProgramBuildInfoF == nullptr) {
+        return std::string{};
+    }
+    size_t log_size = 0;
+    if (clGetProgramBuildInfoF(clProgram, clDevice, CL_PROGRAM_BUILD_LOG, 0,
+                               nullptr, &log_size) != CL_SUCCESS ||
+        log_size == 0)
+    {
+        return std::string{};
+    }
+    std::string log(log_size, '\0');
+    if (clGetProgramBuildInfoF(clProgram, clDevice, CL_PROGRAM_BUILD_LOG,
+                               log_size, log.data(), nullptr) != CL_SUCCESS)
+    {
+        return std::string{};
+    }
+    // drop the terminating null character(s)
+    log.resize(std::strlen(log.c_str()));
+    return log;
+}
+
 /*! Builds clProgram and wraps it in a kernel bundle. The caller keeps its
  * reference to clProgram and must release it.
  */
@@ -289,9 +330,13 @@ _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
         clBuildProgramF(clProgram, 1, &clDevice, CompileOpts, nullptr, nullptr);
 
     if (build_status != CL_SUCCESS) {
-        error_handler("clBuildProgram failed: " +
-                          _GetErrorCode_ocl_impl(build_status),
-                      __FILE__, __func__, __LINE__);
+        std::string msg =
+            "clBuildProgram failed: " + _GetErrorCode_ocl_impl(build_status);
+        const std::string &log = _GetBuildLog_ocl_impl(clProgram, clDevice);
+        if (!log.empty()) {
+            msg += "\nBuild log:\n" + log;
+        }
+        error_handler(msg, __FILE__, __func__, __LINE__, error_level::error);
         return nullptr;
     }
 
@@ -553,11 +598,66 @@ zeKernelDestroyFT get_zeKernelDestroy()
     return st_zeKernelDestroyF;
 }
 
+typedef ze_result_t (*zeModuleBuildLogGetStringFT)(ze_module_build_log_handle_t,
+                                                   size_t *,
+                                                   char *);
+const char *zeModuleBuildLogGetString_Name = "zeModuleBuildLogGetString";
+zeModuleBuildLogGetStringFT get_zeModuleBuildLogGetString()
+{
+    static auto st_zeModuleBuildLogGetStringF =
+        ze_loader::get().getSymbol<zeModuleBuildLogGetStringFT>(
+            zeModuleBuildLogGetString_Name);
+
+    return st_zeModuleBuildLogGetStringF;
+}
+
+typedef ze_result_t (*zeModuleBuildLogDestroyFT)(ze_module_build_log_handle_t);
+const char *zeModuleBuildLogDestroy_Name = "zeModuleBuildLogDestroy";
+zeModuleBuildLogDestroyFT get_zeModuleBuildLogDestroy()
+{
+    static auto st_zeModuleBuildLogDestroyF =
+        ze_loader::get().getSymbol<zeModuleBuildLogDestroyFT>(
+            zeModuleBuildLogDestroy_Name);
+
+    return st_zeModuleBuildLogDestroyF;
+}
+
 void _DestroyKernel_ze_impl(ze_kernel_handle_t ZeKernel)
 {
     if (auto zeKernelDestroyFn = get_zeKernelDestroy()) {
         zeKernelDestroyFn(ZeKernel);
     }
+}
+
+/*! Returns the contents of the build log and destroys it. */
+std::string _ConsumeBuildLog_ze_impl(ze_module_build_log_handle_t ZeBuildLog)
+{
+    std::string log{};
+    if (ZeBuildLog == nullptr) {
+        return log;
+    }
+    auto zeModuleBuildLogGetStringFn = get_zeModuleBuildLogGetString();
+    size_t log_size = 0;
+    if (zeModuleBuildLogGetStringFn &&
+        zeModuleBuildLogGetStringFn(ZeBuildLog, &log_size, nullptr) ==
+            ZE_RESULT_SUCCESS &&
+        log_size > 0)
+    {
+        log.resize(log_size);
+        if (zeModuleBuildLogGetStringFn(ZeBuildLog, &log_size, log.data()) ==
+            ZE_RESULT_SUCCESS)
+        {
+            // drop the terminating null character(s)
+            log.resize(std::strlen(log.c_str()));
+        }
+        else {
+            log.clear();
+        }
+    }
+    if (auto zeModuleBuildLogDestroyFn = get_zeModuleBuildLogDestroy()) {
+        zeModuleBuildLogDestroyFn(ZeBuildLog);
+    }
+    return log;
 }
 
 std::string _GetErrorCode_ze_impl(ze_result_t code)
@@ -634,13 +734,18 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
     ZeModuleDesc.pConstants = &ZeSpecConstants;
 
     ze_module_handle_t ZeModule = nullptr;
+    ze_module_build_log_handle_t ZeBuildLog = nullptr;
 
     auto ret_code = zeModuleCreateFn(ZeContext, ZeDevice, &ZeModuleDesc,
-                                     &ZeModule, nullptr);
+                                     &ZeModule, &ZeBuildLog);
+    const std::string &log = _ConsumeBuildLog_ze_impl(ZeBuildLog);
     if (ret_code != ZE_RESULT_SUCCESS) {
-        error_handler("Module creation failed " +
-                          _GetErrorCode_ze_impl(ret_code),
-                      __FILE__, __func__, __LINE__);
+        std::string msg =
+            "Module creation failed " + _GetErrorCode_ze_impl(ret_code);
+        if (!log.empty()) {
+            msg += "\nBuild log:\n" + log;
+        }
+        error_handler(msg, __FILE__, __func__, __LINE__, error_level::error);
         return nullptr;
     }
 

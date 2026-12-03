@@ -295,6 +295,17 @@ def test_create_kernel_bundle_from_invalid_src_ocl():
         dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
 
 
+def test_invalid_src_ocl_reports_build_log(monkeypatch, capfd):
+    q = _get_opencl_queue_or_skip()
+    invalid_oclSrc = "kernel void add( }"
+    monkeypatch.setenv("DPCTL_VERBOSITY", "error")
+    capfd.readouterr()
+    with pytest.raises(dpc.SyclKernelBundleCompilationError):
+        dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
+    _, err = capfd.readouterr()
+    assert "Build log:" in err
+
+
 def test_create_kernel_bundle_from_non_contiguous_spirv():
     try:
         q = dpctl.SyclQueue()
