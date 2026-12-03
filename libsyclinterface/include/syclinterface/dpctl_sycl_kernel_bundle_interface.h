@@ -399,6 +399,22 @@ DPCTL_API
 __dpctl_give DPCTLKernelIdVectorRef DPCTLKernelId_GetAll(void);
 
 /*!
+ * @brief Loads a shared library with SYCL device code and returns the ids of
+ * the kernels it registered with the SYCL runtime.
+ *
+ * The library is never unloaded. Loading a library again returns the same
+ * kernel ids; a library that was loaded by other means before returns none.
+ *
+ * @param    Path           Path of the shared library
+ * @return   A new DPCTLKernelIdVectorRef, or NULL if the library could not be
+ * loaded.
+ * @ingroup KernelIdInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLKernelIdVectorRef
+DPCTLKernelId_LoadLibrary(__dpctl_keep const char *Path);
+
+/*!
  * @brief Returns True if all given kernels are compatible with the device.
  *
  * @param    KIdVRef        Ids of the kernels

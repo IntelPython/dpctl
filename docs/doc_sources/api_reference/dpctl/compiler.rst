@@ -36,6 +36,7 @@ the SYCL functions that compile, link, build and join them.
     get_kernel_bundle
     has_kernel_bundle
     get_kernel_ids
+    load_kernel_library
     is_compatible
     compile
     link

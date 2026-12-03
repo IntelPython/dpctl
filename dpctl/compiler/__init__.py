@@ -41,6 +41,7 @@ from dpctl.compiler._compiler import (
     is_sycl_source_compilation_available,
     join,
     link,
+    load_kernel_library,
 )
 
 from . import utils
@@ -58,6 +59,7 @@ __all__ = [
     "is_sycl_source_compilation_available",
     "join",
     "link",
+    "load_kernel_library",
     "SyclDeviceImage",
     "SyclKernel",
     "SyclKernelBundle",
