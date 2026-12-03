@@ -503,6 +503,7 @@ def test_submit_wrong_number_of_args():
 # }
 #
 # int main() { return 0; }
+@pytest.mark.unsupported_on_acpp
 def test_submit_local_accessor_arg_spirv_from_sycl():
     try:
         q = dpctl.SyclQueue()
@@ -536,6 +537,7 @@ def test_submit_local_accessor_arg_spirv_from_sycl():
     assert np.array_equal(res, x.reshape(-1, lws)[:, ::-1].ravel())
 
 
+@pytest.mark.unsupported_on_acpp
 def test_submit_wrong_number_of_args_opencl_source():
     try:
         q = dpctl.SyclQueue("opencl")
