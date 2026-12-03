@@ -783,26 +783,26 @@ __dpctl_give DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromOCLSource(
     SyclCtx = unwrap<context>(Ctx);
     SyclDev = unwrap<device>(Dev);
 
-    // get the backend type
-    auto BE = SyclCtx->get_platform().get_backend();
-    switch (BE) {
-    case backend::opencl:
-        try {
+    try {
+        // get the backend type
+        auto BE = SyclCtx->get_platform().get_backend();
+        switch (BE) {
+        case backend::opencl:
             return _CreateKernelBundleWithOCLSource_ocl_impl(
                 *SyclCtx, *SyclDev, Source, CompileOpts);
-        } catch (std::exception const &e) {
-            error_handler(e, __FILE__, __func__, __LINE__);
+        case backend::ext_oneapi_level_zero:
+            error_handler(
+                "CreateFromSource is not supported for Level Zero backend.",
+                __FILE__, __func__, __LINE__);
+            return nullptr;
+        default:
+            error_handler(
+                "CreateFromSource is not supported in unknown backend.",
+                __FILE__, __func__, __LINE__);
             return nullptr;
         }
-        break;
-    case backend::ext_oneapi_level_zero:
-        error_handler(
-            "CreateFromSource is not supported for Level Zero backend.",
-            __FILE__, __func__, __LINE__);
-        return nullptr;
-    default:
-        error_handler("CreateFromSource is not supported in unknown backend.",
-                      __FILE__, __func__, __LINE__);
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;
     }
 #else
@@ -827,19 +827,24 @@ DPCTLKernelBundle_GetKernel(__dpctl_keep DPCTLSyclKernelBundleRef KBRef,
                       __LINE__);
         return nullptr;
     }
-    auto SyclKB = unwrap<kernel_bundle<bundle_state::executable>>(KBRef);
-    sycl::backend be = SyclKB->get_backend();
-    switch (be) {
-    case sycl::backend::opencl:
-        return _GetKernel_ocl_impl(*SyclKB, KernelName);
-    case sycl::backend::ext_oneapi_level_zero:
+    try {
+        auto SyclKB = unwrap<kernel_bundle<bundle_state::executable>>(KBRef);
+        sycl::backend be = SyclKB->get_backend();
+        switch (be) {
+        case sycl::backend::opencl:
+            return _GetKernel_ocl_impl(*SyclKB, KernelName);
+        case sycl::backend::ext_oneapi_level_zero:
 #ifdef DPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION
-        return _GetKernel_ze_impl(*SyclKB, KernelName);
+            return _GetKernel_ze_impl(*SyclKB, KernelName);
 #endif
-    default:
-        std::ostringstream os;
-        os << "Backend " << be << " is not supported";
-        error_handler(os.str(), __FILE__, __func__, __LINE__);
+        default:
+            std::ostringstream os;
+            os << "Backend " << be << " is not supported";
+            error_handler(os.str(), __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;
     }
 #else
@@ -863,19 +868,24 @@ bool DPCTLKernelBundle_HasKernel(__dpctl_keep DPCTLSyclKernelBundleRef KBRef,
         return false;
     }
 
-    auto SyclKB = unwrap<kernel_bundle<bundle_state::executable>>(KBRef);
-    sycl::backend be = SyclKB->get_backend();
-    switch (be) {
-    case sycl::backend::opencl:
-        return _HasKernel_ocl_impl(*SyclKB, KernelName);
-    case sycl::backend::ext_oneapi_level_zero:
+    try {
+        auto SyclKB = unwrap<kernel_bundle<bundle_state::executable>>(KBRef);
+        sycl::backend be = SyclKB->get_backend();
+        switch (be) {
+        case sycl::backend::opencl:
+            return _HasKernel_ocl_impl(*SyclKB, KernelName);
+        case sycl::backend::ext_oneapi_level_zero:
 #ifdef DPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION
-        return _HasKernel_ze_impl(*SyclKB, KernelName);
+            return _HasKernel_ze_impl(*SyclKB, KernelName);
 #endif
-    default:
-        std::ostringstream os;
-        os << "Backend " << be << " is not supported";
-        error_handler(os.str(), __FILE__, __func__, __LINE__);
+        default:
+            std::ostringstream os;
+            os << "Backend " << be << " is not supported";
+            error_handler(os.str(), __FILE__, __func__, __LINE__);
+            return false;
+        }
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
         return false;
     }
 #else
