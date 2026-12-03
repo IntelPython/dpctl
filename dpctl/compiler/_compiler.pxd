@@ -110,7 +110,7 @@ cpdef create_kernel_bundle_from_source (
 )
 cpdef create_kernel_bundle_from_spirv (
     SyclQueue q,
-    const unsigned char[:] IL,
+    const unsigned char[::1] IL,
     unicode copts=*,
     list specializations=*,
 )

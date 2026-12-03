@@ -295,6 +295,19 @@ def test_create_kernel_bundle_from_invalid_src_ocl():
         dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
 
 
+def test_create_kernel_bundle_from_non_contiguous_spirv():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+    spirv_file = get_spirv_abspath("multi_kernel.spv")
+    with open(spirv_file, "rb") as fin:
+        spirv = fin.read()
+    strided = np.frombuffer(spirv * 2, dtype=np.uint8)[::2]
+    with pytest.raises(ValueError):
+        dpc.create_kernel_bundle_from_spirv(q, strided)
+
+
 @pytest.mark.unsupported_on_acpp
 def test_create_kernel_bundle_with_spec_const():
     try:
