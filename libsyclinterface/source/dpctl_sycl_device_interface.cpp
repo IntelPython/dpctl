@@ -379,7 +379,8 @@ bool DPCTLDevice_HasAspect(__dpctl_keep const DPCTLSyclDeviceRef DRef,
     auto D = unwrap<device>(DRef);
     if (D) {
         try {
-            hasAspect = D->has(DPCTL_DPCTLAspectTypeToSyclAspect(AT));
+            auto Aspect = DPCTL_DPCTLAspectTypeToSupportedSyclAspect(AT);
+            hasAspect = Aspect && D->has(*Aspect);
         } catch (std::exception const &e) {
             error_handler(e, __FILE__, __func__, __LINE__);
         }

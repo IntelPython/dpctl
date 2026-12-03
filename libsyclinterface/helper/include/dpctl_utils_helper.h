@@ -26,6 +26,7 @@
 
 #include "Support/DllExport.h"
 #include "dpctl_sycl_enum_types.h"
+#include <optional>
 #include <sycl/sycl.hpp>
 
 /*!
@@ -136,6 +137,20 @@ sycl::aspect DPCTL_StrToAspectType(const std::string &aspectTyStr);
  */
 DPCTL_API
 sycl::aspect DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType AspectTy);
+
+/*!
+ * @brief Converts a DPCTLSyclAspectType enum value to its corresponding
+ * sycl::aspect enum value, if the SYCL implementation supports the aspect.
+ *
+ * @param    AspectTy           A DPCTLSyclAspectType enum value
+ * @return   A sycl::aspect enum value for the input DPCTLSyclAspectType
+ * enum value, or std::nullopt if the aspect is not supported by the SYCL
+ * implementation.
+ * @throws runtime_error for an unknown DPCTLSyclAspectType value
+ */
+DPCTL_API
+std::optional<sycl::aspect>
+DPCTL_DPCTLAspectTypeToSupportedSyclAspect(DPCTLSyclAspectType AspectTy);
 
 /*!
  * @brief Converts a sycl::aspect enum value to corresponding

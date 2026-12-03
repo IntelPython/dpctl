@@ -27,6 +27,8 @@
 #include "Config/dpctl_config.h"
 #include "dpctl_utils_helper.h"
 #include <gtest/gtest.h>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <sycl/sycl.hpp>
 
@@ -212,4 +214,43 @@ TEST_F(TestHelperFns, ChkSyclPeerAccessToDPCTLType)
         PTy = DPCTL_SyclPeerAccessToDPCTLType(
             sycl::ext::oneapi::peer_access::atomics_supported));
     ASSERT_TRUE(PTy == DPCTLPeerAccessType::atomics_supported);
+}
+
+TEST_F(TestHelperFns, ChkDPCTLAspectTypeToSupportedSyclAspect)
+{
+    std::optional<sycl::aspect> Aspect;
+
+    EXPECT_NO_FATAL_FAILURE(Aspect = DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                                DPCTLSyclAspectType::cpu));
+    ASSERT_TRUE(Aspect.has_value());
+    ASSERT_TRUE(*Aspect == sycl::aspect::cpu);
+
+#ifdef __ADAPTIVECPP__
+    EXPECT_FALSE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                     DPCTLSyclAspectType::is_component)
+                     .has_value());
+    EXPECT_FALSE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                     DPCTLSyclAspectType::is_composite)
+                     .has_value());
+    EXPECT_THROW(
+        DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType::is_component),
+        std::runtime_error);
+#else
+    EXPECT_TRUE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                    DPCTLSyclAspectType::is_component)
+                    .has_value());
+    EXPECT_TRUE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                    DPCTLSyclAspectType::is_composite)
+                    .has_value());
+#endif
+
+#ifdef SYCL_EXT_ONEAPI_INTER_PROCESS_COMMUNICATION
+    EXPECT_TRUE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                    DPCTLSyclAspectType::ext_oneapi_ipc_memory)
+                    .has_value());
+#else
+    EXPECT_FALSE(DPCTL_DPCTLAspectTypeToSupportedSyclAspect(
+                     DPCTLSyclAspectType::ext_oneapi_ipc_memory)
+                     .has_value());
+#endif
 }

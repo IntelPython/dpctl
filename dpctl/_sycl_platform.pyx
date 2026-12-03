@@ -601,7 +601,8 @@ cdef class SyclPlatform(_SyclPlatform):
     def has_aspect_is_component(self):
         """ Returns ``True`` if all devices of this platform (if any) are
         component devices, ``False`` otherwise. A device with this aspect will
-        have a composite device from which it is descended.
+        have a composite device from which it is descended. Always ``False``
+        if the SYCL implementation does not support the aspect.
 
         Returns:
             bool:
@@ -614,7 +615,8 @@ cdef class SyclPlatform(_SyclPlatform):
     def has_aspect_is_composite(self):
         """ Returns ``True`` if all devices of this platform (if any) are
         composite devices, ``False`` otherwise. A device with this aspect
-        contains component devices.
+        contains component devices. Always ``False`` if the SYCL
+        implementation does not support the aspect.
 
         Returns:
             bool:
@@ -627,6 +629,8 @@ cdef class SyclPlatform(_SyclPlatform):
     def has_aspect_ext_oneapi_ipc_memory(self):
         """ Returns ``True`` if all devices of this platform (if any) support
         inter-process communication (IPC) memory handles, ``False`` otherwise.
+        Always ``False`` if the SYCL implementation does not support the
+        aspect.
 
         Returns:
             bool:

@@ -347,7 +347,8 @@ aspect DPCTL_StrToAspectType(const std::string &aspectTyStr)
     return aspectTy;
 }
 
-aspect DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType AspectTy)
+std::optional<aspect>
+DPCTL_DPCTLAspectTypeToSupportedSyclAspect(DPCTLSyclAspectType AspectTy)
 {
     switch (AspectTy) {
     case DPCTLSyclAspectType::cpu:
@@ -396,15 +397,27 @@ aspect DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType AspectTy)
 #else
     case DPCTLSyclAspectType::is_component:
     case DPCTLSyclAspectType::is_composite:
-        throw std::runtime_error("Aspect type unsupported in AdaptiveCpp");
+        return std::nullopt;
 #endif
-#ifdef SYCL_EXT_ONEAPI_INTER_PROCESS_COMMUNICATION
     case DPCTLSyclAspectType::ext_oneapi_ipc_memory:
+#ifdef SYCL_EXT_ONEAPI_INTER_PROCESS_COMMUNICATION
         return aspect::ext_oneapi_ipc_memory;
+#else
+        return std::nullopt;
 #endif
     default:
         throw std::runtime_error("Unsupported aspect type");
     }
+}
+
+aspect DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType AspectTy)
+{
+    auto Aspect = DPCTL_DPCTLAspectTypeToSupportedSyclAspect(AspectTy);
+    if (!Aspect) {
+        throw std::runtime_error(
+            "Aspect type unsupported by the SYCL implementation");
+    }
+    return *Aspect;
 }
 
 DPCTLSyclAspectType DPCTL_SyclAspectToDPCTLAspectType(aspect Aspect)
