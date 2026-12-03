@@ -34,6 +34,7 @@ from ._backend cimport (  # noqa: E211
     DPCTLEvent_Delete,
     DPCTLEvent_Wait,
     DPCTLFilterSelector_Create,
+    DPCTLKernel_GetNumArgs,
     DPCTLQueue_AreEq,
     DPCTLQueue_Copy,
     DPCTLQueue_CopyData,
@@ -173,6 +174,19 @@ cdef class LocalAccessor:
 
     Python class for specifying the dimensionality and type of a
     ``sycl::local_accessor``, to be used as a kernel argument type.
+
+    A ``LocalAccessor`` is a ``sycl::local_accessor`` parameter of a kernel
+    compiled from SYCL source, or a ``local`` pointer parameter of an OpenCL C
+    kernel. In a kernel compiled from SYCL to SPIR-V, a
+    ``sycl::local_accessor`` parameter is four arguments: the pointer to the
+    local memory, the access range, the memory range and the offset. Each
+    range and the offset is one argument of ``N`` ``size_t`` for an
+    ``N``-dimensional accessor. Pass the ``LocalAccessor`` as the pointer and
+    the others explicitly, e.g. for an accessor of shape ``(n, m)``::
+
+        rng = dpctl.RawKernelArg(np.array([n, m], dtype=np.uintp))
+        off = dpctl.RawKernelArg(np.array([0, 0], dtype=np.uintp))
+        [dpctl.LocalAccessor("i4", (n, m)), rng, rng, off, ...]
 
     Args:
         dtype (str):
@@ -1540,8 +1554,11 @@ cdef class SyclQueue(_SyclQueue):
 
         Raises:
             ValueError:
-                If the number of arguments in ``args`` differs from the number
-                of arguments the kernel takes.
+                If the number of arguments in ``args`` does not match the
+                number of arguments the kernel takes. A
+                :class:`dpctl.LocalAccessor` may stand for up to 4 arguments,
+                and the number of arguments of a kernel that can not be
+                queried is not checked.
             SyclKernelSubmitError:
                 If ``kernel`` does not reference a ``sycl::kernel``, or if
                 submission to the queue fails.
@@ -1556,20 +1573,15 @@ cdef class SyclQueue(_SyclQueue):
         cdef size_t nGS = len(gS)
         cdef size_t nLS = len(lS) if lS is not None else 0
         cdef size_t nDE = len(dEvents) if dEvents is not None else 0
+        cdef size_t nArgs = len(args)
         cdef size_t nKA = 0
+        cdef size_t nLA = 0
+        cdef size_t i
 
         if kernel.get_kernel_ref() is NULL:
             raise SyclKernelSubmitError(
                 "The kernel can not be submitted, as it does not reference a "
                 "``sycl::kernel``."
-            )
-        # the backend can not detect that the correct number of arguments were
-        # provided, so check it here
-        nKA = kernel.num_args
-        if <size_t>len(args) != nKA:
-            raise ValueError(
-                f"Kernel '{kernel.get_function_name()}' takes {nKA} "
-                f"argument(s), got {len(args)}."
             )
 
         # Allocate the arrays to be sent to DPCTLQueue_Submit
@@ -1610,6 +1622,30 @@ cdef class SyclQueue(_SyclQueue):
             free(kargty)
             free(depEvents)
             raise TypeError("Unsupported type for a kernel argument")
+
+        # the backend may not detect missing arguments, so check the number
+        # of arguments here. In a kernel compiled from SYCL source, a
+        # LocalAccessor is 4 arguments, while it is 1 in other kernels.
+        nKA = DPCTLKernel_GetNumArgs(kernel.get_kernel_ref())
+        if nKA != <size_t>-1:
+            for i in range(nArgs):
+                if kargty[i] == _arg_data_type._LOCAL_ACCESSOR:
+                    nLA += 1
+            if nArgs > nKA or nArgs + 3 * nLA < nKA:
+                free(kargs)
+                free(kargty)
+                free(depEvents)
+                msg = (
+                    f"Kernel '{kernel.get_function_name()}' takes {nKA} "
+                    f"argument(s), got {nArgs}."
+                )
+                if nLA > 0:
+                    msg += (
+                        f" {nLA} of them are dpctl.LocalAccessor, which is 4 "
+                        "arguments in a kernel compiled from SYCL source and "
+                        "1 in other kernels."
+                    )
+                raise ValueError(msg)
 
         if lS is None:
             ret = self._populate_range(gRange, gS, nGS)
@@ -1718,8 +1754,11 @@ cdef class SyclQueue(_SyclQueue):
 
         Raises:
             ValueError:
-                If the number of arguments in ``args`` differs from the number
-                of arguments the kernel takes.
+                If the number of arguments in ``args`` does not match the
+                number of arguments the kernel takes. A
+                :class:`dpctl.LocalAccessor` may stand for up to 4 arguments,
+                and the number of arguments of a kernel that can not be
+                queried is not checked.
             SyclKernelSubmitError:
                 If ``kernel`` does not reference a ``sycl::kernel``, or if
                 submission to the queue fails.
