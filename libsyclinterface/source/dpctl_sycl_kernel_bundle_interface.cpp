@@ -205,6 +205,71 @@ clReleaseProgramFT get_clReleaseProgram()
     return st_clReleaseProgramF;
 }
 
+typedef cl_int (*clReleaseKernelFT)(cl_kernel);
+const char *clReleaseKernel_Name = "clReleaseKernel";
+clReleaseKernelFT get_clReleaseKernel()
+{
+    static auto st_clReleaseKernelF =
+        cl_loader::get().getSymbol<clReleaseKernelFT>(clReleaseKernel_Name);
+
+    return st_clReleaseKernelF;
+}
+
+typedef cl_int (*clReleaseContextFT)(cl_context);
+const char *clReleaseContext_Name = "clReleaseContext";
+clReleaseContextFT get_clReleaseContext()
+{
+    static auto st_clReleaseContextF =
+        cl_loader::get().getSymbol<clReleaseContextFT>(clReleaseContext_Name);
+
+    return st_clReleaseContextF;
+}
+
+void _Release_ocl_impl(cl_program clProgram)
+{
+    if (auto clReleaseProgramF = get_clReleaseProgram()) {
+        clReleaseProgramF(clProgram);
+    }
+}
+
+void _Release_ocl_impl(cl_kernel clKernel)
+{
+    if (auto clReleaseKernelF = get_clReleaseKernel()) {
+        clReleaseKernelF(clKernel);
+    }
+}
+
+void _Release_ocl_impl(cl_context clContext)
+{
+    if (auto clReleaseContextF = get_clReleaseContext()) {
+        clReleaseContextF(clContext);
+    }
+}
+
+/*! Releases one reference to an OpenCL object on scope exit.
+ * sycl::get_native and sycl::make_* retain the OpenCL object, so references
+ * returned by get_native or clCreate* must be released by the caller.
+ */
+template <typename T> class cl_ref_guard
+{
+public:
+    explicit cl_ref_guard(T obj) : obj_(obj) {}
+    ~cl_ref_guard()
+    {
+        if (obj_) {
+            _Release_ocl_impl(obj_);
+        }
+    }
+    cl_ref_guard(const cl_ref_guard &) = delete;
+    cl_ref_guard &operator=(const cl_ref_guard &) = delete;
+
+private:
+    T obj_;
+};
+
+/*! Builds clProgram and wraps it in a kernel bundle. The caller keeps its
+ * reference to clProgram and must release it.
+ */
 DPCTLSyclKernelBundleRef
 _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
                                     const context &ctx,
@@ -218,10 +283,6 @@ _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
     // that can be passed to the notification function.
     auto clBuildProgramF = get_clBuildProgram();
     if (clBuildProgramF == nullptr) {
-        auto clReleaseProgramF = get_clReleaseProgram();
-        if (clReleaseProgramF) {
-            clReleaseProgramF(clProgram);
-        }
         return nullptr;
     }
     cl_int build_status =
@@ -231,17 +292,12 @@ _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
         error_handler("clBuildProgram failed: " +
                           _GetErrorCode_ocl_impl(build_status),
                       __FILE__, __func__, __LINE__);
-        auto clReleaseProgramF = get_clReleaseProgram();
-        if (clReleaseProgramF) {
-            clReleaseProgramF(clProgram);
-        }
         return nullptr;
     }
 
     using ekbTy = kernel_bundle<bundle_state::executable>;
-    const ekbTy &kb =
-        make_kernel_bundle<cl_be, bundle_state::executable>(clProgram, ctx);
-    return wrap<ekbTy>(new ekbTy(kb));
+    return wrap<ekbTy>(new ekbTy(
+        make_kernel_bundle<cl_be, bundle_state::executable>(clProgram, ctx)));
 }
 
 DPCTLSyclKernelBundleRef
@@ -257,6 +313,7 @@ _CreateKernelBundleWithOCLSource_ocl_impl(const context &ctx,
 
     backend_traits<cl_be>::return_type<context> clContext;
     clContext = get_native<cl_be>(ctx);
+    cl_ref_guard<cl_context> clContextGuard(clContext);
 
     cl_int build_with_source_err_code = CL_SUCCESS;
     cl_program clProgram = clCreateProgramWithSourceF(
@@ -268,6 +325,7 @@ _CreateKernelBundleWithOCLSource_ocl_impl(const context &ctx,
                       __FILE__, __func__, __LINE__);
         return nullptr;
     }
+    cl_ref_guard<cl_program> clProgramGuard(clProgram);
 
     return _CreateKernelBundle_common_ocl_impl(clProgram, ctx, dev,
                                                CompileOpts);
@@ -287,14 +345,15 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
         return nullptr;
     }
 
-    backend_traits<cl_be>::return_type<context> clContext;
-    clContext = get_native<cl_be>(ctx);
-
     if (NumSpecConsts > 0 && SpecConsts == nullptr) {
         error_handler("NumSpecConsts > 0 but SpecConsts is NULL.", __FILE__,
                       __func__, __LINE__);
         return nullptr;
     }
+
+    backend_traits<cl_be>::return_type<context> clContext;
+    clContext = get_native<cl_be>(ctx);
+    cl_ref_guard<cl_context> clContextGuard(clContext);
 
     cl_int create_err_code = CL_SUCCESS;
     cl_program clProgram =
@@ -307,6 +366,7 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
                       __FILE__, __func__, __LINE__);
         return nullptr;
     }
+    cl_ref_guard<cl_program> clProgramGuard(clProgram);
 
     if (SpecConsts != nullptr && NumSpecConsts > 0) {
         auto clSetProgramSpecConstF = get_clSetProgramSpecializationConstant();
@@ -323,12 +383,6 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
                             ". OpenCL Error " +
                             _GetErrorCode_ocl_impl(spec_err),
                         __FILE__, __func__, __LINE__);
-
-                    auto clReleaseProgramF = get_clReleaseProgram();
-                    if (clReleaseProgramF) {
-                        clReleaseProgramF(clProgram);
-                    }
-
                     return nullptr;
                 }
             }
@@ -337,12 +391,6 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
             error_handler("clSetProgramSpecializationConstant is not available "
                           "in the OpenCL implementation.",
                           __FILE__, __func__, __LINE__);
-
-            auto clReleaseProgramF = get_clReleaseProgram();
-            if (clReleaseProgramF) {
-                clReleaseProgramF(clProgram);
-            }
-
             return nullptr;
         }
     }
@@ -363,12 +411,16 @@ bool _HasKernel_ocl_impl(const kernel_bundle<bundle_state::executable> &kb,
 
     bool found = false;
     for (auto &cl_pr : oclKB) {
+        cl_ref_guard<cl_program> clProgramGuard(cl_pr);
+        if (found) {
+            continue;
+        }
         cl_int create_kernel_err_code = CL_SUCCESS;
-        [[maybe_unused]] cl_kernel try_kern =
+        cl_kernel try_kern =
             clCreateKernelF(cl_pr, kernel_name, &create_kernel_err_code);
         if (create_kernel_err_code == CL_SUCCESS) {
             found = true;
-            break;
+            _Release_ocl_impl(try_kern);
         }
     }
     return found;
@@ -385,34 +437,31 @@ _GetKernel_ocl_impl(const kernel_bundle<bundle_state::executable> &kb,
 
     std::vector<cl_program> oclKB = get_native<cl_be>(kb);
 
-    bool found = false;
-    cl_kernel ocl_kernel_from_kb;
+    cl_kernel ocl_kernel_from_kb = nullptr;
     for (auto &cl_pr : oclKB) {
+        cl_ref_guard<cl_program> clProgramGuard(cl_pr);
+        if (ocl_kernel_from_kb) {
+            continue;
+        }
         cl_int create_kernel_err_code = CL_SUCCESS;
         cl_kernel try_kern =
             clCreateKernelF(cl_pr, kernel_name, &create_kernel_err_code);
         if (create_kernel_err_code == CL_SUCCESS) {
-            found = true;
             ocl_kernel_from_kb = try_kern;
-            break;
         }
     }
-    if (found) {
-        try {
-            context ctx = kb.get_context();
-
-            const kernel &interop_kernel =
-                make_kernel<cl_be>(ocl_kernel_from_kb, ctx);
-
-            return wrap<kernel>(new kernel(interop_kernel));
-        } catch (std::exception const &e) {
-            error_handler(e, __FILE__, __func__, __LINE__);
-            return nullptr;
-        }
-    }
-    else {
+    if (!ocl_kernel_from_kb) {
         error_handler("Kernel " + std::string(kernel_name) + " not found.",
                       __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+    cl_ref_guard<cl_kernel> clKernelGuard(ocl_kernel_from_kb);
+    try {
+        context ctx = kb.get_context();
+        return wrap<kernel>(
+            new kernel(make_kernel<cl_be>(ocl_kernel_from_kb, ctx)));
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;
     }
 }
