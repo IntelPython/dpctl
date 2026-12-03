@@ -43,6 +43,38 @@ static_assert(__SYCL_COMPILER_VERSION >= __SYCL_COMPILER_VERSION_REQUIRED,
 #endif
 
 using namespace dpctl::syclinterface;
+
+template <typename Param, typename RetT>
+RetT get_device_specific_info(DPCTLSyclKernelRef KRef,
+                              DPCTLSyclDeviceRef DRef,
+                              const char *Fn)
+{
+    if (!KRef) {
+        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__, Fn,
+                      __LINE__);
+        return 0;
+    }
+    auto sycl_kern = unwrap<kernel>(KRef);
+    try {
+        if (DRef)
+            return static_cast<RetT>(
+                sycl_kern->get_info<Param>(*unwrap<device>(DRef)));
+#ifndef __ADAPTIVECPP__
+        auto devs = sycl_kern->get_kernel_bundle().get_devices();
+#else
+        auto devs = sycl_kern->get_context().get_devices();
+#endif
+        if (devs.empty()) {
+            error_handler("Input DPCTKSyclKernelRef has no associated device.",
+                          __FILE__, Fn, __LINE__);
+            return 0;
+        }
+        return static_cast<RetT>(sycl_kern->get_info<Param>(devs[0]));
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, Fn, __LINE__);
+        return 0;
+    }
+}
 } // end of anonymous namespace
 
 size_t DPCTLKernel_GetNumArgs(__dpctl_keep const DPCTLSyclKernelRef KRef)
@@ -87,183 +119,63 @@ DPCTLKernel_Copy(__dpctl_keep const DPCTLSyclKernelRef KRef)
     }
 }
 
-size_t DPCTLKernel_GetWorkGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef)
+size_t DPCTLKernel_GetWorkGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                    __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v = sycl_kern->get_info<info::kernel_device_specific::work_group_size>(
-        devs[0]);
-    return static_cast<size_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::work_group_size, size_t>(KRef, DRef,
+                                                               __func__);
 }
 
 size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
-    __dpctl_keep const DPCTLSyclKernelRef KRef)
+    __dpctl_keep const DPCTLSyclKernelRef KRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v = sycl_kern->get_info<
-        info::kernel_device_specific::preferred_work_group_size_multiple>(
-        devs[0]);
-    return static_cast<size_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::preferred_work_group_size_multiple,
+        size_t>(KRef, DRef, __func__);
 }
 
-size_t DPCTLKernel_GetPrivateMemSize(__dpctl_keep const DPCTLSyclKernelRef KRef)
+size_t DPCTLKernel_GetPrivateMemSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                     __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v =
-        sycl_kern->get_info<info::kernel_device_specific::private_mem_size>(
-            devs[0]);
-    return static_cast<size_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::private_mem_size, size_t>(KRef, DRef,
+                                                                __func__);
 }
 
 uint32_t
-DPCTLKernel_GetMaxNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef)
+DPCTLKernel_GetMaxNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                               __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v =
-        sycl_kern->get_info<info::kernel_device_specific::max_num_sub_groups>(
-            devs[0]);
-    return static_cast<uint32_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::max_num_sub_groups, uint32_t>(KRef, DRef,
+                                                                    __func__);
 }
 
 uint32_t
-DPCTLKernel_GetMaxSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef)
+DPCTLKernel_GetMaxSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                               __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v =
-        sycl_kern->get_info<info::kernel_device_specific::max_sub_group_size>(
-            devs[0]);
-    return v;
+    return get_device_specific_info<
+        info::kernel_device_specific::max_sub_group_size, uint32_t>(KRef, DRef,
+                                                                    __func__);
 }
 
 uint32_t
-DPCTLKernel_GetCompileNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef)
+DPCTLKernel_GetCompileNumSubGroups(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                   __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v =
-        sycl_kern
-            ->get_info<info::kernel_device_specific::compile_num_sub_groups>(
-                devs[0]);
-    return static_cast<uint32_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::compile_num_sub_groups, uint32_t>(
+        KRef, DRef, __func__);
 }
 
 uint32_t
-DPCTLKernel_GetCompileSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef)
+DPCTLKernel_GetCompileSubGroupSize(__dpctl_keep const DPCTLSyclKernelRef KRef,
+                                   __dpctl_keep const DPCTLSyclDeviceRef DRef)
 {
-    if (!KRef) {
-        error_handler("Input DPCTKSyclKernelRef is nullptr.", __FILE__,
-                      __func__, __LINE__);
-        return 0;
-    }
-
-    auto sycl_kern = unwrap<kernel>(KRef);
-#ifndef __ADAPTIVECPP__
-    auto devs = sycl_kern->get_kernel_bundle().get_devices();
-#else
-    auto devs = sycl_kern->get_context().get_devices();
-#endif
-    if (devs.empty()) {
-        error_handler("Input DPCTKSyclKernelRef has no associated device.",
-                      __FILE__, __func__, __LINE__);
-        return 0;
-    }
-    auto v =
-        sycl_kern
-            ->get_info<info::kernel_device_specific::compile_sub_group_size>(
-                devs[0]);
-    return static_cast<uint32_t>(v);
+    return get_device_specific_info<
+        info::kernel_device_specific::compile_sub_group_size, uint32_t>(
+        KRef, DRef, __func__);
 }

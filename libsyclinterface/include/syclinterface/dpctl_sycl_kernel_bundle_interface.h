@@ -1085,4 +1085,99 @@ __dpctl_give DPCTLSyclKernelBundleRef DPCTLObjectKernelBundle_Link(
     __dpctl_keep const DPCTLSyclObjectKernelBundleRef *KBRefs,
     __dpctl_keep const DPCTLDeviceVectorRef DVRef);
 
+/*!
+ * @brief Selector of device images for the ``CreateFromContextWithSelector``
+ * functions.
+ *
+ * @param    ImgRef         Opaque pointer to the device image, valid only
+ *                          during the call
+ * @param    UserData       The user data passed to the creation function
+ * @return   True to include the device image in the kernel bundle.
+ * @ingroup KernelBundleInterface
+ */
+typedef bool (*DPCTLDeviceImageSelectorFn)(DPCTLSyclDeviceImageRef ImgRef,
+                                           void *UserData);
+
+/*!
+ * @brief Returns True if the device image contains the kernel with the given
+ * id, compatible with the given device if one is passed.
+ *
+ * @param    ImgRef         Opaque pointer to a ``sycl::device_image``
+ * @param    KIdRef         Opaque pointer to a ``sycl::kernel_id``
+ * @param    DRef           Opaque pointer to a ``sycl::device``, or NULL
+ * @return   True if the device image contains the kernel, else False.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+bool DPCTLDeviceImage_HasKernel(__dpctl_keep const DPCTLSyclDeviceImageRef
+                                    ImgRef,
+                                __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+                                __dpctl_keep const DPCTLSyclDeviceRef DRef);
+
+/*!
+ * @brief Returns a kernel bundle in ``executable`` state with the device images
+ * of the application, compatible with the given context and devices, that the
+ * selector accepts.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    Selector       Device image selector, called on the calling
+ *                          thread
+ * @param    UserData       Passed to the selector
+ * @return   A new DPCTLSyclKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData);
+
+/*!
+ * @brief Returns a kernel bundle in ``input`` state with the device images
+ * of the application, compatible with the given context and devices, that the
+ * selector accepts.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    Selector       Device image selector, called on the calling
+ *                          thread
+ * @param    UserData       Passed to the selector
+ * @return   A new DPCTLSyclInputKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclInputKernelBundleRef
+DPCTLInputKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData);
+
+/*!
+ * @brief Returns a kernel bundle in ``object`` state with the device images
+ * of the application, compatible with the given context and devices, that the
+ * selector accepts.
+ *
+ * @param    CRef           Opaque pointer to a ``sycl::context``
+ * @param    DVRef          Devices to include, or NULL for the devices of the
+ *                          context
+ * @param    Selector       Device image selector, called on the calling
+ *                          thread
+ * @param    UserData       Passed to the selector
+ * @return   A new DPCTLSyclObjectKernelBundleRef, or NULL on failure.
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclObjectKernelBundleRef
+DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData);
+
 DPCTL_C_EXTERN_C_END

@@ -371,6 +371,45 @@ __dpctl_give bundle_ref_t<S> join_bundles_impl(size_t NumKBRefs,
     }
 }
 
+struct device_image_view
+{
+    std::function<bool(const kernel_id &, const device *)> has_kernel;
+};
+
+template <bundle_state S>
+__dpctl_give bundle_ref_t<S>
+create_with_selector_impl(DPCTLSyclContextRef CRef,
+                          DPCTLDeviceVectorRef DVRef,
+                          DPCTLDeviceImageSelectorFn Selector,
+                          void *UserData,
+                          const char *Fn)
+{
+    auto Ctx = unwrap<context>(CRef);
+    if (!Ctx) {
+        error_handler("Input CRef is nullptr", __FILE__, Fn, __LINE__);
+        return nullptr;
+    }
+    if (!Selector) {
+        error_handler("Input Selector is nullptr", __FILE__, Fn, __LINE__);
+        return nullptr;
+    }
+    try {
+        auto Devs = DVRef ? unwrap_devices(DVRef) : Ctx->get_devices();
+        auto Sel = [Selector, UserData](const device_image<S> &Img) {
+            device_image_view View{
+                [&Img](const kernel_id &KId, const device *D) {
+                    return D ? Img.has_kernel(KId, *D) : Img.has_kernel(KId);
+                }};
+            return Selector(reinterpret_cast<DPCTLSyclDeviceImageRef>(&View),
+                            UserData);
+        };
+        return wrap_bundle<S>(sycl::get_kernel_bundle<S>(*Ctx, Devs, Sel));
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, Fn, __LINE__);
+        return nullptr;
+    }
+}
+
 } // end of anonymous namespace
 
 #undef EL
@@ -847,4 +886,57 @@ __dpctl_give DPCTLSyclKernelBundleRef DPCTLObjectKernelBundle_Link(
         error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;
     }
+}
+
+bool DPCTLDeviceImage_HasKernel(__dpctl_keep const DPCTLSyclDeviceImageRef
+                                    ImgRef,
+                                __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+                                __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    auto View = reinterpret_cast<const device_image_view *>(ImgRef);
+    auto KId = unwrap<kernel_id>(KIdRef);
+    if (!(View && KId)) {
+        error_handler("At least one of the inputs is nullptr", __FILE__,
+                      __func__, __LINE__);
+        return false;
+    }
+    try {
+        return View->has_kernel(*KId, unwrap<device>(DRef));
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
+        return false;
+    }
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    return create_with_selector_impl<bundle_state::executable>(
+        CRef, DVRef, Selector, UserData, __func__);
+}
+
+__dpctl_give DPCTLSyclInputKernelBundleRef
+DPCTLInputKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    return create_with_selector_impl<bundle_state::input>(CRef, DVRef, Selector,
+                                                          UserData, __func__);
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef
+DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    return create_with_selector_impl<bundle_state::object>(
+        CRef, DVRef, Selector, UserData, __func__);
 }

@@ -70,6 +70,21 @@ DPCTLSyclKernelIdRef find_kernel_id(DPCTLKernelIdVectorRef KIdVRef,
     return nullptr;
 }
 
+struct SelectorData
+{
+    DPCTLSyclKernelIdRef KId = nullptr;
+    bool Accept = true;
+    size_t Calls = 0;
+};
+
+bool select_images(DPCTLSyclDeviceImageRef ImgRef, void *UserData)
+{
+    auto Data = static_cast<SelectorData *>(UserData);
+    ++Data->Calls;
+    return Data->Accept &&
+           DPCTLDeviceImage_HasKernel(ImgRef, Data->KId, nullptr);
+}
+
 } // namespace
 
 struct TestKernelBundleState : public ::testing::TestWithParam<const char *>
@@ -187,7 +202,7 @@ TEST_P(TestKernelBundleState, ChkExecutableFromContext)
 
     auto KRef = DPCTLKernelBundle_GetKernelById(KBRef, KIdA);
     ASSERT_TRUE(KRef);
-    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef), 0u);
+    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef, nullptr), 0u);
     // num_args is only defined for interoperability and built-in kernels
     EXPECT_EQ(DPCTLKernel_GetNumArgs(KRef), static_cast<size_t>(-1));
     DPCTLKernel_Delete(KRef);
@@ -362,6 +377,75 @@ TEST_P(TestKernelBundleState, ChkDeviceNotInContext)
     EXPECT_FALSE(DPCTLKernelBundle_CanCreateFromContext(CRef, OtherV, nullptr));
     DPCTLDeviceVector_Delete(OtherV);
     DPCTLDevice_Delete(Other);
+}
+
+TEST_P(TestKernelBundleState, ChkCreateWithSelector)
+{
+    ASSERT_TRUE(KIdA);
+    SelectorData Data;
+    Data.KId = KIdA;
+
+    auto ExeKB = DPCTLKernelBundle_CreateFromContextWithSelector(
+        CRef, DVRef, select_images, &Data);
+    ASSERT_TRUE(ExeKB);
+    EXPECT_GE(Data.Calls, 1u);
+    EXPECT_TRUE(DPCTLKernelBundle_HasKernelId(ExeKB, KIdA, DRef));
+    DPCTLKernelBundle_Delete(ExeKB);
+
+    Data.Calls = 0;
+    auto InKB = DPCTLInputKernelBundle_CreateFromContextWithSelector(
+        CRef, nullptr, select_images, &Data);
+    ASSERT_TRUE(InKB);
+    EXPECT_GE(Data.Calls, 1u);
+    EXPECT_TRUE(DPCTLInputKernelBundle_HasKernelId(InKB, KIdA, DRef));
+    DPCTLInputKernelBundle_Delete(InKB);
+
+    Data.Accept = false;
+    auto ObjKB = DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+        CRef, DVRef, select_images, &Data);
+    ASSERT_TRUE(ObjKB);
+    EXPECT_TRUE(DPCTLObjectKernelBundle_IsEmpty(ObjKB));
+    DPCTLObjectKernelBundle_Delete(ObjKB);
+}
+
+TEST_P(TestKernelBundleState, ChkCreateWithSelectorNullArgs)
+{
+    SelectorData Data;
+    EXPECT_EQ(DPCTLKernelBundle_CreateFromContextWithSelector(CRef, DVRef,
+                                                              nullptr, &Data),
+              nullptr);
+    EXPECT_EQ(DPCTLInputKernelBundle_CreateFromContextWithSelector(
+                  nullptr, DVRef, select_images, &Data),
+              nullptr);
+    EXPECT_EQ(Data.Calls, 0u);
+    EXPECT_FALSE(DPCTLDeviceImage_HasKernel(nullptr, KIdA, nullptr));
+}
+
+TEST_P(TestKernelBundleState, ChkKernelInfoWithDevice)
+{
+    ASSERT_TRUE(KIdA);
+    auto KBRef = DPCTLKernelBundle_CreateFromContext(CRef, DVRef, nullptr);
+    ASSERT_TRUE(KBRef);
+    auto KRef = DPCTLKernelBundle_GetKernelById(KBRef, KIdA);
+    ASSERT_TRUE(KRef);
+    EXPECT_EQ(DPCTLKernel_GetWorkGroupSize(KRef, DRef),
+              DPCTLKernel_GetWorkGroupSize(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetPreferredWorkGroupSizeMultiple(KRef, DRef),
+              DPCTLKernel_GetPreferredWorkGroupSizeMultiple(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetPrivateMemSize(KRef, DRef),
+              DPCTLKernel_GetPrivateMemSize(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroups(KRef, DRef),
+              DPCTLKernel_GetMaxNumSubGroups(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSize(KRef, DRef),
+              DPCTLKernel_GetMaxSubGroupSize(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroups(KRef, DRef),
+              DPCTLKernel_GetCompileNumSubGroups(KRef, nullptr));
+    EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSize(KRef, DRef),
+              DPCTLKernel_GetCompileSubGroupSize(KRef, nullptr));
+    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef, DRef), 0u);
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSize(nullptr, DRef), 0u);
+    DPCTLKernel_Delete(KRef);
+    DPCTLKernelBundle_Delete(KBRef);
 }
 
 INSTANTIATE_TEST_SUITE_P(KernelBundleStates,

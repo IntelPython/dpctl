@@ -185,6 +185,7 @@ cdef extern from "syclinterface/dpctl_sycl_types.h":
     cdef struct DPCTLOpaqueSyclInputKernelBundle
     cdef struct DPCTLOpaqueSyclObjectKernelBundle
     cdef struct DPCTLOpaqueSyclKernelId
+    cdef struct DPCTLOpaqueSyclDeviceImage
     cdef struct DPCTLOpaqueSyclQueue
     cdef struct DPCTLOpaqueSyclUSM
 
@@ -198,6 +199,7 @@ cdef extern from "syclinterface/dpctl_sycl_types.h":
     ctypedef DPCTLOpaqueSyclInputKernelBundle *DPCTLSyclInputKernelBundleRef
     ctypedef DPCTLOpaqueSyclObjectKernelBundle *DPCTLSyclObjectKernelBundleRef
     ctypedef DPCTLOpaqueSyclKernelId *DPCTLSyclKernelIdRef
+    ctypedef DPCTLOpaqueSyclDeviceImage *DPCTLSyclDeviceImageRef
     ctypedef DPCTLOpaqueSyclQueue *DPCTLSyclQueueRef
     ctypedef DPCTLOpaqueSyclUSM *DPCTLSyclUSMRef
 
@@ -446,19 +448,27 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_interface.h":
     cdef size_t DPCTLKernel_GetNumArgs(const DPCTLSyclKernelRef KRef)
     cdef void DPCTLKernel_Delete(DPCTLSyclKernelRef KRef)
     cdef DPCTLSyclKernelRef DPCTLKernel_Copy(const DPCTLSyclKernelRef KRef)
-    cdef size_t DPCTLKernel_GetWorkGroupSize(const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetWorkGroupSize(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
-        const DPCTLSyclKernelRef KRef
-    )
-    cdef size_t DPCTLKernel_GetPrivateMemSize(const DPCTLSyclKernelRef KRef)
-    cdef uint32_t DPCTLKernel_GetMaxNumSubGroups(const DPCTLSyclKernelRef KRef)
-    cdef uint32_t DPCTLKernel_GetMaxSubGroupSize(const DPCTLSyclKernelRef KRef)
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef size_t DPCTLKernel_GetPrivateMemSize(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef uint32_t DPCTLKernel_GetMaxNumSubGroups(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef uint32_t DPCTLKernel_GetMaxSubGroupSize(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileNumSubGroups(
-        const DPCTLSyclKernelRef KRef
-    )
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileSubGroupSize(
-        const DPCTLSyclKernelRef KRef
-    )
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
 
 
 cdef extern from "syclinterface/dpctl_sycl_platform_manager.h":
@@ -572,6 +582,31 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_bundle_interface.h":
         size_t nelems,
         DPCTLSyclKernelIdRef *elems)
     cdef void DPCTLKernelIdVector_Delete(DPCTLKernelIdVectorRef KIdVRef)
+
+    ctypedef bool (*DPCTLDeviceImageSelectorFn)(
+        DPCTLSyclDeviceImageRef ImgRef, void *UserData) noexcept
+    cdef bool DPCTLDeviceImage_HasKernel(
+        const DPCTLSyclDeviceImageRef ImgRef,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
+    cdef DPCTLSyclInputKernelBundleRef \
+        DPCTLInputKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
+    cdef DPCTLSyclObjectKernelBundleRef \
+        DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
     cdef size_t DPCTLKernelIdVector_Size(DPCTLKernelIdVectorRef KIdVRef)
     cdef DPCTLSyclKernelIdRef DPCTLKernelIdVector_GetAt(
         DPCTLKernelIdVectorRef KIdVRef,

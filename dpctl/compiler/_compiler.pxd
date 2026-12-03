@@ -23,6 +23,7 @@
 
 
 from .._backend cimport (
+    DPCTLSyclDeviceImageRef,
     DPCTLSyclInputKernelBundleRef,
     DPCTLSyclKernelBundleRef,
     DPCTLSyclKernelIdRef,
@@ -46,7 +47,9 @@ cdef api class SyclKernel [object PySyclKernelObject, type PySyclKernelType]:
     cdef SyclKernel _create (DPCTLSyclKernelRef kref, str name)
 
 
-cdef class SyclKernelId:
+cdef api class SyclKernelId [
+    object PySyclKernelIdObject, type PySyclKernelIdType
+]:
     """ Wraps a ``sycl::kernel_id`` object.
     """
     cdef DPCTLSyclKernelIdRef _kernel_id_ref
@@ -98,6 +101,8 @@ cdef class SyclDeviceImage:
     """
     cdef SyclKernelBundle _kernel_bundle
     cdef size_t _index
+    cdef DPCTLSyclDeviceImageRef _image_ref
+    cdef int _state
 
 
 cpdef create_kernel_bundle_from_source (
