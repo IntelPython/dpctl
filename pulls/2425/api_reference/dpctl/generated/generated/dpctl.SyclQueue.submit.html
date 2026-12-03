@@ -454,6 +454,28 @@
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.print_platform_info.html">dpctl.SyclPlatform.print_platform_info</a></li>
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.backend.html">dpctl.SyclPlatform.backend</a></li>
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.default_context.html">dpctl.SyclPlatform.default_context</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_accelerator.html">dpctl.SyclPlatform.has_aspect_accelerator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_atomic64.html">dpctl.SyclPlatform.has_aspect_atomic64</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_cpu.html">dpctl.SyclPlatform.has_aspect_cpu</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_custom.html">dpctl.SyclPlatform.has_aspect_custom</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_emulated.html">dpctl.SyclPlatform.has_aspect_emulated</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_ext_oneapi_ipc_memory.html">dpctl.SyclPlatform.has_aspect_ext_oneapi_ipc_memory</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_fp16.html">dpctl.SyclPlatform.has_aspect_fp16</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_fp64.html">dpctl.SyclPlatform.has_aspect_fp64</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_gpu.html">dpctl.SyclPlatform.has_aspect_gpu</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_host_debuggable.html">dpctl.SyclPlatform.has_aspect_host_debuggable</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_image.html">dpctl.SyclPlatform.has_aspect_image</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_is_component.html">dpctl.SyclPlatform.has_aspect_is_component</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_is_composite.html">dpctl.SyclPlatform.has_aspect_is_composite</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_online_compiler.html">dpctl.SyclPlatform.has_aspect_online_compiler</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_online_linker.html">dpctl.SyclPlatform.has_aspect_online_linker</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_queue_profiling.html">dpctl.SyclPlatform.has_aspect_queue_profiling</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_atomic_host_allocations.html">dpctl.SyclPlatform.has_aspect_usm_atomic_host_allocations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_atomic_shared_allocations.html">dpctl.SyclPlatform.has_aspect_usm_atomic_shared_allocations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_device_allocations.html">dpctl.SyclPlatform.has_aspect_usm_device_allocations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_host_allocations.html">dpctl.SyclPlatform.has_aspect_usm_host_allocations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_shared_allocations.html">dpctl.SyclPlatform.has_aspect_usm_shared_allocations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.has_aspect_usm_system_allocations.html">dpctl.SyclPlatform.has_aspect_usm_system_allocations</a></li>
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.name.html">dpctl.SyclPlatform.name</a></li>
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.vendor.html">dpctl.SyclPlatform.vendor</a></li>
 <li class="toctree-l4"><a class="reference internal" href="dpctl.SyclPlatform.version.html">dpctl.SyclPlatform.version</a></li>
@@ -731,13 +753,11 @@ Use <a class="reference internal" href="dpctl.SyclQueue.submit_async.html#dpctl.
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">kernel</span></code> is from a kernel bundle created from OpenCL C
-    source or SPIR-V, and the number of arguments in <code class="docutils literal notranslate"><span class="pre">args</span></code>
-    differs from the number of arguments the kernel takes. The
-    arguments of other kernels are not checked: the backend may
-    reject a wrong number of arguments, raising
-    <code class="xref py py-class docutils literal notranslate"><span class="pre">SyclKernelSubmitError</span></code>, or run the kernel with the
-    arguments that were not given left unset.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the number of arguments in <code class="docutils literal notranslate"><span class="pre">args</span></code> does not match the
+    number of arguments the kernel takes. A
+    <code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.LocalAccessor</span></code> may stand for up to 4 arguments,
+    and the number of arguments of a kernel that can not be
+    queried is not checked.</p></li>
 <li><p><strong>SyclKernelSubmitError</strong> – If <code class="docutils literal notranslate"><span class="pre">kernel</span></code> does not reference a <code class="docutils literal notranslate"><span class="pre">sycl::kernel</span></code>, or if
     submission to the queue fails.</p></li>
 </ul>
