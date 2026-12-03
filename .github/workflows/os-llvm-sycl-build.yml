@@ -149,7 +149,8 @@ jobs:
           mkdir -p oclcpuexp
           [ -d oclcpuexp/x64 ] || tar xf "${OCLCPUEXP_FN}" -C oclcpuexp || exit 1
           [ -d "${TBB_INSTALL_DIR}/lib" ] || tar xf "${TBB_FN}" || exit 1
-          cp -f oclcpuexp/x64/libOpenCL.so* dpcpp_compiler/lib/ || exit 1
+          # earlier runs copied the OpenCL loader into the cached bundle
+          rm -f dpcpp_compiler/lib/libOpenCL.so*
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
