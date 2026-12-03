@@ -884,6 +884,8 @@ cdef extern from "syclinterface/dpctl_sycl_queue_interface.h":
         const DPCTLSyclEventRef *DepEvents,
         size_t NDepEvents)
     cdef void DPCTLQueue_Wait(const DPCTLSyclQueueRef QRef) nogil
+    cdef void DPCTLQueue_WaitAndThrow(const DPCTLSyclQueueRef QRef) nogil
+    cdef void DPCTLQueue_ThrowAsynchronous(const DPCTLSyclQueueRef QRef) nogil
     cdef DPCTLSyclEventRef DPCTLQueue_Memcpy(
         const DPCTLSyclQueueRef Q,
         void *Dest,

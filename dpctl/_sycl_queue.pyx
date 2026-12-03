@@ -71,7 +71,9 @@ from ._backend cimport (  # noqa: E211
     DPCTLQueue_SubmitBarrierForEvents,
     DPCTLQueue_SubmitNDRange,
     DPCTLQueue_SubmitRange,
+    DPCTLQueue_ThrowAsynchronous,
     DPCTLQueue_Wait,
+    DPCTLQueue_WaitAndThrow,
     DPCTLRawKernelArg_Available,
     DPCTLRawKernelArg_Create,
     DPCTLRawKernelArg_Delete,
@@ -93,6 +95,7 @@ import numbers
 
 import numpy as np
 
+from ._async_error_handler import _raise_async_errors
 from ._dtype_utils import as_dtype, is_supported_dtype, pack_value
 from .enum_types import backend_type
 
@@ -1822,6 +1825,40 @@ cdef class SyclQueue(_SyclQueue):
     cpdef void wait(self):
         with nogil:
             DPCTLQueue_Wait(self._queue_ref)
+
+    def wait_and_throw(self):
+        """
+        Synchronously wait for all work submitted to this queue, then pass
+        pending asynchronous errors to the asynchronous error handler.
+
+        Raises:
+            SyclAsyncError:
+                If asynchronous errors were reported.
+
+        .. note::
+            Under AdaptiveCpp, pending asynchronous errors are shared by all
+            queues, so the errors raised may come from work on other queues.
+        """
+        with _raise_async_errors():
+            with nogil:
+                DPCTLQueue_WaitAndThrow(self._queue_ref)
+
+    def throw_asynchronous(self):
+        """
+        Pass pending asynchronous errors of this queue to the asynchronous
+        error handler, without waiting.
+
+        Raises:
+            SyclAsyncError:
+                If asynchronous errors were reported.
+
+        .. note::
+            Under AdaptiveCpp, pending asynchronous errors are shared by all
+            queues, so the errors raised may come from work on other queues.
+        """
+        with _raise_async_errors():
+            with nogil:
+                DPCTLQueue_ThrowAsynchronous(self._queue_ref)
 
     cpdef memcpy(self, dest, src, size_t count):
         """Copy memory from `src` to `dst`"""

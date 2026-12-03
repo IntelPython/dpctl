@@ -115,6 +115,7 @@ types are not known. Pass a NumPy scalar of the parameter type instead, e.g.
     :toctree: generated
     :nosignatures:
 
+    SyclAsyncError
     SyclDeviceCreationError
     SyclContextCreationError
     SyclQueueCreationError

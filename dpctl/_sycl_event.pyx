@@ -37,6 +37,7 @@ from ._backend cimport (  # noqa: E211
     DPCTLEvent_GetProfilingInfoSubmit,
     DPCTLEvent_GetWaitList,
     DPCTLEvent_Wait,
+    DPCTLEvent_WaitAndThrow,
     DPCTLEventVector_Delete,
     DPCTLEventVector_GetAt,
     DPCTLEventVector_Size,
@@ -46,6 +47,7 @@ from ._backend cimport (  # noqa: E211
     _event_status_type,
 )
 
+from ._async_error_handler import _raise_async_errors
 from .enum_types import backend_type, event_status_type
 
 __all__ = [
@@ -418,3 +420,18 @@ cdef class SyclEvent(_SyclEvent):
         """
         with nogil:
             DPCTLEvent_Wait(self._event_ref)
+
+    def wait_and_throw(self):
+        """
+        Synchronously wait for completion of this event, then pass pending
+        asynchronous errors of its queue to the asynchronous error handler.
+
+        Raises:
+            SyclAsyncError:
+                If asynchronous errors were reported. Queues created outside
+                dpctl without a handler use the SYCL default handler, which
+                terminates the process.
+        """
+        with _raise_async_errors():
+            with nogil:
+                DPCTLEvent_WaitAndThrow(self._event_ref)

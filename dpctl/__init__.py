@@ -28,6 +28,7 @@ import os
 import os.path
 
 from . import _init_helper
+from ._async_error_handler import SyclAsyncError
 from ._device_selection import select_device_with_aspects
 from ._sycl_context import SyclContext, SyclContextCreationError
 from ._sycl_device import (
@@ -96,6 +97,7 @@ __all__ += [
     "get_composite_devices",
 ]
 __all__ += [
+    "SyclAsyncError",
     "SyclEvent",
     "SyclTimer",
 ]

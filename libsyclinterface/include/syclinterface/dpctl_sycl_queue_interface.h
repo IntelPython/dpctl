@@ -288,6 +288,30 @@ DPCTL_API
 void DPCTLQueue_Wait(__dpctl_keep const DPCTLSyclQueueRef QRef);
 
 /*!
+ * @brief C-API wrapper for ``sycl::queue::wait_and_throw``.
+ *
+ * Waits for all enqueued tasks in the queue, then passes pending asynchronous
+ * errors to the queue's asynchronous error handler.
+ *
+ * @param    QRef           Opaque pointer to a ``sycl::queue``.
+ * @ingroup QueueInterface
+ */
+DPCTL_API
+void DPCTLQueue_WaitAndThrow(__dpctl_keep const DPCTLSyclQueueRef QRef);
+
+/*!
+ * @brief C-API wrapper for ``sycl::queue::throw_asynchronous``.
+ *
+ * Passes pending asynchronous errors to the queue's asynchronous error
+ * handler without waiting.
+ *
+ * @param    QRef           Opaque pointer to a ``sycl::queue``.
+ * @ingroup QueueInterface
+ */
+DPCTL_API
+void DPCTLQueue_ThrowAsynchronous(__dpctl_keep const DPCTLSyclQueueRef QRef);
+
+/*!
  * @brief C-API wrapper for ``sycl::queue::memcpy``.
  *
  * @param    QRef           An opaque pointer to the ``sycl::queue``.

@@ -206,6 +206,80 @@ TEST(TestDPCTLSyclQueueInterface, CheckCreateForSubDeviceReleasesHandlerOnce)
     EXPECT_EQ(use.released, 1);
 }
 
+namespace
+{
+DPCTLSyclQueueRef create_queue_with_handler(DPCTLAsyncErrorHandlerSpec *spec)
+{
+    DPCTLSyclDeviceSelectorRef DSRef = DPCTLDefaultSelector_Create();
+    DPCTLSyclDeviceRef DRef = DPCTLDevice_CreateFromSelector(DSRef);
+    DPCTLDeviceSelector_Delete(DSRef);
+    if (!DRef)
+        return nullptr;
+    DPCTLSyclQueueRef QRef = DPCTLQueue_CreateForDevice(DRef, spec, 0);
+    DPCTLDevice_Delete(DRef);
+    return QRef;
+}
+} // namespace
+
+TEST(TestDPCTLSyclQueueInterface, CheckWaitAndThrowWithoutErrors)
+{
+    AsyncHandlerUse use;
+    DPCTLAsyncErrorHandlerSpec spec{&count_error, &use, nullptr};
+    DPCTLSyclQueueRef QRef = create_queue_with_handler(&spec);
+    if (!QRef)
+        GTEST_SKIP_("Skipping as no default device is available.");
+
+    DPCTLSyclEventRef ERef = DPCTLQueue_SubmitBarrier(QRef);
+    ASSERT_TRUE(ERef);
+    EXPECT_NO_FATAL_FAILURE(DPCTLQueue_WaitAndThrow(QRef));
+    EXPECT_EQ(use.errors, 0);
+
+    DPCTLEvent_Delete(ERef);
+    DPCTLQueue_Delete(QRef);
+}
+
+TEST(TestDPCTLSyclQueueInterface, CheckThrowAsynchronousWithoutErrors)
+{
+    AsyncHandlerUse use;
+    DPCTLAsyncErrorHandlerSpec spec{&count_error, &use, nullptr};
+    DPCTLSyclQueueRef QRef = create_queue_with_handler(&spec);
+    if (!QRef)
+        GTEST_SKIP_("Skipping as no default device is available.");
+
+    DPCTLSyclEventRef ERef = DPCTLQueue_SubmitBarrier(QRef);
+    ASSERT_TRUE(ERef);
+    DPCTLEvent_Wait(ERef);
+    EXPECT_NO_FATAL_FAILURE(DPCTLQueue_ThrowAsynchronous(QRef));
+    EXPECT_EQ(use.errors, 0);
+
+    DPCTLEvent_Delete(ERef);
+    DPCTLQueue_Delete(QRef);
+}
+
+TEST(TestDPCTLSyclQueueInterface, CheckEventWaitAndThrowWithoutErrors)
+{
+    AsyncHandlerUse use;
+    DPCTLAsyncErrorHandlerSpec spec{&count_error, &use, nullptr};
+    DPCTLSyclQueueRef QRef = create_queue_with_handler(&spec);
+    if (!QRef)
+        GTEST_SKIP_("Skipping as no default device is available.");
+
+    DPCTLSyclEventRef ERef = DPCTLQueue_SubmitBarrier(QRef);
+    ASSERT_TRUE(ERef);
+    EXPECT_NO_FATAL_FAILURE(DPCTLEvent_WaitAndThrow(ERef));
+    EXPECT_EQ(DPCTLEvent_GetCommandExecutionStatus(ERef), DPCTL_COMPLETE);
+    EXPECT_EQ(use.errors, 0);
+
+    DPCTLEvent_Delete(ERef);
+    DPCTLQueue_Delete(QRef);
+}
+
+TEST(TestDPCTLSyclQueueInterface, CheckWaitAndThrowNull)
+{
+    EXPECT_NO_FATAL_FAILURE(DPCTLQueue_WaitAndThrow(nullptr));
+    EXPECT_NO_FATAL_FAILURE(DPCTLQueue_ThrowAsynchronous(nullptr));
+}
+
 TEST(TestDPCTLSyclQueueInterface, CheckCopy)
 {
     DPCTLSyclQueueRef Q1 = nullptr;

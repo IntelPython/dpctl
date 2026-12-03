@@ -677,6 +677,38 @@ void DPCTLQueue_Wait(__dpctl_keep DPCTLSyclQueueRef QRef)
     }
 }
 
+void DPCTLQueue_WaitAndThrow(__dpctl_keep DPCTLSyclQueueRef QRef)
+{
+    if (QRef) {
+        auto SyclQueue = unwrap<queue>(QRef);
+        try {
+            if (SyclQueue)
+                SyclQueue->wait_and_throw();
+        } catch (std::exception const &e) {
+            error_handler(e, __FILE__, __func__, __LINE__);
+        }
+    }
+    else {
+        error_handler("Argument QRef is NULL.", __FILE__, __func__, __LINE__);
+    }
+}
+
+void DPCTLQueue_ThrowAsynchronous(__dpctl_keep DPCTLSyclQueueRef QRef)
+{
+    if (QRef) {
+        auto SyclQueue = unwrap<queue>(QRef);
+        try {
+            if (SyclQueue)
+                SyclQueue->throw_asynchronous();
+        } catch (std::exception const &e) {
+            error_handler(e, __FILE__, __func__, __LINE__);
+        }
+    }
+    else {
+        error_handler("Argument QRef is NULL.", __FILE__, __func__, __LINE__);
+    }
+}
+
 __dpctl_give DPCTLSyclEventRef
 DPCTLQueue_Memcpy(__dpctl_keep const DPCTLSyclQueueRef QRef,
                   void *Dest,
