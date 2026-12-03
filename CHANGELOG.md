@@ -3,86 +3,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Unreleased changes are in [`changelog.d/`](changelog.d/).
 
-## [dev] - XXX. XX, XXXX
-
-**NOTE**: This release contains breaking changes:
-
-* The value of the `DPCTL_UNSUPPORTED_KERNEL_ARG` enumerator of `DPCTLKernelArgType` increased by one, as `DPCTL_BYTES16_T` was added before it [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-
-### Added
-* Added `dpctl.SyclQueue.keep_args_alive` method, which keeps Python objects alive until the work on that queue using them completes [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Added `add_event` and `add_cleanup_event` methods and `cleanup_events` and `num_cleanup_events` properties to the order manager, for tracking the events that gate the release of objects used by offloaded tasks [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Added `SyclQueue_DeferRelease` C-API function, which defers a release callback until work submitted to a queue completes, and through which `dpctl::utils::keep_args_alive` keeps its arguments alive [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Added `dpctl::utils::defer_release` to `dpctl4pybind11.hpp`, which calls a release callback once the given events have completed [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Added `dpctl.SyclQueue.get_last_event` and `dpctl.SyclQueue.is_get_last_event_available`, and the `DPCTLQueue_GetLastEvent` and `DPCTLQueue_GetLastEvent_Available` C-API functions, wrapping the DPC++ `sycl_ext_oneapi_in_order_queue_events` extension [gh-2299](https://github.com/IntelPython/dpctl/pull/2299)
-* Added `dpctl.SyclPlatform.has_aspect_*` properties and the `DPCTLPlatform_HasAspect` C-API function for querying aspects supported by all devices of a platform [gh-2412](https://github.com/IntelPython/dpctl/pull/2412)
-* `dpctl.SyclDevice`, `dpctl.SyclContext`, and `dpctl.SyclQueue` can be pickled. Root devices are restored by filter string, default contexts by one of their devices, and queues by context, device, and properties, with default-property queues restored as the cached queue of their device. `copy.copy` and `copy.deepcopy` return the same object [gh-2406](https://github.com/IntelPython/dpctl/pull/2406)
-* Added support for building `dpctl` with AdaptiveCpp as the SYCL implementation, selected with `--sycl-provider=AdaptiveCpp` in `scripts/build_locally.py` or `-DDPCTL_SYCL_PROVIDER=AdaptiveCpp` [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
-* Added `dpctl.backend_type.openmp` for the AdaptiveCpp OpenMP host device [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
-* Added `DPCTLService_GetSyclProvider` C-API function and `dpctl._diagnostics.sycl_provider`, which report the SYCL implementation `dpctl` was built with [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
-* Added support for weak references to `dpctl.SyclQueue` [gh-2426](https://github.com/IntelPython/dpctl/pull/2426)
-* Added `custom` device type to filter selector strings [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* Added the `dpcpp_rt` optional dependency, which installs `intel-sycl-rt` and `intel-cmplr-lib-rt` with `dpctl` when built from source [gh-2450](https://github.com/IntelPython/dpctl/pull/2450)
-* `dpctl.SyclQueue.submit` and `dpctl.SyclQueue.submit_async` accept NumPy scalars of any data type whose values are plain bytes, including structured data types and those of `ml_dtypes` such as `bfloat16` and `complex32` [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-* Added `DPCTL_BYTES16_T` enumerator to `DPCTLKernelArgType` for 16-byte scalar and local accessor kernel arguments [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-* Added a `sycl::ext::oneapi::bfloat16` type caster to `dpctl4pybind11.hpp`, defined when the compiler provides the `sycl_ext_oneapi_bfloat16` extension [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-* Added kernel bundles in `input`, `object` and `executable` states for the kernels compiled into the application: `dpctl.compiler.get_kernel_bundle`, `has_kernel_bundle`, `compile`, `link`, `build` and `join`, the `dpctl.compiler.SyclInputKernelBundle`, `SyclObjectKernelBundle`, `SyclKernelId` and `SyclDeviceImage` classes, `get_kernel_ids` and `is_compatible`, and new `dpctl.compiler.SyclKernelBundle` queries (`state`, `backend`, `sycl_context`, `get_devices`, `is_empty`, `get_kernel_ids`, `has_kernel`, `get_kernel`, `get_device_images`, `contains_specialization_constants`, `native_specialization_constant`), with the matching `DPCTLKernelBundle_*`, `DPCTLInputKernelBundle_*`, `DPCTLObjectKernelBundle_*` and `DPCTLKernelId_*` C-API functions and the `SyclInputKernelBundle_*`, `SyclObjectKernelBundle_*` and `SyclKernelId_*` Cython C-API functions [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* Added the `selector` argument of `dpctl.compiler.get_kernel_bundle`, a callable that chooses the device images to include, with the `DPCTLKernelBundle_CreateFromContextWithSelector`, `DPCTLInputKernelBundle_CreateFromContextWithSelector`, `DPCTLObjectKernelBundle_CreateFromContextWithSelector` and `DPCTLDeviceImage_HasKernel` C-API functions [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* Added `dpctl4pybind11.hpp` type casters for `sycl::kernel_bundle<sycl::bundle_state::input>`, `sycl::kernel_bundle<sycl::bundle_state::object>` and `sycl::kernel_id`, and the `examples/pybind11/use_kernel_bundle` example that sets a SYCL specialization constant on a kernel bundle obtained in Python [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* Added a `dpctl4pybind11.hpp` type caster for `sycl::platform`, and the `SyclPlatform_GetPlatformRef` and `SyclPlatform_Make` Cython C-API functions it uses [gh-2442](https://github.com/IntelPython/dpctl/pull/2442)
-* Added `dpctl.compiler.load_kernel_library` and the `DPCTLKernelId_LoadLibrary` C-API function, which load a shared library with SYCL device code, e.g. compiled for CUDA or HIP devices, and return the ids of its kernels for use with `dpctl.compiler.get_kernel_bundle` [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* Added `dpctl.compiler.SyclKernel.get_work_group_size`, `get_preferred_work_group_size_multiple`, `get_private_mem_size`, `get_max_num_sub_groups`, `get_max_sub_group_size`, `get_compile_num_sub_groups` and `get_compile_sub_group_size`, which take an optional device of the kernel bundle and raise `ValueError` for another device, and the `DPCTLKernel_Get*ForDevice` and `DPCTLKernel_GetDevices` C-API functions [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* Added the `DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog` and `DPCTLKernelBundle_CreateFromSpirvWithBuildLog` C-API functions, which return the build log of a failed build [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-
-### Changed
-* Object lifetime during offload is now managed by a list of releases deferred until the events that gate them have completed, rather than by a `host_task`. `dpctl` keeps one thread for looking over the list and running the releases that have come due, started by the first release deferred and again in the child of a `fork`, which takes the GIL to do so and lets a release call into the interpreter and free USM allocations [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* `import_dpctl()` now returns 0 on success and -1 with a Python exception set on failure, and `dpctl4pybind11.hpp` raises that exception rather than failing on the first C-API call [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* The event returned by `dpctl.SyclQueue.keep_args_alive`, `dpctl::utils::keep_args_alive` and `dpctl.SyclQueue._submit_keep_args_alive` is now for an empty kernel that gates the deferred release rather than for a `host_task` that performs it, so its completion means that the objects are no longer in use rather than that they have been released [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* `dpctl.utils.SequentialOrderManager[q].submitted_events` includes the queue's last event for in-order queues when `sycl_ext_oneapi_in_order_queue_events` is available, and `wait()` waits for all work on an in-order queue [gh-2299](https://github.com/IntelPython/dpctl/pull/2299)
-* Pickled `dpctl.memory.MemoryUSMShared`, `MemoryUSMDevice`, and `MemoryUSMHost` objects keep their queue instead of being restored on the default device. Pickling memory whose queue can not be pickled raises `pickle.PicklingError` [gh-2406](https://github.com/IntelPython/dpctl/pull/2406)
-* NumPy is no longer a build dependency of `dpctl`, only a run-time dependency [gh-2436](https://github.com/IntelPython/dpctl/pull/2436)
-* Filter selector strings are implemented in `dpctl` instead of relying on the deprecated DPC++ `sycl_ext_oneapi_filter_selector` extension, and device numbers in a list of filters, such as `"0,1"`, now refer to the same devices as when used in separate filters [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* `dpctl.SyclDevice.filter_string` and `dpctl.SyclDevice.get_filter_string` raise `ValueError` for backends and device types not supported in filter selector strings, instead of returning a string containing `"unknown"` [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* A filter selector string with a filter that has no components, such as `":"` or `"gpu:0,:"`, is rejected as malformed instead of selecting any device [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* `dpctl.SyclQueue.copy`, `dpctl.SyclQueue.copy_async`, `dpctl.SyclQueue.fill`, `dpctl.SyclQueue.fill_async`, `dpctl.LocalAccessor`, `dpctl.WorkGroupMemory`, and `dpctl.compiler.SpecializationConstant` accept a data type in any form `numpy.dtype` accepts, for any data type whose values are plain bytes, rather than a fixed set of type strings [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-* `dpctl.compiler.SpecializationConstant` accepts NumPy scalars [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
-* The `dpctl.compiler.SyclKernelBundleCompilationError` raised by `dpctl.compiler.create_kernel_bundle_from_source` and `create_kernel_bundle_from_spirv` contains the build log when the program could not be built [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* CMake scripts are installed to `dpctl/cmake` instead of `dpctl/resources/cmake`, where scikit-build-core finds `dpctl-config.cmake` without hints, and `dpctl-config.cmake` locates the package relative to itself instead of running Python. It no longer finds the `Development.Module` component of Python, so projects that use the `Python_*` variables or targets must call `find_package(Python)` themselves [gh-2456](https://github.com/IntelPython/dpctl/pull/2456)
-
-### Deprecated
-* Deprecated `dpctl.SyclQueue._submit_keep_args_alive` in favor of `dpctl.SyclQueue.keep_args_alive`, which it now calls and which behaves identically [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Deprecated the order manager's `add_event_pair`, `host_task_events` and `num_host_task_events`, as `host_task` is no longer used for managing object lifetimes, in favor of `add_event`, `add_cleanup_event`, `cleanup_events` and `num_cleanup_events`; they do not yet emit a `DeprecationWarning` [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* Deprecated the `dpctl.compiler.SyclKernel` properties `work_group_size`, `preferred_work_group_size_multiple`, `private_mem_size`, `max_num_sub_groups`, `max_sub_group_size`, `compile_num_sub_groups` and `compile_sub_group_size` in favor of the `get_*` methods of the same name; they emit a `DeprecationWarning` [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-
-### Removed
-* Removed the deprecated `dpctl.program` submodule, use `dpctl.compiler` instead [gh-2407](https://github.com/IntelPython/dpctl/pull/2407)
-* Removed support for Python 3.10 [gh-2424](https://github.com/IntelPython/dpctl/pull/2424)
-
-### Fixed
-* `dpctl.SyclQueue.submit_async` and `dpctl.SyclQueue.submit` no longer reject kernels compiled from SYCL source that take a `sycl::local_accessor`: a `dpctl.LocalAccessor` is counted as up to 4 kernel arguments, and the arguments of kernels whose number of arguments can not be queried are not checked [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
-* `DPCTLKernel_GetNumArgs` returns -1 instead of aborting the process when the number of arguments can not be queried, and `dpctl.compiler.SyclKernel.get_num_args` raises `RuntimeError` [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
-* `dpctl.select_device_with_aspects` no longer raises `SyclDeviceCreationError` when every device with the required aspects has a selector score of zero [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
-* Removed stale `select_host_device` and `has_host_device` names from `dpctl.__all__`, which made `from dpctl import *` fail with `AttributeError` [gh-2410](https://github.com/IntelPython/dpctl/pull/2410)
-* A USM allocation that fails now drops the references held for offloaded tasks that have completed, and is attempted once more if that released anything, so that memory only waiting to be given up is not reported as unavailable [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
-* `dpctl.SyclPlatform.get_devices` no longer prints Unified Runtime warnings for `device_type="custom"` on non-OpenCL platforms, where custom devices are not supported [gh-2306](https://github.com/IntelPython/dpctl/pull/2306)
-* Fixed building with the open source DPC++ compiler and CMake 4.5 or newer, which identifies it as `DPClang` instead of `Clang` [gh-2433](https://github.com/IntelPython/dpctl/pull/2433)
-* Building with the open source DPC++ toolchain no longer requires the toolchain to bundle the OpenCL ICD loader, which `dpctl` loads at run time [gh-2435](https://github.com/IntelPython/dpctl/pull/2435)
-* `dpctl.utils.SequentialOrderManager` no longer keeps every queue alive until `clear()`: it holds queues by weak reference and drops the order manager of a queue once the queue is gone and its work is complete, so a program that keeps creating queues no longer runs out of memory [gh-2426](https://github.com/IntelPython/dpctl/pull/2426)
-* `DPCTLDeviceSelector_Score` returns correct scores for filter selectors with device numbers [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* `DPCTLKernel_Get*` device-specific queries return 0 instead of terminating the process when the SYCL runtime throws [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
-* `find_package(Dpctl <version>)` no longer rejects `dpctl` as being of unknown version, as a `dpctl-config-version.cmake` is installed next to `dpctl-config.cmake` [gh-2456](https://github.com/IntelPython/dpctl/pull/2456)
-* `DPCTLQueue_Memcpy`, `DPCTLQueue_CopyData` and their `WithEvents` variants return `nullptr` for a null pointer and a nonzero byte count in AdaptiveCpp builds as well, where the copy was submitted and crashed the process [gh-2452](https://github.com/IntelPython/dpctl/pull/2452)
-
-### Maintenance
-* Removed the `-fno-sycl-id-queries-fit-in-int` compile option, which none of the `dpctl` extensions need since `dpctl.tensor` moved to `dpnp` [gh-2413](https://github.com/IntelPython/dpctl/pull/2413)
-* The C-API tests are now built and run in the workflows using the open source DPC++ compiler on Linux and Windows [gh-2435](https://github.com/IntelPython/dpctl/pull/2435)
-
-* Added Intel CI (`.github/workflows/intel-ci.yml` and `ci/`), which builds and tests the conda packages and wheels and runs the examples; `conda-recipe/` is now the only, conda-forge, recipe, and `conda-package.yml` and `conda-package-cf.yml` are removed [gh-2409](https://github.com/IntelPython/dpctl/pull/2409)
-* Changed the development packages on `dppy/label/dev` to build against conda-forge only, and the wheels there to declare `intel-sycl-rt` and `intel-cmplr-lib-rt` in their metadata, at least the compiler version they were built with [gh-2409](https://github.com/IntelPython/dpctl/pull/2409)
-* Changed the conda recipe's tests to `pip check`, the import and `python -m dpctl -f`, as in the conda-forge feedstock, so `conda build` and `conda build --test` no longer run the test suite; run it with `ci/hooks.py`, or with `python -m pytest --pyargs dpctl` in an environment with dpctl installed [gh-2409](https://github.com/IntelPython/dpctl/pull/2409)
-* Changed the install instructions in `README.md` and the documentation to conda-forge and PyPI [gh-2409](https://github.com/IntelPython/dpctl/pull/2409)
-* Build with `scikit-build-core` instead of `scikit-build` and `setuptools`, and compute the version with `setuptools-scm` instead of `versioneer`: `setup.py` is removed, so build with `pip install .` and add `-e` for an editable install, and `scripts/build_locally.py --skip-editable` now installs `dpctl` into the environment instead of building it in place [gh-2345](https://github.com/IntelPython/dpctl/pull/2345)
+<!-- towncrier release notes start -->
 
 ## [0.23.0] - Oct. 22, 2026
 
