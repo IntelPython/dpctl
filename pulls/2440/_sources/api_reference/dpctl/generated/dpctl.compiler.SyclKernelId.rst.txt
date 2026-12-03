@@ -1,0 +1,30 @@
+﻿dpctl.compiler.SyclKernelId
+===========================
+
+.. currentmodule:: dpctl.compiler
+
+
+
+.. autoclass:: SyclKernelId
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SyclKernelId.__init__
+      ~SyclKernelId.addressof_ref
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SyclKernelId.name
+   
+   

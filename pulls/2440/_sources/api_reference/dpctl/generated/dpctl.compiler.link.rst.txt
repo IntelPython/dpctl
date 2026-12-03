@@ -1,0 +1,6 @@
+﻿dpctl.compiler.link
+===================
+
+.. currentmodule:: dpctl.compiler
+
+.. autofunction:: link

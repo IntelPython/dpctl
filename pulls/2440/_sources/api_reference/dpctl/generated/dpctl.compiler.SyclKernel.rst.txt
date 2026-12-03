@@ -1,0 +1,39 @@
+﻿dpctl.compiler.SyclKernel
+=========================
+
+.. currentmodule:: dpctl.compiler
+
+
+
+.. autoclass:: SyclKernel
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SyclKernel.__init__
+      ~SyclKernel.addressof_ref
+      ~SyclKernel.compile_num_sub_groups
+      ~SyclKernel.compile_sub_group_size
+      ~SyclKernel.get_function_name
+      ~SyclKernel.get_num_args
+      ~SyclKernel.max_num_sub_groups
+      ~SyclKernel.max_sub_group_size
+      ~SyclKernel.preferred_work_group_size_multiple
+      ~SyclKernel.private_mem_size
+      ~SyclKernel.work_group_size
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SyclKernel.num_args
+   
+   
