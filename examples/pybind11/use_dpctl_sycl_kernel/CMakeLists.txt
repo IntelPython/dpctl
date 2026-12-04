@@ -32,14 +32,7 @@ find_package(Dpctl REQUIRED)
 
 set(py_module_name _use_kernel)
 set(_sources use_kernel/_example.cpp)
-pybind11_add_module(${py_module_name}
-    MODULE
-    ${_sources}
-)
+pybind11_add_module(${py_module_name} MODULE ${_sources})
 add_sycl_to_target(TARGET ${py_module_name} SOURCES ${_sources})
 target_include_directories(${py_module_name} PUBLIC ${Dpctl_INCLUDE_DIRS})
-install(TARGETS ${py_module_name}
-  DESTINATION use_kernel
-)
-
-set(ignoreMe "${SKBUILD}")
+install(TARGETS ${py_module_name} DESTINATION use_kernel)

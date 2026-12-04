@@ -77,7 +77,8 @@ jobs:
               "adaptivecpp=*=cpu_llvm19*" "clang=19.*" "clangxx=19.*" \
               "hip-runtime-amd=6.*" \
               intel-opencl-rt \
-              cmake cython ninja numpy pybind11 pytest scikit-build "setuptools<80" versioneer
+              cmake cython cython-cmake ninja numpy pybind11 pytest scikit-build-core \
+              setuptools setuptools-scm
 
       - name: Report the environment
         run: |
@@ -113,9 +114,8 @@ jobs:
           for d in ${SYCL_EXAMPLES}; do
             pushd "examples/${d}" > /dev/null
             CC="${CONDA_PREFIX}/bin/clang" CXX="${CONDA_PREFIX}/bin/acpp" \
-                python setup.py build_ext --inplace -G Ninja -- \
-                    -DDPCTL_SYCL_PROVIDER=AdaptiveCpp \
-                    -DDpctl_DIR="${GITHUB_WORKSPACE}/cmake"
+                python -m pip install --no-build-isolation --no-deps -e . \
+                    --config-settings=cmake.define.DPCTL_SYCL_PROVIDER=AdaptiveCpp
             popd > /dev/null
           done
           for d in ${C_EXAMPLES}; do

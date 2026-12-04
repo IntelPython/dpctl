@@ -129,7 +129,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install numpy cython "setuptools<80" pytest "scikit-build<1.0" cmake ninja "versioneer[toml]==0.29"
+          python -m pip install numpy cython pytest scikit-build-core setuptools-scm cython-cmake cmake ninja
 
       - name: Build GTest
         shell: pwsh
@@ -187,15 +187,15 @@ jobs:
               --compiler-root="%SYCL_BUNDLE_FOLDER%\dpcpp_compiler\bin" ^
               --cmake-opts="-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DDPCTL_BUILD_CAPI_TESTS=ON -DGTest_DIR=%GTEST_DIR%" || exit /b 1
           set "BUILD_DIR="
-          for /d %%d in (_skbuild\*) do (
+          for /d %%d in (build\*) do (
               if defined BUILD_DIR (
-                  echo ::error::more than one build directory in _skbuild
+                  echo ::error::more than one build directory in build
                   exit /b 1
               )
-              set "BUILD_DIR=%CD%\%%d\cmake-build"
+              set "BUILD_DIR=%CD%\%%d"
           )
           if not defined BUILD_DIR (
-              echo ::error::no build directory in _skbuild
+              echo ::error::no build directory in build
               exit /b 1
           )
           echo BUILD_DIR=%BUILD_DIR%>> "%GITHUB_ENV%"

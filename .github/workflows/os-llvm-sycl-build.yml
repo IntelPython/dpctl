@@ -161,7 +161,7 @@ jobs:
       - name: Install dpctl dependencies
         shell: bash -l {0}
         run: |
-          pip install numpy cython setuptools"<80" pytest scikit-build"<1.0" cmake ninja versioneer[toml]==0.29
+          pip install numpy cython pytest scikit-build-core setuptools-scm cython-cmake cmake ninja
 
       - name: Create set_allvars.sh
         shell: bash -l {0}
@@ -217,7 +217,7 @@ jobs:
         shell: bash -l {0}
         run: |
           source set_allvars.sh
-          cmake --build _skbuild/*/cmake-build --target dpctl_c_api_tests
+          cmake --build build/* --target dpctl_c_api_tests
 
       - name: Run C-API tests
         shell: bash -l {0}
@@ -225,5 +225,5 @@ jobs:
           DPCTL_VERBOSITY: warning
         run: |
           source set_allvars.sh
-          cd _skbuild/*/cmake-build/libsyclinterface/tests
+          cd build/*/libsyclinterface/tests
           ./dpctl_c_api_tests
