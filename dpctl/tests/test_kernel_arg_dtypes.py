@@ -104,6 +104,7 @@ def _to_device(q, host):
         ("double", "f8"),
     ],
 )
+@pytest.mark.unsupported_on_acpp
 def test_numpy_scalar_arg(ctype, dtype):
     q = _opencl_queue_or_skip()
     _skip_if_no_aspect(q, ctype)
@@ -142,6 +143,7 @@ def _complex_half_scalar(kind, value):
         ("double2", "c16"),
     ],
 )
+@pytest.mark.unsupported_on_acpp
 def test_complex_scalar_arg(ctype, kind):
     q = _opencl_queue_or_skip()
     _skip_if_no_aspect(q, ctype)
@@ -181,6 +183,7 @@ def test_complex_scalar_arg(ctype, kind):
     assert np.array_equal(res, expected.astype(res.dtype))
 
 
+@pytest.mark.unsupported_on_acpp
 def test_bcomplex32_scalar_arg():
     ml_dtypes = pytest.importorskip("ml_dtypes", minversion="0.6")
     q = _opencl_queue_or_skip()
@@ -199,6 +202,7 @@ def test_bcomplex32_scalar_arg():
 
 
 @pytest.mark.parametrize("arg", [True, 1, 1.5, 1 - 2j])
+@pytest.mark.unsupported_on_acpp
 def test_python_scalar_args(arg):
     q = _opencl_queue_or_skip()
     src = "kernel void k(global int *a, int d) { a[get_global_id(0)] = d; }"
@@ -208,6 +212,7 @@ def test_python_scalar_args(arg):
         q.submit(krn, [a_usm, arg], [8])
 
 
+@pytest.mark.unsupported_on_acpp
 def test_bfloat16_scalar_arg():
     ml_dtypes = pytest.importorskip("ml_dtypes")
     q = _opencl_queue_or_skip()
@@ -336,6 +341,7 @@ def test_structured_scalar_raw_kernel_arg():
         ("long2", np.dtype([("x", "i8"), ("y", "i8")]), "i8"),
     ],
 )
+@pytest.mark.unsupported_on_acpp
 def test_local_accessor_arg(ctype, dtype, base):
     q = _opencl_queue_or_skip()
     _skip_if_no_aspect(q, ctype)
@@ -418,6 +424,7 @@ def test_work_group_memory_dtypes():
 @pytest.mark.parametrize(
     "arg", [np.str_("ab"), np.datetime64("2026-01-01"), "ab", None]
 )
+@pytest.mark.unsupported_on_acpp
 def test_unsupported_scalar_args(arg):
     q = _opencl_queue_or_skip()
     src = "kernel void k(global int *a, int d) { a[get_global_id(0)] = d; }"
