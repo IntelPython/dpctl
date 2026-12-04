@@ -12,6 +12,10 @@ It implements creation of interoperability
 as well as creation of individual ``sycl::kernel``, suitable for submission for
 execution via :py:meth:`dpctl.SyclQueue.submit`.
 
+It also exposes the kernel bundles of the kernels compiled into the
+application, in ``input``, ``object`` and ``executable`` states, along with
+the SYCL functions that compile, link, build and join them.
+
 .. py:module:: dpctl.compiler
 
 .. currentmodule:: dpctl.compiler
@@ -29,8 +33,26 @@ execution via :py:meth:`dpctl.SyclQueue.submit`.
     :toctree: generated
     :nosignatures:
 
+    get_kernel_bundle
+    has_kernel_bundle
+    get_kernel_ids
+    load_kernel_library
+    is_compatible
+    compile
+    link
+    build
+    join
+
+.. autosummary::
+    :toctree: generated
+    :nosignatures:
+
     SyclKernelBundle
+    SyclInputKernelBundle
+    SyclObjectKernelBundle
     SyclKernel
+    SyclKernelId
+    SyclDeviceImage
     SpecializationConstant
 
 .. autosummary::
