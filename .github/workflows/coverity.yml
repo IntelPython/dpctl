@@ -57,7 +57,7 @@ jobs:
 
       - name: Install dpctl dependencies
         run: |
-          pip install numpy cython setuptools"<80" scikit-build cmake ninja versioneer[toml]==0.29
+          pip install numpy cython setuptools"<80" scikit-build"<1.0" cmake ninja versioneer[toml]==0.29
 
       - name: Report compiler version
         run: |

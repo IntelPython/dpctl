@@ -133,7 +133,7 @@ jobs:
           pip install packaging
           NUMPY_SPEC=$(python -c "$NUMPY_SPEC_SCRIPT" "$TAG")
           echo "Building against ${NUMPY_SPEC}."
-          pip install "${NUMPY_SPEC}" cython setuptools">=70.1" scikit-build cmake sphinx"<7.2" pydot graphviz furo \
+          pip install "${NUMPY_SPEC}" cython setuptools">=70.1" scikit-build"<1.0" cmake sphinx"<7.2" pydot graphviz furo \
                       sphinxcontrib-programoutput sphinxcontrib-googleanalytics sphinx-design \
                       sphinxcontrib-jsmath sphinx-copybutton sphinxcontrib-spelling \
                       versioneer[toml]==0.29
