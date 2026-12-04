@@ -157,4 +157,8 @@ cdef size_t wait_for_releases(
 ctypedef void *(*pooled_owner_fn)(object) noexcept
 # records a use of a pooled allocation, returning whether it was recorded
 ctypedef bint (*record_use_fn)(void *, DPCTLSyclEventRef) noexcept nogil
-cdef void set_pool_use_hooks(pooled_owner_fn, record_use_fn) noexcept
+# whether a pooled allocation is owned by the in-order queue
+ctypedef bint (*owned_by_fn)(void *, DPCTLSyclQueueRef) noexcept nogil
+cdef void set_pool_use_hooks(
+    pooled_owner_fn, record_use_fn, owned_by_fn
+) noexcept

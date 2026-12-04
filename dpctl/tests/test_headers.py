@@ -92,6 +92,21 @@ def test_c_memory_pool_record_use(dpctl_c_extension):
     assert res == (1, 1, 1)
 
 
+def test_c_memory_pool_is_owned_by(dpctl_c_extension):
+    try:
+        q = dpctl.SyclQueue()
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclQueueCreationError):
+        pytest.skip()
+    in_order = dpctl.get_device_cached_in_order_queue(
+        (q.sycl_context, q.sycl_device)
+    )
+
+    n = 3 * 1024 + 17
+    assert dpctl_c_extension.pool_is_owned_by(in_order, in_order, n)
+    assert not dpctl_c_extension.pool_is_owned_by(in_order, q, n)
+    assert not dpctl_c_extension.pool_is_owned_by(q, q, n)
+
+
 def test_c_memory_pool_does_not_wait_with_gil(dpctl_c_extension):
     import dpctl.memory as dpm
 

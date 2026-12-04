@@ -266,9 +266,22 @@ Memory pool API
     Once released, the allocation is not reused before the work behind ``ERef``
     has completed, so the owner need not be kept alive for that work.
 
+.. c:function:: int Memory_PoolIsOwnedBy(void *opaque, DPCTLSyclQueueRef QRef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param QRef: Queue running the work that uses the allocation
+    :returns: 1 if the allocation comes from the memory pool and is owned by the
+        in-order queue behind ``QRef``, and 0 otherwise.
+
+    Such an allocation is reused by that queue only for work submitted after
+    the work using it, so neither the owner nor a recorded use is needed for
+    work on that queue.
+
 .. c:function:: void Memory_PoolEmptyCache(void)
 
-    Frees the USM allocations cached by the memory pool.
+    Frees the USM allocations cached by the memory pool. Waits for the work on
+    in-order queues that may still use cached blocks only if called without
+    the GIL.
 
 API for :c:struct:`PySyclKernelObject`
 --------------------------------------

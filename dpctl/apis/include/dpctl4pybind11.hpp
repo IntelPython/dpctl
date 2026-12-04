@@ -139,6 +139,7 @@ public:
     void (*Memory_PoolEmptyCache_)();
     int (*Memory_PoolOwns_)(void *);
     int (*Memory_PoolRecordUse_)(void *, DPCTLSyclEventRef);
+    int (*Memory_PoolIsOwnedBy_)(void *, DPCTLSyclQueueRef);
 
     // compiler
     DPCTLSyclKernelRef (*SyclKernel_GetKernelRef_)(PySyclKernelObject *);
@@ -288,7 +289,8 @@ private:
           Memory_PoolAllocate_(nullptr), Memory_PoolGetPointer_(nullptr),
           Memory_PoolRelease_(nullptr), Memory_PoolEmptyCache_(nullptr),
           Memory_PoolOwns_(nullptr), Memory_PoolRecordUse_(nullptr),
-          SyclKernel_GetKernelRef_(nullptr), SyclKernel_Make_(nullptr),
+          Memory_PoolIsOwnedBy_(nullptr), SyclKernel_GetKernelRef_(nullptr),
+          SyclKernel_Make_(nullptr),
           SyclKernelBundle_GetKernelBundleRef_(nullptr),
           SyclKernelBundle_Make_(nullptr),
           SyclInputKernelBundle_GetKernelBundleRef_(nullptr),
@@ -365,6 +367,7 @@ private:
         this->Memory_PoolEmptyCache_ = Memory_PoolEmptyCache;
         this->Memory_PoolOwns_ = Memory_PoolOwns;
         this->Memory_PoolRecordUse_ = Memory_PoolRecordUse;
+        this->Memory_PoolIsOwnedBy_ = Memory_PoolIsOwnedBy;
 
         // dpctl.compiler API
         this->SyclKernel_GetKernelRef_ = SyclKernel_GetKernelRef;
@@ -1287,6 +1290,20 @@ inline bool record_pooled_use(const std::shared_ptr<void> &owner,
                    const_cast<sycl::event *>(&e))) != 0;
 }
 
+/*!
+ * @brief Whether the pooled allocation `owner` manages is owned by the
+ * in-order queue `q`, which then reuses it only for work submitted after the
+ * work using it.
+ */
+inline bool owned_by(const std::shared_ptr<void> &owner, const sycl::queue &q)
+{
+    const auto &api = ::dpctl::detail::dpctl_capi::get();
+    return api.Memory_PoolIsOwnedBy_(
+               const_cast<void *>(static_cast<const void *>(&owner)),
+               reinterpret_cast<DPCTLSyclQueueRef>(
+                   const_cast<sycl::queue *>(&q))) != 0;
+}
+
 } // end of namespace detail
 
 /*!
@@ -1326,6 +1343,10 @@ inline sycl::event defer_release(sycl::queue &q,
  *
  * A `dpctl.memory` object whose allocation comes from dpctl's pool is not
  * held: the pool does not reuse the allocation before the kernel completes.
+ * One owned by the in-order queue `q` needs nothing, as `q` reuses it only for
+ * work submitted after the work using it, which must then be on `q`. If every
+ * object is such an allocation, nothing is submitted and the returned event is
+ * already complete.
  *
  * `q` is intended to be the queue running the work that uses `py_objs`.
  *
@@ -1345,22 +1366,34 @@ sycl::event keep_args_alive(sycl::queue &q,
 
     std::array<std::size_t, num> pooled{};
     std::size_t n_pooled = 0;
+    std::size_t n_owned = 0;
 
     for (std::size_t i = 0; i < num; ++i) {
         const auto &py_obj_i = py_objs[i];
         if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
             const auto &owner =
                 detail::ManagedMemory::extract_shared_ptr(py_obj_i);
-            if (detail::is_pooled(owner)) {
-                pooled[n_pooled++] = i;
+            if (!detail::is_pooled(owner)) {
+                held->usm_owners[held->n_usm_owners++] = owner;
+            }
+            else if (detail::owned_by(owner, q)) {
+                // `q` orders any reuse after the work on it
+                ++n_owned;
             }
             else {
-                held->usm_owners[held->n_usm_owners++] = owner;
+                pooled[n_pooled++] = i;
             }
         }
         else {
             held->objects[held->n_objects++] = py_obj_i.inc_ref();
         }
+    }
+
+    if (n_owned > 0 && n_pooled == 0 &&
+        held->n_usm_owners + held->n_objects == 0)
+    {
+        delete held;
+        return sycl::event{};
     }
 
     sycl::event marker;
@@ -1399,7 +1432,10 @@ sycl::event keep_args_alive(sycl::queue &q,
  * is what the release waits for.
  *
  * An allocation from dpctl's pool is not held: the pool does not reuse it
- * before the kernel completes.
+ * before the kernel completes. One owned by the in-order queue `q` needs
+ * nothing, as `q` reuses it only for work submitted after the work using it,
+ * which must then be on `q`. If every allocation is such, nothing is submitted
+ * and the returned event is already complete.
  *
  * `q` is intended to be the queue running the work that uses the allocations.
  *
@@ -1424,6 +1460,22 @@ inline sycl::event keep_usm_alive(sycl::queue &q,
     pooled->assign(std::make_move_iterator(first_pooled),
                    std::make_move_iterator(held->end()));
     held->erase(first_pooled, held->end());
+
+    // `q` orders any reuse of these after the work on it
+    std::size_t n_owned = 0;
+    pooled->erase(
+        std::remove_if(pooled->begin(), pooled->end(),
+                       [&q, &n_owned](const std::shared_ptr<void> &o) {
+                           const bool owned = detail::owned_by(o, q);
+                           n_owned += owned ? 1 : 0;
+                           return owned;
+                       }),
+        pooled->end());
+    if (n_owned > 0 && held->empty() && pooled->empty()) {
+        delete held;
+        delete pooled;
+        return sycl::event{};
+    }
 
     sycl::event marker;
     if (!held->empty()) {

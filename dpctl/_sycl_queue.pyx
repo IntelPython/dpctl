@@ -166,16 +166,21 @@ cdef dict _arg_type_by_itemsize = {
 # being imported, and C zero-initializes them
 cdef pooled_owner_fn _pooled_owner
 cdef record_use_fn _record_use
+cdef owned_by_fn _owned_by
 
 
 cdef void set_pool_use_hooks(
-    pooled_owner_fn pooled_owner, record_use_fn record_use
+    pooled_owner_fn pooled_owner,
+    record_use_fn record_use,
+    owned_by_fn owned_by,
 ) noexcept:
-    """Set how ``keep_args_alive`` finds pooled allocations and records their
-    uses, so that it need not hold the objects owning them."""
-    global _pooled_owner, _record_use
+    """Set how ``keep_args_alive`` finds pooled allocations, records their
+    uses and tells which a queue owns, so that it need not hold the objects
+    owning them."""
+    global _pooled_owner, _record_use, _owned_by
     _pooled_owner = pooled_owner
     _record_use = record_use
+    _owned_by = owned_by
 
 
 cdef int _hold_until(
@@ -1448,7 +1453,8 @@ cdef class SyclQueue(_SyclQueue):
             dpctl.SyclEvent:
                 An event that completes once ``args`` have stopped being used.
                 Its completion does not mean that ``args`` were released, only
-                that releasing them has come due.
+                that releasing them has come due. It is already complete if
+                nothing in ``args`` needs to be kept alive.
 
         Raises:
             TypeError:
@@ -1467,6 +1473,14 @@ cdef class SyclQueue(_SyclQueue):
         not a tuple or list, whose allocation comes from the memory pool is not
         held: the pool does not reuse the allocation before the kernel has
         completed.
+
+        An allocation from the pool owned by this in-order queue (see
+        :ref:`dpctl_memory_pool`) needs nothing, as the queue reuses it only
+        for work submitted after the work using it. ``depends`` is not
+        consulted for it, so the work using it must have been submitted to
+        this queue; work on another queue is covered by calling this method on
+        that queue. If every object in ``args`` is such an allocation, nothing
+        is submitted and the returned event is already complete.
 
         It is suggested to call this on the queue running the work that uses
         ``args``: the kernel is ordered only against work submitted to the queue
@@ -1498,6 +1512,8 @@ cdef class SyclQueue(_SyclQueue):
         cdef list pooled = []
         cdef list held = []
         cdef list not_recorded = []
+        cdef size_t n_owned = 0
+        cdef void *opaque = NULL
         cdef SyclEvent marker
 
         if depends is not None:
@@ -1522,10 +1538,18 @@ cdef class SyclQueue(_SyclQueue):
 
         if _pooled_owner is not NULL:
             for obj in (args if isinstance(args, (tuple, list)) else (args,)):
-                if _pooled_owner(obj) is not NULL:
-                    pooled.append(obj)
-                else:
+                opaque = _pooled_owner(obj)
+                if opaque is NULL:
                     held.append(obj)
+                elif _owned_by(opaque, QRef):
+                    # this queue orders any reuse after the work on it
+                    n_owned += 1
+                else:
+                    pooled.append(obj)
+
+        if n_owned > 0 and not pooled and not held:
+            free(depEvents)
+            return SyclEvent()
 
         with nogil:
             ERef = submit_keep_alive_marker_ref(QRef, depEvents, nDE)
@@ -1539,7 +1563,7 @@ cdef class SyclQueue(_SyclQueue):
         marker = SyclEvent._create(ERef)
         ERef = marker.get_event_ref()
 
-        if not pooled:
+        if not pooled and n_owned == 0:
             _hold_until(args, QRef, ERef)
             return marker
         if held:

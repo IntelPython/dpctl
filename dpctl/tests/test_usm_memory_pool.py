@@ -460,6 +460,58 @@ def test_owned_blocks_across_threads(in_order_queue, caching):
     assert errors == []
 
 
+def test_keep_args_alive_submits_nothing_for_owned_blocks(
+    in_order_queue, caching
+):
+    n = 48 * 1024 * 1024 + 17
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    in_order_queue.keep_args_alive(()).wait()
+    ev = _fill(in_order_queue, m, 1)
+    ref = sys.getrefcount(m)
+    gate = in_order_queue.keep_args_alive((m,), [ev])
+    # a kernel would be queued behind the fills
+    assert gate.execution_status == dpctl.event_status_type.complete
+    assert in_order_queue.keep_args_alive(m).execution_status == (
+        dpctl.event_status_type.complete
+    )
+    assert sys.getrefcount(m) == ref
+    ev.wait()
+
+
+def test_keep_args_alive_marks_owned_blocks_with_others(
+    queue, in_order_queue, caching
+):
+    n = 48 * 1024 * 1024 + 17
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    in_order_queue.keep_args_alive(()).wait()
+    queue.keep_args_alive(()).wait()
+    other = object()
+    ref_other = sys.getrefcount(other)
+    _stop_deferred_release_watcher()
+    try:
+        ev = _fill(in_order_queue, m, 1)
+        gate = in_order_queue.keep_args_alive((m, other))
+        assert gate.execution_status != dpctl.event_status_type.complete
+        assert sys.getrefcount(other) == ref_other + 1
+        # no arguments still give a kernel after the queue's work
+        empty = in_order_queue.keep_args_alive(())
+        assert empty.execution_status != dpctl.event_status_type.complete
+        # a use on another queue is recorded, not covered
+        ptr = m._pointer
+        other_gate = queue.keep_args_alive((m,), [ev])
+        del m
+        m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+        if other_gate.execution_status != dpctl.event_status_type.complete:
+            assert m2._pointer != ptr
+        gate.wait()
+        empty.wait()
+        other_gate.wait()
+    finally:
+        _start_deferred_release_watcher()
+    _drain_deferred_releases()
+    assert sys.getrefcount(other) == ref_other
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)

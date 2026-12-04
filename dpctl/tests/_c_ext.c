@@ -150,6 +150,36 @@ static PyObject *py_pool_record_use(PyObject *self_unused, PyObject *args)
     return Py_BuildValue("(iii)", owns, submitted, recorded);
 }
 
+static PyObject *py_pool_is_owned_by(PyObject *self_unused, PyObject *args)
+{
+    PyObject *alloc_q_arg = NULL;
+    PyObject *q_arg = NULL;
+    Py_ssize_t nbytes = 0;
+    int status = -1;
+    void *opaque = NULL;
+    int owned = 0;
+
+    (void)(self_unused); // avoid unused arguments warning
+    status = PyArg_ParseTuple(args, "O!O!n", &PySyclQueueType, &alloc_q_arg,
+                              &PySyclQueueType, &q_arg, &nbytes);
+    if (!status) {
+        return NULL;
+    }
+
+    opaque = Memory_PoolAllocate(
+        (size_t)nbytes, DPCTL_USM_DEVICE,
+        SyclQueue_GetQueueRef((struct PySyclQueueObject *)alloc_q_arg));
+    if (opaque == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    owned = Memory_PoolIsOwnedBy(
+        opaque, SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg));
+    Memory_PoolRelease(opaque);
+
+    return PyBool_FromLong(owned);
+}
+
 static PyMethodDef CExtMethods[] = {
     {"is_sycl_queue", py_is_sycl_queue, METH_VARARGS,
      "Checks if input object is a dpctl.SyclQueue instance"},
@@ -161,6 +191,9 @@ static PyMethodDef CExtMethods[] = {
     {"pool_record_use", py_pool_record_use, METH_VARARGS,
      "Allocates from the memory pool, records a use of it by an empty kernel "
      "whose event is assigned to the given event, and releases it"},
+    {"pool_is_owned_by", py_pool_is_owned_by, METH_VARARGS,
+     "Allocates device memory from the memory pool for the first queue, and "
+     "returns whether the second queue owns it"},
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 
