@@ -49,8 +49,11 @@ public:
 
     /*! @brief Frees the blocks cached by all pools, and drops the pools left
      * with no USM allocation and no other owner.
+     *
+     * With `wait`, waits for the work on in-order queues that may still use
+     * their cached blocks, which are otherwise freed by a later call.
      */
-    static void empty_cache() noexcept;
+    static void empty_cache(bool wait) noexcept;
 
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;

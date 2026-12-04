@@ -1150,7 +1150,11 @@ pool_allocate(std::size_t nbytes, sycl::usm::alloc kind, const sycl::queue &q)
     return owner;
 }
 
-/*! @brief Frees the USM allocations cached by dpctl's memory pool */
+/*! @brief Frees the USM allocations cached by dpctl's memory pool.
+ *
+ * Waits for the work on in-order queues that may still use cached blocks only
+ * when called without the GIL.
+ */
 inline void pool_empty_cache()
 {
     ::dpctl::detail::dpctl_capi::get().Memory_PoolEmptyCache_();

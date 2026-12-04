@@ -104,8 +104,8 @@ void *allocate_from_pool(std::size_t nbytes,
     }
 
     dpctl::memory::MemoryPool::Block *block =
-        after_released ? pool->allocate_after_released(nbytes)
-                       : pool->allocate(nbytes);
+        after_released ? pool->allocate_after_released(nbytes, &q)
+                       : pool->allocate(nbytes, &q);
     if (!block) {
         return nullptr;
     }
@@ -230,9 +230,23 @@ bool OpaqueSmartPtr_RecordUse(void *opaque_ptr, DPCTLSyclEventRef ERef) noexcept
     return deleter->record_use(*e);
 }
 
-void MemoryPool_EmptyCache() noexcept
+/*! @brief Frees the USM allocations cached by the memory pools. With `wait`,
+ * waits for the work on in-order queues that may still use cached blocks.
+ */
+/*! @brief Whether the pooled allocation owned by `opaque_ptr` is owned by
+ * the in-order queue behind `QRef`, whose order then covers the work on it.
+ */
+bool OpaqueSmartPtr_IsOwnedBy(void *opaque_ptr, DPCTLSyclQueueRef QRef) noexcept
 {
-    dpctl::memory::MemoryPoolRegistry::empty_cache();
+    auto sptr = reinterpret_cast<std::shared_ptr<void> *>(opaque_ptr);
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    auto deleter = std::get_deleter<dpctl::memory::USMPoolDeleter>(*sptr);
+    return deleter && q && deleter->owned_by(*q);
+}
+
+void MemoryPool_EmptyCache(bool wait) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::empty_cache(wait);
 }
 
 void MemoryPool_GetStats(dpctl::memory::MemoryPoolStats *stats) noexcept

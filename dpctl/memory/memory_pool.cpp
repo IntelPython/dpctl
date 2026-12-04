@@ -31,7 +31,9 @@
 #include <limits>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <sycl/sycl.hpp>
+#include <utility>
 #include <vector>
 
 #include "memory_pool.hpp"
@@ -82,6 +84,14 @@ void drop_completed(std::vector<sycl::event> &uses) noexcept
                uses.end());
 }
 
+// whether two free neighbours can be merged: unowned blocks have no pending
+// work, so they can join an owned one, which the result then belongs to
+bool same_owner_or_none(const MemoryPool::Block *a,
+                        const MemoryPool::Block *b) noexcept
+{
+    return !a->owner || !b->owner || *a->owner == *b->owner;
+}
+
 // frees `ptr` now if it cannot be added to `to_free`
 void add_to_free(std::vector<void *> &to_free,
                  void *ptr,
@@ -99,27 +109,34 @@ void add_to_free(std::vector<void *> &to_free,
 
 } // namespace
 
-MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
+MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
+                                        const sycl::queue *q) noexcept
 {
     const std::size_t size = round_up(nbytes, block_granularity);
     if (size == 0) {
         return nullptr;
     }
     const bool small = size <= small_block_limit;
+    std::optional<sycl::queue> owner = owner_for(q);
 
     std::vector<void *> to_free;
     Block *block = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         reuse_released(false, to_free);
-        block = take_free(size, small);
+        block = take_free(size, small, owner);
         if (!block && !released_.empty()) {
             reuse_released(true, to_free);
-            block = take_free(size, small);
+            block = take_free(size, small, owner);
         }
         if (block) {
             split(block, size);
+            block->owner = owner;
             add_used(block->size);
+        }
+        else {
+            // so that a later allocation can use them
+            fence_other_owners(size, small, owner);
         }
     }
     for (void *ptr : to_free) {
@@ -148,6 +165,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes) noexcept
     }
     add_reserved(alloc_size);
     split(block, size);
+    block->owner = std::move(owner);
     add_used(block->size);
     return block;
 }
@@ -196,14 +214,53 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
     }
 }
 
-void MemoryPool::empty_cache() noexcept
+bool MemoryPool::owned_by(Block *block, const sycl::queue &q) noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return block->owner && *block->owner == q;
+}
+
+void MemoryPool::empty_cache(bool wait) noexcept
 {
     std::vector<void *> to_free;
+    std::vector<sycl::event> barriers;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         reuse_released(true, to_free);
-        for (FreeBlocks *free_set : {&free_small_, &free_large_}) {
-            for (auto it = free_set->begin(); it != free_set->end();) {
+        // work on the owning queue may still use its free blocks
+        for (OwnedFreeLists &owned : owned_free_) {
+            std::vector<Block *> blocks;
+            try {
+                for (bool is_small : {true, false}) {
+                    const FreeBlocks &free_set = owned.lists.of(is_small);
+                    blocks.insert(blocks.end(), free_set.begin(),
+                                  free_set.end());
+                }
+                sycl::event barrier;
+                if (fence(owned.owner, blocks, &barrier)) {
+                    barriers.push_back(barrier);
+                }
+            } catch (...) {
+                // stays cached
+            }
+        }
+        drop_empty_owned_lists();
+    }
+    if (wait) {
+        for (sycl::event &e : barriers) {
+            try {
+                e.wait();
+            } catch (...) {
+                // the blocks stay pending until the barrier reports complete
+            }
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        reuse_released(true, to_free);
+        for (bool is_small : {true, false}) {
+            FreeBlocks &free_set = free_.of(is_small);
+            for (auto it = free_set.begin(); it != free_set.end();) {
                 Block *block = *it;
                 if (block->prev || block->next) {
                     ++it;
@@ -211,7 +268,7 @@ void MemoryPool::empty_cache() noexcept
                 }
                 remove_cached(block->size);
                 remove_reserved(block->size);
-                it = free_set->erase(it);
+                it = free_set.erase(it);
                 add_to_free(to_free, block->ptr, ctx_);
                 delete block;
             }
@@ -223,7 +280,8 @@ void MemoryPool::empty_cache() noexcept
 }
 
 MemoryPool::Block *
-MemoryPool::allocate_after_released(std::size_t nbytes) noexcept
+MemoryPool::allocate_after_released(std::size_t nbytes,
+                                    const sycl::queue *q) noexcept
 {
     for (std::size_t batch = 1;; batch *= 2) {
         std::vector<sycl::event> uses;
@@ -252,8 +310,8 @@ MemoryPool::allocate_after_released(std::size_t nbytes) noexcept
             }
         }
 
-        empty_cache();
-        if (Block *block = allocate(nbytes)) {
+        empty_cache(true);
+        if (Block *block = allocate(nbytes, q)) {
             return block;
         }
         if (waited < batch) {
@@ -266,7 +324,11 @@ MemoryPoolStats MemoryPool::stats() noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
     MemoryPoolStats stats = stats_;
-    stats.free_blocks = free_small_.size() + free_large_.size();
+    stats.free_blocks = free_.small.size() + free_.large.size();
+    for (const OwnedFreeLists &owned : owned_free_) {
+        stats.free_blocks +=
+            owned.lists.small.size() + owned.lists.large.size();
+    }
     return stats;
 }
 
@@ -342,41 +404,57 @@ bool MemoryPool::unused() noexcept
 // expects mutex_ to be held; returns the USM allocation to free, if any
 void *MemoryPool::make_free(Block *block)
 {
-    FreeBlocks &free_set = free_blocks(block->small);
-
     add_cached(block->size);
     block->free = true;
 
-    if (Block *prev = block->prev; prev && prev->free) {
-        free_set.erase(prev);
+    if (Block *prev = block->prev;
+        prev && prev->free && same_owner_or_none(prev, block))
+    {
+        erase_free(prev);
         prev->size += block->size;
         prev->next = block->next;
         if (block->next) {
             block->next->prev = prev;
         }
+        if (!prev->owner) {
+            prev->owner = std::move(block->owner);
+        }
         delete block;
         block = prev;
     }
-    if (Block *next = block->next; next && next->free) {
-        free_set.erase(next);
+    if (Block *next = block->next;
+        next && next->free && same_owner_or_none(block, next))
+    {
+        erase_free(next);
         block->size += next->size;
         block->next = next->next;
         if (next->next) {
             next->next->prev = block;
         }
+        if (!block->owner) {
+            block->owner = std::move(next->owner);
+        }
         delete next;
     }
+    drop_empty_owned_lists();
 
     const bool whole = !block->prev && !block->next;
     if (whole && MemoryPoolRegistry::cache_exceeded()) {
-        remove_cached(block->size);
-        remove_reserved(block->size);
-        void *ptr = block->ptr;
-        delete block;
-        return ptr;
+        if (!block->owner) {
+            remove_cached(block->size);
+            remove_reserved(block->size);
+            void *ptr = block->ptr;
+            delete block;
+            return ptr;
+        }
+        // freed once the work on its owner that may use it has completed
+        std::vector<Block *> blocks{block};
+        if (fence(*block->owner, blocks, nullptr)) {
+            return nullptr;
+        }
     }
     try {
-        free_set.insert(block);
+        insert_free(block);
     } catch (...) {
         // leaked, never merged with its neighbours again
         block->free = false;
@@ -409,29 +487,179 @@ void MemoryPool::reuse_released(bool all, std::vector<void *> &to_free)
     released_.resize(kept);
 }
 
-// expects mutex_ to be held
-MemoryPool::Block *MemoryPool::take_free(std::size_t size, bool small)
+std::optional<sycl::queue>
+MemoryPool::owner_for(const sycl::queue *q) const noexcept
 {
-    FreeBlocks &free_set = free_blocks(small);
-    Block probe{nullptr, size, true, small, nullptr, nullptr};
-    auto it = free_set.lower_bound(&probe);
-    if (it == free_set.end()) {
-        return nullptr;
+    if (!q || kind_ != sycl::usm::alloc::device) {
+        // the host accesses host and shared USM outside any queue's order
+        return std::nullopt;
     }
-    Block *block = *it;
-    if (!small) {
-        const std::size_t max_split = MemoryPoolRegistry::get_max_split_size();
-        // no later block, being larger, fits either
-        if (block->size >= max_split &&
-            (size < max_split || block->size - size > small_block_limit))
-        {
-            return nullptr;
+    try {
+        if (q->is_in_order()) {
+            return *q;
+        }
+    } catch (...) {
+    }
+    return std::nullopt;
+}
+
+// expects mutex_ to be held
+MemoryPool::FreeLists *
+MemoryPool::find_lists(const std::optional<sycl::queue> &owner)
+{
+    if (!owner) {
+        return &free_;
+    }
+    for (OwnedFreeLists &owned : owned_free_) {
+        if (owned.owner == *owner) {
+            return &owned.lists;
         }
     }
-    free_set.erase(it);
-    block->free = false;
-    remove_cached(block->size);
+    return nullptr;
+}
+
+// expects mutex_ to be held
+MemoryPool::FreeLists &
+MemoryPool::lists(const std::optional<sycl::queue> &owner)
+{
+    if (FreeLists *found = find_lists(owner)) {
+        return *found;
+    }
+    owned_free_.push_back(OwnedFreeLists{*owner, FreeLists{}});
+    return owned_free_.back().lists;
+}
+
+// expects mutex_ to be held
+void MemoryPool::erase_free(Block *block)
+{
+    if (FreeLists *found = find_lists(block->owner)) {
+        found->of(block->small).erase(block);
+    }
+}
+
+// expects mutex_ to be held
+void MemoryPool::insert_free(Block *block)
+{
+    lists(block->owner).of(block->small).insert(block);
+}
+
+// expects mutex_ to be held; releases the queues that own no free block
+void MemoryPool::drop_empty_owned_lists()
+{
+    owned_free_.remove_if(
+        [](const OwnedFreeLists &owned) { return owned.lists.empty(); });
+}
+
+// expects mutex_ to be held; whether a free block of at least `size` may serve
+// a request of `size`
+bool MemoryPool::fits(const Block *block, std::size_t size, bool small) const
+{
+    if (small) {
+        return true;
+    }
+    const std::size_t max_split = MemoryPoolRegistry::get_max_split_size();
+    return !(block->size >= max_split &&
+             (size < max_split || block->size - size > small_block_limit));
+}
+
+// expects mutex_ to be held; takes a free block owned by `owner`, or by no
+// queue
+MemoryPool::Block *
+MemoryPool::take_free(std::size_t size,
+                      bool small,
+                      const std::optional<sycl::queue> &owner)
+{
+    Block probe{nullptr, size, true, small, nullptr, nullptr};
+    auto take_from = [&](FreeLists *found) -> Block * {
+        if (!found) {
+            return nullptr;
+        }
+        FreeBlocks &free_set = found->of(small);
+        auto it = free_set.lower_bound(&probe);
+        // no later block, being larger, fits either
+        if (it == free_set.end() || !fits(*it, size, small)) {
+            return nullptr;
+        }
+        Block *block = *it;
+        free_set.erase(it);
+        block->free = false;
+        remove_cached(block->size);
+        return block;
+    };
+
+    Block *block = nullptr;
+    if (owner) {
+        block = take_from(find_lists(owner));
+    }
+    if (!block) {
+        block = take_from(&free_);
+    }
+    drop_empty_owned_lists();
     return block;
+}
+
+// expects mutex_ to be held; fences the free block of each other owner that
+// would have served a request of `size`
+void MemoryPool::fence_other_owners(std::size_t size,
+                                    bool small,
+                                    const std::optional<sycl::queue> &owner)
+{
+    Block probe{nullptr, size, true, small, nullptr, nullptr};
+    for (OwnedFreeLists &owned : owned_free_) {
+        if (owner && owned.owner == *owner) {
+            continue;
+        }
+        const FreeBlocks &free_set = owned.lists.of(small);
+        auto it = free_set.lower_bound(&probe);
+        if (it == free_set.end() || !fits(*it, size, small)) {
+            continue;
+        }
+        try {
+            std::vector<Block *> blocks{*it};
+            fence(owned.owner, blocks, nullptr);
+        } catch (...) {
+        }
+    }
+    drop_empty_owned_lists();
+}
+
+// expects mutex_ to be held; makes free blocks of `owner` released and owned
+// by no queue, reused once a barrier on `owner` completes, as work submitted
+// to it before then may use them; on failure they stay free and owned
+bool MemoryPool::fence(const sycl::queue &owner,
+                       std::vector<Block *> &blocks,
+                       sycl::event *barrier)
+{
+    if (blocks.empty()) {
+        return false;
+    }
+    sycl::event e;
+    try {
+        // `owner` may be a block's, which is reset below
+        sycl::queue q = owner;
+        released_.reserve(released_.size() + blocks.size());
+        e = q.ext_oneapi_submit_barrier();
+        for (Block *block : blocks) {
+            block->uses.reserve(1);
+        }
+    } catch (...) {
+        return false;
+    }
+    for (Block *block : blocks) {
+        if (block->free) {
+            erase_free(block);
+        }
+        remove_cached(block->size);
+        block->free = false;
+        block->owner.reset();
+        block->uses.push_back(e);
+        released_.push_back(block);
+        add_pending(block->size);
+    }
+    if (barrier) {
+        *barrier = e;
+    }
+    return true;
 }
 
 // expects mutex_ to be held; leaves `block` whole if splitting fails
@@ -449,7 +677,8 @@ void MemoryPool::split(Block *block, std::size_t size)
         return;
     }
     try {
-        free_blocks(block->small).insert(rest);
+        rest->owner = block->owner;
+        insert_free(rest);
     } catch (...) {
         delete rest;
         return;
