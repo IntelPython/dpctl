@@ -436,6 +436,28 @@ def test_cache_limit_fences_owned_blocks(in_order_queue, caching):
     assert stats["reserved_bytes"] <= reserved - n
 
 
+def test_owned_block_with_other_uses_over_cache_limit(
+    queue, in_order_queue, caching
+):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    queue.keep_args_alive(()).wait()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    reserved = dpm.get_pool_stats()["reserved_bytes"]
+    gate = queue.keep_args_alive((m,), [_fill(queue, m, 1)])
+    dpm.set_cache_limit(0)
+    # released while used on the other queue, then fenced on its owner once
+    # that use completes, as the cache is over its limit
+    del m
+    gate.wait()
+    dpm.empty_cache()
+    in_order_queue.wait()
+    dpm.empty_cache()
+    stats = dpm.get_pool_stats()
+    assert stats["pending_bytes"] == 0
+    assert stats["reserved_bytes"] <= reserved - n
+
+
 def test_owned_blocks_across_threads(in_order_queue, caching):
     import threading
 

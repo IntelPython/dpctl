@@ -1478,7 +1478,8 @@ cdef class SyclQueue(_SyclQueue):
         completed. The same goes for an object carrying such memory, either as
         a :mod:`dpctl.memory` object in its ``usm_data`` attribute, as arrays
         do, or, failing that, through a ``__sycl_usm_array_interface__``
-        pointing into a block of the pool in use in this queue's context.
+        pointing into a block of the pool in use in this queue's context. Only
+        that memory is then kept for the work, not the rest of the object.
 
         An allocation from the pool owned by this in-order queue (see
         :ref:`dpctl_memory_pool`) needs nothing, as the queue reuses it only

@@ -543,7 +543,9 @@ void MemoryPool::reuse_released(bool all, std::vector<void *> &to_free)
 {
     std::size_t kept = 0;
     bool stopped = false;
-    for (Block *block : released_) {
+    // by index, as make_free may fence a block, appending it
+    for (std::size_t i = 0; i < released_.size(); ++i) {
+        Block *block = released_[i];
         if (!stopped) {
             drop_completed(block->uses);
         }
