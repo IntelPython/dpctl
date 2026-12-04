@@ -16,7 +16,7 @@
         <link rel="prefetch" href="../../../../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
-        <title>dpctl.SyclPlatform.has_aspect_is_component - Data Parallel Control (dpctl) 0.24.0.dev75 documentation</title>
+        <title>dpctl.SyclPlatform.has_aspect_is_component - Data Parallel Control (dpctl) 0.24.0.dev134 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -174,7 +174,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev75 documentation</div></a>
+      <a href="../../../../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev134 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -198,7 +198,7 @@
     <img class="sidebar-logo" src="../../../../_static/dpctl.svg" alt="Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev75 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev134 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -726,7 +726,8 @@
 <span class="sig-prename descclassname"><span class="pre">SyclPlatform.</span></span><span class="sig-name descname"><span class="pre">has_aspect_is_component</span></span><a class="headerlink" href="#dpctl.SyclPlatform.has_aspect_is_component" title="Permalink to this definition">¶</a></dt>
 <dd><p>Returns <code class="docutils literal notranslate"><span class="pre">True</span></code> if all devices of this platform (if any) are
 component devices, <code class="docutils literal notranslate"><span class="pre">False</span></code> otherwise. A device with this aspect will
-have a composite device from which it is descended.</p>
+have a composite device from which it is descended. Always <code class="docutils literal notranslate"><span class="pre">False</span></code>
+if the SYCL implementation does not support the aspect.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Indicates if all devices of the platform are component devices.</p>
@@ -807,7 +808,7 @@ have a composite device from which it is descended.</p>
       
     </aside>
   </div>
-</div><script data-url_root="../../../../" id="documentation_options" src="../../../../_static/documentation_options.js?v=50e21879"></script>
+</div><script data-url_root="../../../../" id="documentation_options" src="../../../../_static/documentation_options.js?v=d0992534"></script>
     <script src="../../../../_static/doctools.js?v=888ff710"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=4825356b"></script>
     <script src="../../../../_static/scripts/furo.js?v=46bd48cc"></script>
