@@ -131,6 +131,28 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install numpy cython "setuptools<80" pytest "scikit-build<1.0" cmake ninja "versioneer[toml]==0.29"
 
+      - name: Build GTest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GTEST_VERSION: 1.15.2
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $root = Join-Path $env:RUNNER_TEMP 'gtest'
+          $install = Join-Path $root 'install'
+          gh release download "v$env:GTEST_VERSION" -R google/googletest --archive tar.gz -D $root
+          & "$env:SystemRoot\System32\tar.exe" -xzf (Join-Path $root "googletest-$env:GTEST_VERSION.tar.gz") -C $root
+          $src = Join-Path $root "googletest-$env:GTEST_VERSION"
+          $build = Join-Path $root 'build'
+          # -fsycl links the dynamic CRT, so GTest must too
+          cmake -S $src -B $build -A x64 -DBUILD_GMOCK=OFF -Dgtest_force_shared_crt=ON `
+              "-DCMAKE_INSTALL_PREFIX=$install"
+          cmake --build $build --config Release --target install
+          $gtestDir = (Join-Path $install 'lib\cmake\GTest').Replace('\', '/')
+          Add-Content -Path $env:GITHUB_ENV -Value "GTEST_DIR=$gtestDir"
+
       - name: Report compiler version
         shell: pwsh
         run: clang-cl --version
@@ -163,7 +185,21 @@ jobs:
           rem link.exe can't link the LTO bitcode pybind11 would otherwise build
           python scripts\build_locally.py --c-compiler=clang-cl.exe --cxx-compiler=clang-cl.exe ^
               --compiler-root="%SYCL_BUNDLE_FOLDER%\dpcpp_compiler\bin" ^
-              --cmake-opts="-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF" || exit /b 1
+              --cmake-opts="-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DDPCTL_BUILD_CAPI_TESTS=ON -DGTest_DIR=%GTEST_DIR%" || exit /b 1
+          set "BUILD_DIR="
+          for /d %%d in (_skbuild\*) do (
+              if defined BUILD_DIR (
+                  echo ::error::more than one build directory in _skbuild
+                  exit /b 1
+              )
+              set "BUILD_DIR=%CD%\%%d\cmake-build"
+          )
+          if not defined BUILD_DIR (
+              echo ::error::no build directory in _skbuild
+              exit /b 1
+          )
+          echo BUILD_DIR=%BUILD_DIR%>> "%GITHUB_ENV%"
+          echo VS_PATH=%VS_PATH%>> "%GITHUB_ENV%"
 
       - name: Run lsplatforms
         shell: pwsh
@@ -180,3 +216,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pytest -sv dpctl/tests
+
+      - name: Build C-API tests
+        shell: cmd
+        run: |
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "LIB=%SYCL_BUNDLE_FOLDER%\dpcpp_compiler\lib;%LIB%"
+          cmake --build "%BUILD_DIR%" --target dpctl_c_api_tests || exit /b 1
+
+      - name: Run C-API tests
+        shell: pwsh
+        env:
+          DPCTL_VERBOSITY: warning
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location (Join-Path $env:BUILD_DIR 'libsyclinterface\tests')
+          .\dpctl_c_api_tests.exe

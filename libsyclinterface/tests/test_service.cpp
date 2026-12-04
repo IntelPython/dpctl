@@ -37,15 +37,20 @@ TEST(TestServicesFns, ChkDPCPPVersion)
 {
     auto c_ver = DPCTLService_GetDPCPPVersion();
     std::string ver = std::string(c_ver);
+    DPCTLCString_Delete(c_ver);
     ASSERT_TRUE(ver.length() > 0);
-
-    std::string ver_from_cmplr(ASSTR(__VERSION__));
-    auto found = ver_from_cmplr.find(ver);
 
     // version returned by DPCTLService_GetDPCPPVersion
     // should occur as a substring in the version obtained
     // from compiler
-    ASSERT_TRUE(found != std::string::npos);
+    std::string ver_from_cmplr(ASSTR(__VERSION__));
+    bool found = ver_from_cmplr.find(ver) != std::string::npos;
+#ifdef __clang_version__
+    // open source DPC++ reports its clang version, which __VERSION__ omits
+    std::string clang_ver(ASSTR(__clang_version__));
+    found = found || clang_ver.find(ver) != std::string::npos;
+#endif
+    ASSERT_TRUE(found);
 }
 
 TEST(TestServicesFns, ChkSyclProvider)

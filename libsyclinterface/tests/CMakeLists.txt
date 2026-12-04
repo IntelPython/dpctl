@@ -79,9 +79,6 @@ target_link_libraries(dpctl_c_api_tests
     GTest::gtest_main
     GTest::GTest
     DPCTLSyclInterface
-    ${IntelSyclCompiler_OPENCL_LIBRARY}
-    # Seems to work without it...
-    ${CMAKE_DL_LIBS}
 )
 target_include_directories(dpctl_c_api_tests
     PRIVATE
@@ -178,6 +175,16 @@ if(DPCTL_GENERATE_COVERAGE)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         COMMAND_EXPAND_LISTS
         DEPENDS run-c-api-tests
+    )
+endif()
+
+if(WIN32)
+    # Windows has no rpath, and test discovery runs the executable after the
+    # link, so put DPCTLSyclInterface.dll next to it
+    add_custom_command(TARGET dpctl_c_api_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:DPCTLSyclInterface>
+            $<TARGET_FILE_DIR:dpctl_c_api_tests>
     )
 endif()
 
