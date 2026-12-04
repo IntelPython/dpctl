@@ -34,6 +34,7 @@ from .helper import (
     get_sub_device_or_skip,
     is_adaptivecpp,
     is_wsl_or_windows,
+    skip_if_usm_unsupported,
 )
 
 
@@ -400,6 +401,7 @@ def test_queue_memops():
         pytest.skip("Failed to create device with supported filter")
     from dpctl.memory import MemoryUSMShared
 
+    skip_if_usm_unsupported(MemoryUSMShared, q)
     m1 = MemoryUSMShared(512, queue=q)
     m2 = MemoryUSMShared(512, queue=q)
     q.memcpy(m1, m2, 512)

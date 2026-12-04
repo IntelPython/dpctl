@@ -240,6 +240,7 @@ def test_pickling_restores_onto_cached_queue(memory_ctor):
         dev = dpctl.SyclDevice()
     except dpctl.SyclDeviceCreationError:
         pytest.skip("No SYCL devices available")
+    skip_if_usm_unsupported(memory_ctor, dev)
     m0 = memory_ctor(64, queue=dpctl.SyclQueue(dev))
     m1 = memory_ctor(64, queue=dpctl.SyclQueue(dev))
     m2 = pickle.loads(pickle.dumps(m0))
@@ -255,6 +256,7 @@ def test_pickling_non_default_context(memory_ctor):
         dev = dpctl.SyclDevice()
     except dpctl.SyclDeviceCreationError:
         pytest.skip("No SYCL devices available")
+    skip_if_usm_unsupported(memory_ctor, dev)
     ctx = dpctl.SyclContext([dev])
     if ctx == dpctl.SyclContext(dev):
         pytest.skip("Context created from device list is the default context")
@@ -270,6 +272,7 @@ def test_pickling_reconstructor_without_queue(memory_ctor):
         dev = dpctl.SyclDevice()
     except dpctl.SyclDeviceCreationError:
         pytest.skip("No SYCL devices available")
+    skip_if_usm_unsupported(memory_ctor, dev)
     usm_type = expected_usm_type_str(memory_ctor)
     mobj = _to_memory(bytearray(b"abcdefgh"), usm_type)
     assert type(mobj) is memory_ctor
