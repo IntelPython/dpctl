@@ -1410,7 +1410,12 @@ cdef bint _record_use(void *opaque, DPCTLSyclEventRef ERef) noexcept nogil:
     return OpaqueSmartPtr_RecordUse(opaque, ERef)
 
 
-set_pool_use_hooks(_pooled_owner, _record_use)
+cdef bint _owned_by(void *opaque, DPCTLSyclQueueRef QRef) noexcept nogil:
+    """Whether a pooled allocation is owned by the in-order queue"""
+    return OpaqueSmartPtr_IsOwnedBy(opaque, QRef)
+
+
+set_pool_use_hooks(_pooled_owner, _record_use, _owned_by)
 
 
 cdef api void * Memory_GetOpaquePointer(_Memory obj):
@@ -1485,6 +1490,15 @@ cdef api int Memory_PoolRecordUse(
     pool does not reuse it before that work completes. Returns 1 if it was
     recorded, and 0 if the allocation is not pooled or recording failed."""
     return 1 if OpaqueSmartPtr_RecordUse(opaque, ERef) else 0
+
+cdef api int Memory_PoolIsOwnedBy(
+    void *opaque, DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """1 if the pooled allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``, is owned by the in-order queue behind
+    ``QRef``, which then reuses it only for work submitted after the work
+    using it, and 0 otherwise"""
+    return 1 if OpaqueSmartPtr_IsOwnedBy(opaque, QRef) else 0
 
 cdef api void Memory_PoolEmptyCache() noexcept nogil:
     """Frees the USM allocations cached by the memory pool. Waits for the

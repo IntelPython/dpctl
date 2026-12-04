@@ -114,6 +114,12 @@ the object may be deleted while the work runs. ``dpctl::utils::keep_args_alive``
 ``dpctl::utils::keep_usm_alive`` behave the same. Work that is neither covered by one of these
 nor waited for before the object is deleted may find its memory reused.
 
+An allocation owned by the in-order queue that these are called on needs nothing, as that queue
+reuses it only for later work. ``depends`` is not consulted for it, so the work using it must be
+on that queue, and work on another queue is covered by calling them on that queue. If every
+argument is such an allocation, nothing is submitted and the returned event is already complete,
+so with the cached in-order queue the call costs little more than checking the arguments.
+
 .. rubric:: When an allocation fails
 
 An allocation that fails is attempted again after releasing the objects held for offloaded work
