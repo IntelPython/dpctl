@@ -30,7 +30,7 @@ from dpctl._sycl_queue import (
     _start_deferred_release_watcher,
     _stop_deferred_release_watcher,
 )
-from dpctl.memory._memory import _is_pooled
+from dpctl.memory._memory import _is_owned_by, _is_pooled
 
 _MEMORY_CLASSES = [dpm.MemoryUSMDevice, dpm.MemoryUSMShared, dpm.MemoryUSMHost]
 
@@ -329,6 +329,137 @@ def test_released_block_waits_for_its_uses(queue, caching):
     assert dpm.get_pool_stats()["pending_bytes"] == 0
 
 
+@pytest.fixture
+def in_order_queue(queue):
+    """The cached in-order queue sharing the context of ``queue``."""
+    return dpctl.get_device_cached_in_order_queue(
+        (queue.sycl_context, queue.sycl_device)
+    )
+
+
+def _fill(queue, m, value, count=8):
+    """Submits ``count`` fills of ``m`` with ``value``."""
+    ev = None
+    for _ in range(count):
+        ev = queue.memset_async(m, value, m.nbytes, [ev] if ev else None)
+    return ev
+
+
+def test_in_order_queue_owns_device_blocks(queue, in_order_queue, caching):
+    m = dpm.MemoryUSMDevice(_SMALL, queue=in_order_queue)
+    assert _is_owned_by(m, in_order_queue)
+    assert not _is_owned_by(m, queue)
+    other = dpctl.SyclQueue(
+        in_order_queue.sycl_context,
+        in_order_queue.sycl_device,
+        property="in_order",
+    )
+    assert not _is_owned_by(m, other)
+    assert not _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=queue), queue)
+    assert not _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=other), queue)
+    assert _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=other), other)
+    for cls in (dpm.MemoryUSMShared, dpm.MemoryUSMHost):
+        assert not _is_owned_by(
+            cls(_SMALL, queue=in_order_queue), in_order_queue
+        )
+
+
+def test_owned_block_is_reused_while_in_use(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    ptr = m._pointer
+    ev = _fill(in_order_queue, m, 1)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    assert m2._pointer == ptr
+    ev.wait()
+
+
+def test_owned_block_reuse_is_ordered(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    ptr = m._pointer
+    _fill(in_order_queue, m, 1)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    assert m2._pointer == ptr
+    in_order_queue.memset_async(m2, 2, n)
+    host = m2.copy_to_host()
+    assert (host == 2).all()
+
+
+def test_owned_block_is_fenced_for_other_queues(queue, in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    ptr = m._pointer
+    _fill(in_order_queue, m, 1)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=queue)
+    assert m2._pointer != ptr
+    in_order_queue.wait()
+    m3 = dpm.MemoryUSMDevice(n, queue=queue)
+    assert m3._pointer == ptr
+    assert not _is_owned_by(m3, in_order_queue)
+
+
+def test_empty_cache_frees_owned_blocks(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    _fill(in_order_queue, m, 1)
+    reserved = dpm.get_pool_stats()["reserved_bytes"]
+    del m
+    assert dpm.get_pool_stats()["cached_bytes"] >= n
+    dpm.empty_cache()
+    stats = dpm.get_pool_stats()
+    assert stats["reserved_bytes"] <= reserved - n
+    assert stats["pending_bytes"] == 0
+
+
+def test_cache_limit_fences_owned_blocks(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    _fill(in_order_queue, m, 1)
+    reserved = dpm.get_pool_stats()["reserved_bytes"]
+    dpm.set_cache_limit(0)
+    del m
+    # not freed while the fills may still use it
+    assert dpm.get_pool_stats()["pending_bytes"] >= n
+    in_order_queue.wait()
+    dpm.empty_cache()
+    stats = dpm.get_pool_stats()
+    assert stats["pending_bytes"] == 0
+    assert stats["reserved_bytes"] <= reserved - n
+
+
+def test_owned_blocks_across_threads(in_order_queue, caching):
+    import threading
+
+    n = 256 * 1024 + 17
+    errors = []
+
+    def work(value):
+        try:
+            for _ in range(40):
+                m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+                _fill(in_order_queue, m, value, count=2)
+                if not (m.copy_to_host() == value).all():
+                    errors.append(value)
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=work, args=(v,)) for v in range(1, 9)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)
@@ -513,7 +644,7 @@ def test_memory_is_held_when_not_caching():
             print("skip: no default queue")
             raise SystemExit(0)
         from dpctl._sycl_queue import _stop_deferred_release_watcher
-        from dpctl.memory._memory import _is_pooled
+        from dpctl.memory._memory import _is_owned_by, _is_pooled
         m = dpm.MemoryUSMDevice(1024, queue=q)
         assert not _is_pooled(m)
         refs = sys.getrefcount(m)

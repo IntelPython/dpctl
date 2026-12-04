@@ -81,11 +81,29 @@ context, device and USM type, and one for host allocations per context.
   512 bytes would be left of a block up to 1 MiB, or more than 1 MiB of a larger one. Cached
   blocks of at least :func:`get_max_split_size` are neither split nor used for smaller requests.
 - A USM allocation is freed by :func:`empty_cache` once none of its blocks is in use, or as it is
-  released if the cached bytes exceed :func:`get_cache_limit`. Cached memory is freed at exit.
+  released if the cached bytes exceed :func:`get_cache_limit`, once the work that may use it has
+  completed. Cached memory is freed at exit, apart from memory still used by queued work, which is
+  left to the SYCL runtime.
 
 Setting ``DPCTL_USM_POOL=0`` disables caching, and the cache limit and the maximal split size can
 be set with ``DPCTL_USM_POOL_CACHE_LIMIT`` and ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``. See
 :ref:`Environment variables <user_guides_env_variables>`.
+
+.. rubric:: Allocations owned by an in-order queue
+
+Device allocations made for an in-order queue, such as the one
+:func:`dpctl.get_device_cached_in_order_queue` returns, are owned by that queue. Once released,
+the queue reuses them right away, without waiting for the work on them: work submitted to an
+in-order queue runs after the work submitted to it before, so a new use of the memory is ordered
+after the old ones.
+
+- Another queue gets such a block only after a barrier on the owning queue completes. That
+  barrier is submitted when a request on another queue could have used the block.
+  :func:`empty_cache` waits for the barriers on owning queues before freeing their blocks.
+- Host and shared allocations, and allocations for out-of-order queues, are not owned, because
+  the host and those queues do not follow the order of any one queue.
+- A reused block is ready for work on its owning queue. Work on another queue that uses it must
+  be ordered after work on the owning queue, or after an event of it.
 
 .. rubric:: Memory used by offloaded work
 

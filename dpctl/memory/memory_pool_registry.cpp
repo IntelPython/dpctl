@@ -163,7 +163,7 @@ MemoryPoolRegistry::get_pool(const sycl::context &ctx,
     return pool;
 }
 
-void MemoryPoolRegistry::empty_cache() noexcept
+void MemoryPoolRegistry::empty_cache(bool wait) noexcept
 {
     {
         std::vector<std::shared_ptr<MemoryPool>> pools;
@@ -173,7 +173,7 @@ void MemoryPoolRegistry::empty_cache() noexcept
             return;
         }
         for (const auto &pool : pools) {
-            pool->empty_cache();
+            pool->empty_cache(wait);
         }
     }
     drop_unused_pools();
@@ -191,7 +191,8 @@ void MemoryPoolRegistry::shutdown() noexcept
     auto &state = get_state();
     state.shut_down.store(true);
     state.cache_limit.store(0);
-    empty_cache();
+    // never waits for device work at exit
+    empty_cache(false);
 }
 
 std::size_t MemoryPoolRegistry::get_cache_limit() noexcept
@@ -207,7 +208,7 @@ void MemoryPoolRegistry::set_cache_limit(std::size_t nbytes) noexcept
     }
     state.cache_limit.store(nbytes);
     if (state.cached.load() > nbytes) {
-        empty_cache();
+        empty_cache(true);
     }
 }
 

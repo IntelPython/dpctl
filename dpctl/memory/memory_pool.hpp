@@ -28,8 +28,10 @@
 
 #include <cstddef>
 #include <functional>
+#include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sycl/sycl.hpp>
 #include <utility>
@@ -81,6 +83,9 @@ public:
         // events of work that may use the block
         std::vector<sycl::event> uses{};
         std::size_t prune_at = 8;
+        // the in-order queue whose order covers the work that may use the
+        // block, other than its recorded uses; only that queue reuses it
+        std::optional<sycl::queue> owner{};
     };
 
     MemoryPool(const sycl::context &ctx,
@@ -93,10 +98,14 @@ public:
     MemoryPool(const MemoryPool &) = delete;
     MemoryPool &operator=(const MemoryPool &) = delete;
 
-    /*! @brief Returns a block of at least `nbytes`, or nullptr if it could
-     * not be allocated.
+    /*! @brief Returns a block of at least `nbytes` for work on `q`, or
+     * nullptr if it could not be allocated.
+     *
+     * Device USM for an in-order `q` is owned by `q`: once released, it is
+     * reused for `q` without waiting, as the queue orders the new work after
+     * the old.
      */
-    Block *allocate(std::size_t nbytes) noexcept;
+    Block *allocate(std::size_t nbytes, const sycl::queue *q) noexcept;
 
     /*! @brief Returns a block from `allocate` to the pool. It is reused once
      * the uses recorded for it have completed. No other work may be pending
@@ -109,10 +118,17 @@ public:
      */
     bool record_use(Block *block, const sycl::event &e) noexcept;
 
+    /*! @brief Whether `block`, which must be in use, is owned by `q` */
+    bool owned_by(Block *block, const sycl::queue &q) noexcept;
+
     /*! @brief Frees the USM allocations that have no block in use or waiting
-     * for its uses to complete
+     * for its uses to complete.
+     *
+     * Free blocks owned by a queue are first fenced with a barrier on it. With
+     * `wait`, the barriers are waited for and the blocks freed; otherwise they
+     * are freed by a later call once the barriers complete.
      */
-    void empty_cache() noexcept;
+    void empty_cache(bool wait) noexcept;
 
     /*! @brief Like `allocate`, but first waits for the uses of blocks
      * released while in use to complete, oldest first and a growing number
@@ -120,7 +136,8 @@ public:
      * nullptr once there is nothing left to wait for. Expects the caller not
      * to hold the GIL.
      */
-    Block *allocate_after_released(std::size_t nbytes) noexcept;
+    Block *allocate_after_released(std::size_t nbytes,
+                                   const sycl::queue *q) noexcept;
 
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;
@@ -142,23 +159,49 @@ private:
         }
     };
     using FreeBlocks = std::set<Block *, BlockLess>;
+    struct FreeLists
+    {
+        FreeBlocks small;
+        FreeBlocks large;
+
+        FreeBlocks &of(bool is_small) { return is_small ? small : large; }
+        bool empty() const { return small.empty() && large.empty(); }
+    };
+    struct OwnedFreeLists
+    {
+        sycl::queue owner;
+        FreeLists lists;
+    };
 
     sycl::context ctx_;
     sycl::device dev_;
     sycl::usm::alloc kind_;
 
     std::mutex mutex_;
-    FreeBlocks free_small_;
-    FreeBlocks free_large_;
+    // free blocks owned by no queue
+    FreeLists free_;
+    // free blocks of each owning queue, dropped once empty
+    std::list<OwnedFreeLists> owned_free_;
     // released blocks waiting for their uses to complete, oldest first
     std::vector<Block *> released_;
     MemoryPoolStats stats_;
 
-    FreeBlocks &free_blocks(bool small)
-    {
-        return small ? free_small_ : free_large_;
-    }
-    Block *take_free(std::size_t size, bool small);
+    std::optional<sycl::queue> owner_for(const sycl::queue *q) const noexcept;
+    FreeLists *find_lists(const std::optional<sycl::queue> &owner);
+    FreeLists &lists(const std::optional<sycl::queue> &owner);
+    void erase_free(Block *block);
+    void insert_free(Block *block);
+    void drop_empty_owned_lists();
+    Block *take_free(std::size_t size,
+                     bool small,
+                     const std::optional<sycl::queue> &owner);
+    bool fits(const Block *block, std::size_t size, bool small) const;
+    void fence_other_owners(std::size_t size,
+                            bool small,
+                            const std::optional<sycl::queue> &owner);
+    bool fence(const sycl::queue &owner,
+               std::vector<Block *> &blocks,
+               sycl::event *barrier);
     void split(Block *block, std::size_t size);
     void *make_free(Block *block);
     // update stats_ and the totals, expecting mutex_ to be held
@@ -188,6 +231,11 @@ public:
     bool record_use(const sycl::event &e) const noexcept
     {
         return pool_->record_use(block_, e);
+    }
+
+    bool owned_by(const sycl::queue &q) const noexcept
+    {
+        return pool_->owned_by(block_, q);
     }
 
 private:

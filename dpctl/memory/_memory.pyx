@@ -137,7 +137,8 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void * OpaqueSmartPtr_Get(void *) nogil
     bint OpaqueSmartPtr_IsPooled(void *) nogil
     bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
-    void MemoryPool_EmptyCache() nogil
+    bint OpaqueSmartPtr_IsOwnedBy(void *, DPCTLSyclQueueRef) noexcept nogil
+    void MemoryPool_EmptyCache(bint) nogil
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
     void MemoryPool_SetCacheLimit(size_t) nogil
@@ -341,7 +342,7 @@ cdef class _Memory:
 
             if opaque is NULL:
                 with nogil:
-                    MemoryPool_EmptyCache()
+                    MemoryPool_EmptyCache(True)
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
             if opaque is NULL and _is_pooled_alignment(alignment):
@@ -366,7 +367,7 @@ cdef class _Memory:
                 # what has come due since the last drain too
                 if drain_releases() or waited > 0:
                     with nogil:
-                        MemoryPool_EmptyCache()
+                        MemoryPool_EmptyCache(True)
                         opaque = _usm_alloc(alignment, nbytes, kind, QRef)
                 if waited < batch:
                     break
@@ -1186,10 +1187,12 @@ def empty_cache():
     Frees the USM allocations that dpctl caches for reuse and that have no
     part in use or released while offloaded work may still use it, after
     releasing the objects held for offloaded tasks that have completed.
+    Waits for the work on in-order queues that may still use their cached
+    blocks.
     """
     drain_releases()
     with nogil:
-        MemoryPool_EmptyCache()
+        MemoryPool_EmptyCache(True)
 
 
 def get_cache_limit():
@@ -1343,6 +1346,18 @@ def _is_pooled(_Memory mem):
     return _pooled_owner(mem) is not NULL
 
 
+def _is_owned_by(_Memory mem, SyclQueue queue):
+    """_is_owned_by(mem, queue)
+
+    Returns whether the pooled allocation ``mem`` owns is owned by the
+    in-order ``queue``, which then reuses it without waiting once released.
+    """
+    cdef void *opaque = _pooled_owner(mem)
+    return opaque is not NULL and OpaqueSmartPtr_IsOwnedBy(
+        opaque, queue.get_queue_ref()
+    )
+
+
 def _shutdown_memory_pool():
     """_shutdown_memory_pool()
 
@@ -1442,7 +1457,7 @@ cdef api void *Memory_PoolAllocate(
     without the GIL, as the work using them may need it."""
     cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
     if opaque is NULL:
-        MemoryPool_EmptyCache()
+        MemoryPool_EmptyCache(not PyGILState_Check())
         opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
     if opaque is NULL and not PyGILState_Check():
         opaque = OpaqueSmartPtr_AllocateAfterReleased(nbytes, kind, QRef)
@@ -1472,8 +1487,10 @@ cdef api int Memory_PoolRecordUse(
     return 1 if OpaqueSmartPtr_RecordUse(opaque, ERef) else 0
 
 cdef api void Memory_PoolEmptyCache() noexcept nogil:
-    "Frees the USM allocations cached by the memory pool"
-    MemoryPool_EmptyCache()
+    """Frees the USM allocations cached by the memory pool. Waits for the
+    work on in-order queues that may still use cached blocks only if called
+    without the GIL."""
+    MemoryPool_EmptyCache(not PyGILState_Check())
 
 
 # ─── IPC Memory Handle ────────────────────────────────────────────────
