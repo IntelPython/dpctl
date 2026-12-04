@@ -802,13 +802,17 @@ cdef DPCTLSyclEventRef _memset_impl(
 
 
 def _rebuild_queue(SyclContext ctx, SyclDevice dev, tuple props):
-    """Unpickles a :class:`dpctl.SyclQueue`. Queues with default properties
-    are restored as the cached queue of ``(ctx, dev)``.
+    """Unpickles a :class:`dpctl.SyclQueue`. Queues with default properties,
+    or with only ``"in_order"``, are restored as the cached queue of
+    ``(ctx, dev)`` with those properties.
     """
+    # local import, _sycl_queue_manager cimports this module
     if not props:
-        # local import, _sycl_queue_manager cimports this module
         from ._sycl_queue_manager import get_device_cached_queue
         return get_device_cached_queue((ctx, dev))
+    if props == ("in_order",):
+        from ._sycl_queue_manager import get_device_cached_in_order_queue
+        return get_device_cached_in_order_queue((ctx, dev))
     return SyclQueue(ctx, dev, property=props)
 
 
@@ -897,15 +901,16 @@ cdef class SyclQueue(_SyclQueue):
     queue rather than restoring the original one:
 
     - a queue with default properties is restored as the cached queue of its
-      device, as returned by
-      :func:`dpctl._sycl_queue_manager.get_device_cached_queue`. Distinct
+      device, as returned by :func:`dpctl.get_device_cached_queue`. Distinct
       queues on the same device, and USM memory allocated on them, are all
       restored onto that one queue.
-    - a queue with ``"in_order"`` or ``"enable_profiling"`` is restored as a
-      new queue on every unpickling. Only objects pickled in one
-      :func:`pickle.dumps` call that share a :class:`dpctl.SyclQueue` object
-      are restored onto one queue.
-    - the restored queue is equal to the original only if the original is the
+    - a queue with only ``"in_order"`` is restored in the same way as the
+      cached in-order queue of its device, as returned by
+      :func:`dpctl.get_device_cached_in_order_queue`.
+    - a queue with ``"enable_profiling"`` is restored as a new queue on every
+      unpickling. Only objects pickled in one :func:`pickle.dumps` call that
+      share a :class:`dpctl.SyclQueue` object are restored onto one queue.
+    - the restored queue is equal to the original only if the original is a
       cached queue.
 
     Args:
