@@ -113,6 +113,16 @@ bool same_owner_or_none(const MemoryPool::Block *a,
     return !a->owner || !b->owner || *a->owner == *b->owner;
 }
 
+// drops the uses that have completed from the oldest, stopping at the first
+// that has not, so that recent ones are not queried: querying an event the
+// runtime has not submitted yet makes it submit its open batch of commands
+void drop_completed_prefix(std::vector<sycl::event> &uses) noexcept
+{
+    auto first_running =
+        std::find_if_not(uses.begin(), uses.end(), is_complete);
+    uses.erase(uses.begin(), first_running);
+}
+
 // frees `ptr` now if it cannot be added to `to_free`
 void add_to_free(std::vector<void *> &to_free,
                  void *ptr,
@@ -144,10 +154,11 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
     Block *block = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        reuse_released(false, to_free);
         block = take_free(size, small, owner);
         if (!block && !released_.empty()) {
-            reuse_released(true, to_free);
+            // oldest first, as Torch does, so that recent uses the runtime
+            // may not have submitted yet are not queried
+            reuse_released(false, to_free);
             block = take_free(size, small, owner);
         }
         if (block) {
@@ -223,7 +234,8 @@ void MemoryPool::release(Block *block) noexcept
             return;
         }
 
-        drop_completed(block->uses);
+        // not queried here: the uses are typically just submitted, and
+        // querying them makes the runtime submit its open batch of commands
         if (block->uses.empty()) {
             if (void *ptr = make_free(block)) {
                 add_to_free(to_free, ptr, ctx_);
@@ -237,7 +249,6 @@ void MemoryPool::release(Block *block) noexcept
                 // leaked, as its uses may not have completed
             }
         }
-        reuse_released(false, to_free);
     }
     for (void *ptr : to_free) {
         sycl_free(ptr);
@@ -250,7 +261,7 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
         std::lock_guard<std::mutex> lock(mutex_);
         std::vector<sycl::event> &uses = block->uses;
         if (uses.size() >= block->prune_at) {
-            drop_completed(uses);
+            drop_completed_prefix(uses);
             block->prune_at = std::max<std::size_t>(8, 2 * uses.size());
         }
         uses.push_back(e);
