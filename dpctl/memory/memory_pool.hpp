@@ -86,6 +86,8 @@ public:
         // the in-order queue whose order covers the work that may use the
         // block, other than its recorded uses; only that queue reuses it
         std::optional<sycl::queue> owner{};
+        // other queues whose work may use the block, fenced when released
+        std::vector<sycl::queue> queues{};
     };
 
     MemoryPool(const sycl::context &ctx,
@@ -117,6 +119,13 @@ public:
      * in use. Returns false if it could not be recorded.
      */
     bool record_use(Block *block, const sycl::event &e) noexcept;
+
+    /*! @brief Records that work submitted to `q` before `block` is released
+     * may use it, which must be in use. The release then submits a barrier
+     * to `q`, and the block is not reused before it completes. Returns false
+     * if it could not be recorded.
+     */
+    bool record_queue(Block *block, const sycl::queue &q) noexcept;
 
     /*! @brief Whether `block`, which must be in use, is owned by `q` */
     bool owned_by(Block *block, const sycl::queue &q) noexcept;
@@ -236,6 +245,11 @@ public:
     bool owned_by(const sycl::queue &q) const noexcept
     {
         return pool_->owned_by(block_, q);
+    }
+
+    bool record_queue(const sycl::queue &q) const noexcept
+    {
+        return pool_->record_queue(block_, q);
     }
 
 private:

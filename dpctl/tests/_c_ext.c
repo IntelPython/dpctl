@@ -158,6 +158,7 @@ static PyObject *py_pool_is_owned_by(PyObject *self_unused, PyObject *args)
     int status = -1;
     void *opaque = NULL;
     int owned = 0;
+    int recorded = 0;
 
     (void)(self_unused); // avoid unused arguments warning
     status = PyArg_ParseTuple(args, "O!O!n", &PySyclQueueType, &alloc_q_arg,
@@ -175,9 +176,11 @@ static PyObject *py_pool_is_owned_by(PyObject *self_unused, PyObject *args)
     }
     owned = Memory_PoolIsOwnedBy(
         opaque, SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg));
+    recorded = Memory_PoolRecordQueue(
+        opaque, SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg));
     Memory_PoolRelease(opaque);
 
-    return PyBool_FromLong(owned);
+    return Py_BuildValue("(ii)", owned, recorded);
 }
 
 static PyMethodDef CExtMethods[] = {
@@ -193,7 +196,8 @@ static PyMethodDef CExtMethods[] = {
      "whose event is assigned to the given event, and releases it"},
     {"pool_is_owned_by", py_pool_is_owned_by, METH_VARARGS,
      "Allocates device memory from the memory pool for the first queue, and "
-     "returns whether the second queue owns it"},
+     "returns whether the second queue owns it and whether recording a use "
+     "by the second queue succeeded"},
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 

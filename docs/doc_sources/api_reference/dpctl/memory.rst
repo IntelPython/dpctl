@@ -105,6 +105,13 @@ after the old ones.
 - A reused block is ready for work on its owning queue. Work on another queue that uses it must
   be ordered after work on the owning queue, or after an event of it.
 
+Work on a queue other than the owner, or on any queue for an allocation no queue owns, is covered
+by :meth:`dpctl.SyclQueue.keep_args_alive` called on that queue, or by ``record_queue(queue)`` on
+the memory object, the counterpart of PyTorch's ``Tensor.record_stream``. Once released, a block
+with recorded queues is not reused before a barrier submitted to each of them completes.
+``dpctl::memory::record_queue`` and :c:func:`Memory_PoolRecordQueue` do the same from native
+code.
+
 .. rubric:: Memory used by offloaded work
 
 :meth:`dpctl.SyclQueue.keep_args_alive` does not hold :mod:`dpctl.memory` objects whose

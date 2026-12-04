@@ -172,10 +172,25 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
 
 void MemoryPool::release(Block *block) noexcept
 {
+    // nothing else refers to `block` now, so its queues need no lock
+    bool fenced = true;
+    try {
+        for (sycl::queue &q : block->queues) {
+            block->uses.push_back(q.ext_oneapi_submit_barrier());
+        }
+        block->queues.clear();
+    } catch (...) {
+        fenced = false;
+    }
+
     std::vector<void *> to_free;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         remove_used(block->size);
+        if (!fenced) {
+            // leaked, as work on a recorded queue may still use it
+            return;
+        }
 
         drop_completed(block->uses);
         if (block->uses.empty()) {
@@ -208,6 +223,26 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
             block->prune_at = std::max<std::size_t>(8, 2 * uses.size());
         }
         uses.push_back(e);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool MemoryPool::record_queue(Block *block, const sycl::queue &q) noexcept
+{
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (block->owner && *block->owner == q) {
+            // its order already covers the work
+            return true;
+        }
+        for (const sycl::queue &recorded : block->queues) {
+            if (recorded == q) {
+                return true;
+            }
+        }
+        block->queues.push_back(q);
         return true;
     } catch (...) {
         return false;

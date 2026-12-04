@@ -138,6 +138,7 @@ cdef extern from "_opaque_smart_ptr.hpp":
     bint OpaqueSmartPtr_IsPooled(void *) nogil
     bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
     bint OpaqueSmartPtr_IsOwnedBy(void *, DPCTLSyclQueueRef) noexcept nogil
+    bint OpaqueSmartPtr_RecordQueue(void *, DPCTLSyclQueueRef) noexcept nogil
     void MemoryPool_EmptyCache(bint) nogil
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
@@ -636,6 +637,34 @@ cdef class _Memory:
             "syclobj keyword can be either None, or an instance of "
             "SyclContext or SyclQueue"
         )
+
+    def record_queue(self, SyclQueue queue not None):
+        """record_queue(queue)
+
+        Records that work submitted to ``queue`` uses this memory, for an
+        allocation from the memory pool. Once released, the allocation is not
+        reused before the work submitted to ``queue`` until then has
+        completed, which a barrier submitted to ``queue`` on release tracks.
+
+        Work on the queue that owns the allocation needs no record, see
+        :ref:`dpctl_memory_pool`, nor does work covered by
+        :meth:`dpctl.SyclQueue.keep_args_alive`.
+
+        Args:
+            queue (dpctl.SyclQueue):
+                Queue whose work uses the memory.
+
+        Returns:
+            bool:
+                ``True`` if the use was recorded, and ``False`` if the memory
+                does not come from the pool, in which case it must be kept
+                alive for the work, e.g. with
+                :meth:`dpctl.SyclQueue.keep_args_alive`.
+        """
+        cdef void *opaque = _pooled_owner(self)
+        if opaque is NULL:
+            return False
+        return OpaqueSmartPtr_RecordQueue(opaque, queue.get_queue_ref())
 
     cpdef copy_to_host(self, obj=None):
         """
@@ -1499,6 +1528,17 @@ cdef api int Memory_PoolIsOwnedBy(
     ``QRef``, which then reuses it only for work submitted after the work
     using it, and 0 otherwise"""
     return 1 if OpaqueSmartPtr_IsOwnedBy(opaque, QRef) else 0
+
+cdef api int Memory_PoolRecordQueue(
+    void *opaque, DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """Records that work submitted to the queue behind ``QRef`` may use the
+    pooled allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``. Once released, the allocation is not reused
+    before the work submitted there until then has completed. Returns 1 if it
+    was recorded, and 0 if the allocation is not pooled or recording
+    failed."""
+    return 1 if OpaqueSmartPtr_RecordQueue(opaque, QRef) else 0
 
 cdef api void Memory_PoolEmptyCache() noexcept nogil:
     """Frees the USM allocations cached by the memory pool. Waits for the

@@ -512,6 +512,64 @@ def test_keep_args_alive_marks_owned_blocks_with_others(
     assert sys.getrefcount(other) == ref_other
 
 
+def test_record_queue_fences_released_block(queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    other = dpctl.SyclQueue(queue.sycl_context, queue.sycl_device)
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    ptr = m._pointer
+    other.memset_async(m, 0, n).wait()
+    ev = _fill(other, m, 1)
+    assert m.record_queue(other)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=queue)
+    if ev.execution_status != dpctl.event_status_type.complete:
+        assert m2._pointer != ptr
+    other.wait()
+    m3 = dpm.MemoryUSMDevice(n, queue=queue)
+    assert m3._pointer == ptr
+
+
+def test_record_queue_on_owned_block(queue, in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    ptr = m._pointer
+    queue.memset_async(m, 0, n).wait()
+    ev = _fill(queue, m, 1)
+    assert m.record_queue(queue)
+    # the owner needs no record
+    assert m.record_queue(in_order_queue)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    if ev.execution_status != dpctl.event_status_type.complete:
+        assert m2._pointer != ptr
+    queue.wait()
+    m3 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    assert m3._pointer == ptr
+    assert _is_owned_by(m3, in_order_queue)
+
+
+def test_record_queue_of_owner_keeps_reuse(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    ptr = m._pointer
+    _fill(in_order_queue, m, 1)
+    assert m.record_queue(in_order_queue)
+    del m
+    m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    assert m2._pointer == ptr
+
+
+def test_record_queue_outside_pool(queue):
+    m = dpm.MemoryUSMDevice(_SMALL, queue=queue, alignment=4096)
+    assert not _is_pooled(m)
+    assert not m.record_queue(queue)
+    with pytest.raises(TypeError):
+        m.record_queue(None)
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)

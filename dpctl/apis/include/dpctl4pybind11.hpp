@@ -140,6 +140,7 @@ public:
     int (*Memory_PoolOwns_)(void *);
     int (*Memory_PoolRecordUse_)(void *, DPCTLSyclEventRef);
     int (*Memory_PoolIsOwnedBy_)(void *, DPCTLSyclQueueRef);
+    int (*Memory_PoolRecordQueue_)(void *, DPCTLSyclQueueRef);
 
     // compiler
     DPCTLSyclKernelRef (*SyclKernel_GetKernelRef_)(PySyclKernelObject *);
@@ -289,8 +290,8 @@ private:
           Memory_PoolAllocate_(nullptr), Memory_PoolGetPointer_(nullptr),
           Memory_PoolRelease_(nullptr), Memory_PoolEmptyCache_(nullptr),
           Memory_PoolOwns_(nullptr), Memory_PoolRecordUse_(nullptr),
-          Memory_PoolIsOwnedBy_(nullptr), SyclKernel_GetKernelRef_(nullptr),
-          SyclKernel_Make_(nullptr),
+          Memory_PoolIsOwnedBy_(nullptr), Memory_PoolRecordQueue_(nullptr),
+          SyclKernel_GetKernelRef_(nullptr), SyclKernel_Make_(nullptr),
           SyclKernelBundle_GetKernelBundleRef_(nullptr),
           SyclKernelBundle_Make_(nullptr),
           SyclInputKernelBundle_GetKernelBundleRef_(nullptr),
@@ -368,6 +369,7 @@ private:
         this->Memory_PoolOwns_ = Memory_PoolOwns;
         this->Memory_PoolRecordUse_ = Memory_PoolRecordUse;
         this->Memory_PoolIsOwnedBy_ = Memory_PoolIsOwnedBy;
+        this->Memory_PoolRecordQueue_ = Memory_PoolRecordQueue;
 
         // dpctl.compiler API
         this->SyclKernel_GetKernelRef_ = SyclKernel_GetKernelRef;
@@ -1151,6 +1153,27 @@ pool_allocate(std::size_t nbytes, sycl::usm::alloc kind, const sycl::queue &q)
     api.Memory_PoolRelease_(opaque);
 
     return owner;
+}
+
+/*!
+ * @brief Records that work submitted to `q` may use the allocation `owner`
+ * manages, if it comes from dpctl's memory pool.
+ *
+ * Once released, the allocation is not reused before the work submitted to `q`
+ * until then has completed, which a barrier submitted to `q` on release
+ * tracks. Work on the in-order queue owning the allocation needs no record.
+ *
+ * @return Whether the use was recorded: false if the allocation is not from
+ * the pool, in which case `owner` must be kept alive for the work.
+ */
+inline bool record_queue(const std::shared_ptr<void> &owner,
+                         const sycl::queue &q)
+{
+    const auto &api = ::dpctl::detail::dpctl_capi::get();
+    return api.Memory_PoolRecordQueue_(
+               const_cast<void *>(static_cast<const void *>(&owner)),
+               reinterpret_cast<DPCTLSyclQueueRef>(
+                   const_cast<sycl::queue *>(&q))) != 0;
 }
 
 /*! @brief Frees the USM allocations cached by dpctl's memory pool.
