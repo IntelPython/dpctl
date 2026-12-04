@@ -32,12 +32,16 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <stdexcept>
 #include <sycl/sycl.hpp>
 #include <utility>
 #include <vector>
 
 #include "memory_pool.hpp"
 #include "memory_pool_registry.hpp"
+#include "syclinterface/dpctl_sycl_event_interface.h"
+#include "syclinterface/dpctl_sycl_queue_interface.h"
+#include "syclinterface/dpctl_sycl_type_casters.hpp"
 
 namespace dpctl
 {
@@ -82,6 +86,23 @@ void drop_completed(std::vector<sycl::event> &uses) noexcept
 {
     uses.erase(std::remove_if(uses.begin(), uses.end(), is_complete),
                uses.end());
+}
+
+// an event that completes once the work submitted to `q` so far has, through
+// libsyclinterface, which implements it for each SYCL implementation; throws
+// if it could not be submitted
+sycl::event submit_barrier(const sycl::queue &q)
+{
+    using dpctl::syclinterface::unwrap;
+    using dpctl::syclinterface::wrap;
+
+    DPCTLSyclEventRef ERef = DPCTLQueue_SubmitBarrier(wrap<sycl::queue>(&q));
+    if (!ERef) {
+        throw std::runtime_error("Could not submit a barrier");
+    }
+    sycl::event e = *unwrap<sycl::event>(ERef);
+    DPCTLEvent_Delete(ERef);
+    return e;
 }
 
 // whether two free neighbours can be merged: unowned blocks have no pending
@@ -185,7 +206,7 @@ void MemoryPool::release(Block *block) noexcept
     bool fenced = true;
     try {
         for (sycl::queue &q : block->queues) {
-            block->uses.push_back(q.ext_oneapi_submit_barrier());
+            block->uses.push_back(submit_barrier(q));
         }
         block->queues.clear();
     } catch (...) {
@@ -714,7 +735,7 @@ bool MemoryPool::fence(const sycl::queue &owner,
         // `owner` may be a block's, which is reset below
         sycl::queue q = owner;
         released_.reserve(released_.size() + blocks.size());
-        e = q.ext_oneapi_submit_barrier();
+        e = submit_barrier(q);
         for (Block *block : blocks) {
             block->uses.reserve(1);
         }
