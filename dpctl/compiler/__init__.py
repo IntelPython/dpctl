@@ -25,10 +25,12 @@ application.
 from dpctl.compiler._compiler import (
     SpecializationConstant,
     SyclDeviceImage,
+    SyclInputKernelBundle,
     SyclKernel,
     SyclKernelBundle,
     SyclKernelBundleCompilationError,
     SyclKernelId,
+    SyclObjectKernelBundle,
     build,
     compile,
     create_kernel_bundle_from_source,
@@ -61,10 +63,12 @@ __all__ = [
     "link",
     "load_kernel_library",
     "SyclDeviceImage",
+    "SyclInputKernelBundle",
     "SyclKernel",
     "SyclKernelBundle",
     "SyclKernelBundleCompilationError",
     "SyclKernelId",
+    "SyclObjectKernelBundle",
     "SpecializationConstant",
 ]
 

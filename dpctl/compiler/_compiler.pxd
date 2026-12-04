@@ -59,7 +59,16 @@ cdef api class SyclKernelId [
     cdef SyclKernelId _create(DPCTLSyclKernelIdRef kid_ref)
 
 
-cdef api class SyclKernelBundle [
+cdef api class _SyclKernelBundleBase [
+    object PySyclKernelBundleBaseObject, type PySyclKernelBundleBaseType
+]:
+    """ Base class of the kernel bundle classes. Has no fields, so that
+    SyclKernelBundle keeps its layout.
+    """
+    pass
+
+
+cdef api class SyclKernelBundle(_SyclKernelBundleBase) [
     object PySyclKernelBundleObject, type PySyclKernelBundleType
 ]:
     """
@@ -72,34 +81,42 @@ cdef api class SyclKernelBundle [
     """
     cdef DPCTLSyclKernelBundleRef _kernel_bundle_ref
     cdef bint _is_sycl_source
-    cdef DPCTLSyclInputKernelBundleRef _input_ref
-    cdef DPCTLSyclObjectKernelBundleRef _object_ref
-    cdef int _state
 
     @staticmethod
     cdef SyclKernelBundle _create (DPCTLSyclKernelBundleRef kbref,
                                    bint _is_sycl_source)
-
-    @staticmethod
-    cdef SyclKernelBundle _create_input (DPCTLSyclInputKernelBundleRef kbref)
-
-    @staticmethod
-    cdef SyclKernelBundle _create_object (DPCTLSyclObjectKernelBundleRef kbref)
-
     cdef DPCTLSyclKernelBundleRef get_kernel_bundle_ref (self)
-    cdef DPCTLSyclInputKernelBundleRef get_input_kernel_bundle_ref (self)
-    cdef DPCTLSyclObjectKernelBundleRef get_object_kernel_bundle_ref (self)
-    cdef _require_executable (self, str what)
-    cdef bint _device_image_has_kernel (
-        self, size_t index, SyclKernelId kernel_id, SyclDevice device
-    )
     cpdef SyclKernel get_sycl_kernel(self, str kernel_name)
+
+
+cdef api class SyclInputKernelBundle(_SyclKernelBundleBase) [
+    object PySyclInputKernelBundleObject, type PySyclInputKernelBundleType
+]:
+    """ Wraps a sycl::kernel_bundle<sycl::bundle_state::input> object.
+    """
+    cdef DPCTLSyclInputKernelBundleRef _kernel_bundle_ref
+
+    @staticmethod
+    cdef SyclInputKernelBundle _create (DPCTLSyclInputKernelBundleRef kbref)
+    cdef DPCTLSyclInputKernelBundleRef get_kernel_bundle_ref (self)
+
+
+cdef api class SyclObjectKernelBundle(_SyclKernelBundleBase) [
+    object PySyclObjectKernelBundleObject, type PySyclObjectKernelBundleType
+]:
+    """ Wraps a sycl::kernel_bundle<sycl::bundle_state::object> object.
+    """
+    cdef DPCTLSyclObjectKernelBundleRef _kernel_bundle_ref
+
+    @staticmethod
+    cdef SyclObjectKernelBundle _create (DPCTLSyclObjectKernelBundleRef kbref)
+    cdef DPCTLSyclObjectKernelBundleRef get_kernel_bundle_ref (self)
 
 
 cdef class SyclDeviceImage:
     """ A device image of a :class:`SyclKernelBundle`.
     """
-    cdef SyclKernelBundle _kernel_bundle
+    cdef _SyclKernelBundleBase _kernel_bundle
     cdef size_t _index
     cdef DPCTLSyclDeviceImageRef _image_ref
     cdef int _state

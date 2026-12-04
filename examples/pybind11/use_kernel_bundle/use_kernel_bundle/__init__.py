@@ -36,7 +36,8 @@ __all__ = [
 
 __doc__ = """
 Example pybind11 extension demonstrating binding of
-`dpctl.compiler.SyclKernelBundle` to ``sycl::kernel_bundle`` in each bundle
+`dpctl.compiler.SyclInputKernelBundle`, `dpctl.compiler.SyclObjectKernelBundle`
+and `dpctl.compiler.SyclKernelBundle` to ``sycl::kernel_bundle`` in each bundle
 state, and of `dpctl.compiler.SyclKernelId` to ``sycl::kernel_id``.
 
 The extension sets a SYCL specialization constant, which requires the

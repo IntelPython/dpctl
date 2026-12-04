@@ -17,6 +17,7 @@
 """Defines unit test cases for dpctl.compiler.load_kernel_library"""
 
 import ctypes
+import os
 import pathlib
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ import pytest
 import dpctl
 import dpctl.compiler as dpc
 import dpctl.memory as dpm
+
+pytestmark = pytest.mark.unsupported_on_acpp
 
 _SCALE_KERNEL_NAME = "__sycl_kernel_dpctl_py_test_scale"
 
@@ -46,25 +49,35 @@ void dpctl_py_test_scale(int *a, int factor)
 """
 
 
-@pytest.fixture(scope="module")
-def kernel_library(tmp_path_factory):
-    if not sys.platform.startswith("linux"):
-        pytest.skip("Building the test kernel library is only set up on Linux")
-    cxx = shutil.which("icpx")
-    if cxx is None:
-        pytest.skip("icpx is not available to build the test kernel library")
-    d = tmp_path_factory.mktemp("kernel_library")
+def _build_kernel_library(d, name, source, options=()):
+    """Builds a SYCL shared library ``name`` in directory ``d``, or skips."""
     src = d / "kernels.cpp"
-    src.write_text(_LIBRARY_SOURCE)
-    lib = d / "libdpctl_test_kernels.so"
-    res = subprocess.run(
-        [cxx, "-fsycl", "-fPIC", "-shared", str(src), "-o", str(lib)],
-        capture_output=True,
-        text=True,
-    )
+    src.write_text(source)
+    if sys.platform.startswith("linux"):
+        cxx = shutil.which("icpx")
+        lib = d / f"lib{name}.so"
+        cmd = [cxx, "-fsycl", "-fPIC", "-shared", str(src), *options]
+        cmd += ["-o", str(lib)]
+    elif sys.platform == "win32":
+        cxx = shutil.which("icx")
+        lib = d / f"{name}.dll"
+        cmd = [cxx, "-fsycl", "/LD", str(src), *options, f"/Fe{lib}"]
+    else:
+        pytest.skip("Building the test kernel library is not set up here")
+    if cxx is None:
+        pytest.skip("No compiler is available to build the test kernel library")
+    res = subprocess.run(cmd, capture_output=True, text=True, cwd=d)
     if res.returncode != 0:
         pytest.skip(f"Could not build the test kernel library: {res.stderr}")
     return lib
+
+
+@pytest.fixture(scope="module")
+def kernel_library(tmp_path_factory):
+    # a non-ASCII directory name
+    d = tmp_path_factory.mktemp("kernel_library") / "\u044f\u0434\u0440\u0430"
+    d.mkdir()
+    return _build_kernel_library(d, "dpctl_test_kernels", _LIBRARY_SOURCE)
 
 
 def _get_queue_or_skip():
@@ -81,6 +94,41 @@ def test_load_kernel_library(kernel_library):
     assert _SCALE_KERNEL_NAME in [kid.name for kid in kids]
     assert set(kids) <= set(dpc.get_kernel_ids())
     assert set(dpc.load_kernel_library(str(kernel_library))) == set(kids)
+
+
+def test_load_kernel_library_path_forms(kernel_library, monkeypatch):
+    kids = set(dpc.load_kernel_library(kernel_library))
+    assert set(dpc.load_kernel_library(kernel_library.as_posix())) == kids
+    monkeypatch.chdir(kernel_library.parent.parent)
+    rel = os.path.join(kernel_library.parent.name, kernel_library.name)
+    assert set(dpc.load_kernel_library(rel)) == kids
+
+
+def test_kernel_library_dependency_kernel_ids(tmp_path_factory):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Linking the test kernel libraries is only set up on Linux")
+    d = tmp_path_factory.mktemp("dependent_kernel_libraries")
+    dep_src = _LIBRARY_SOURCE.replace(
+        "dpctl_py_test_scale", "dpctl_py_test_dep"
+    )
+    main_src = _LIBRARY_SOURCE.replace(
+        "dpctl_py_test_scale", "dpctl_py_test_main"
+    )
+    (d / "dep").mkdir()
+    (d / "main").mkdir()
+    dep = _build_kernel_library(d / "dep", "dpctl_test_dep", dep_src)
+    main = _build_kernel_library(
+        d / "main",
+        "dpctl_test_main",
+        main_src,
+        [f"-L{dep.parent}", "-ldpctl_test_dep", f"-Wl,-rpath,{dep.parent}"],
+    )
+    names = {k.name for k in dpc.load_kernel_library(main)}
+    assert names == {
+        "__sycl_kernel_dpctl_py_test_main",
+        "__sycl_kernel_dpctl_py_test_dep",
+    }
+    assert dpc.load_kernel_library(dep) == ()
 
 
 def test_submit_kernel_from_library(kernel_library):
@@ -116,32 +164,12 @@ _CPU_ONLY_SOURCE = _LIBRARY_SOURCE.replace(
 
 @pytest.fixture(scope="module")
 def cpu_only_kernel_library(tmp_path_factory):
-    if not sys.platform.startswith("linux"):
-        pytest.skip("Building the test kernel library is only set up on Linux")
-    cxx = shutil.which("icpx")
-    if cxx is None:
-        pytest.skip("icpx is not available to build the test kernel library")
-    d = tmp_path_factory.mktemp("cpu_only_kernel_library")
-    src = d / "kernels.cpp"
-    src.write_text(_CPU_ONLY_SOURCE)
-    lib = d / "libdpctl_test_cpu_only_kernels.so"
-    res = subprocess.run(
-        [
-            cxx,
-            "-fsycl",
-            "-fsycl-targets=spir64_x86_64",
-            "-fPIC",
-            "-shared",
-            str(src),
-            "-o",
-            str(lib),
-        ],
-        capture_output=True,
-        text=True,
+    return _build_kernel_library(
+        tmp_path_factory.mktemp("cpu_only_kernel_library"),
+        "dpctl_test_cpu_only_kernels",
+        _CPU_ONLY_SOURCE,
+        ["-fsycl-targets=spir64_x86_64"],
     )
-    if res.returncode != 0:
-        pytest.skip(f"Could not build the test kernel library: {res.stderr}")
-    return lib
 
 
 def test_kernel_library_for_one_target(cpu_only_kernel_library):

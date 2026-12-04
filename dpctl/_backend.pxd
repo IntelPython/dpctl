@@ -448,25 +448,37 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_interface.h":
     cdef size_t DPCTLKernel_GetNumArgs(const DPCTLSyclKernelRef KRef)
     cdef void DPCTLKernel_Delete(DPCTLSyclKernelRef KRef)
     cdef DPCTLSyclKernelRef DPCTLKernel_Copy(const DPCTLSyclKernelRef KRef)
-    cdef size_t DPCTLKernel_GetWorkGroupSize(
+    cdef DPCTLDeviceVectorRef DPCTLKernel_GetDevices(
+        const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetWorkGroupSize(const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetWorkGroupSizeForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
     cdef size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
+        const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
-    cdef size_t DPCTLKernel_GetPrivateMemSize(
+    cdef size_t DPCTLKernel_GetPrivateMemSize(const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetPrivateMemSizeForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
-    cdef uint32_t DPCTLKernel_GetMaxNumSubGroups(
+    cdef uint32_t DPCTLKernel_GetMaxNumSubGroups(const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetMaxNumSubGroupsForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
-    cdef uint32_t DPCTLKernel_GetMaxSubGroupSize(
+    cdef uint32_t DPCTLKernel_GetMaxSubGroupSize(const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetMaxSubGroupSizeForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileNumSubGroups(
+        const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetCompileNumSubGroupsForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileSubGroupSize(
+        const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetCompileSubGroupSizeForDevice(
         const DPCTLSyclKernelRef KRef,
         const DPCTLSyclDeviceRef DRef)
 
@@ -782,6 +794,24 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_bundle_interface.h":
     cdef DPCTLKernelBuildLogRef DPCTLKernelBuildLog_Create()
     cdef void DPCTLKernelBuildLog_Delete(DPCTLKernelBuildLogRef Ref)
     cdef const char *DPCTLKernelBuildLog_Get(DPCTLKernelBuildLogRef)
+
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+            const DPCTLSyclContextRef Ctx,
+            const DPCTLSyclDeviceRef Dev,
+            const void *IL,
+            size_t Length,
+            const char *CompileOpts,
+            size_t NumSpecConsts,
+            const _spec_const *SpecConsts,
+            DPCTLKernelBuildLogRef BuildLog)
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+            const DPCTLSyclContextRef Ctx,
+            const DPCTLSyclDeviceRef Dev,
+            const char *Source,
+            const char *CompileOpts,
+            DPCTLKernelBuildLogRef BuildLog)
 
     cdef bool DPCTLKernelBundle_CreateFromSYCLSource_Available()
 

@@ -53,6 +53,8 @@
 #include <dlfcn.h>
 #endif
 
+#ifndef __ADAPTIVECPP__
+
 using namespace sycl;
 
 namespace
@@ -435,18 +437,50 @@ loaded_kernel_libraries &get_loaded_kernel_libraries()
     return *Libs;
 }
 
+#ifdef _WIN32
+std::wstring utf8_to_wide(const char *Str)
+{
+    int N =
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, Str, -1, nullptr, 0);
+    if (N <= 0)
+        return std::wstring{};
+    std::wstring W(static_cast<size_t>(N), L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, Str, -1, W.data(),
+                            N) <= 0)
+        return std::wstring{};
+    W.resize(static_cast<size_t>(N) - 1);
+    return W;
+}
+#endif
+
 void *open_library(const char *Path, std::string &Error)
 {
 #ifdef _WIN32
-    // the search flags require an absolute path, ERROR_INVALID_PARAMETER
-    // otherwise
-    void *Handle = LoadLibraryExA(Path, nullptr,
+    std::wstring WPath = utf8_to_wide(Path);
+    if (WPath.empty()) {
+        Error = "the path is not valid UTF-8";
+        return nullptr;
+    }
+    // the search flags require an absolute path with backslashes
+    DWORD N = GetFullPathNameW(WPath.c_str(), 0, nullptr, nullptr);
+    if (N == 0) {
+        Error = "GetFullPathNameW failed with error code " +
+                std::to_string(GetLastError());
+        return nullptr;
+    }
+    std::wstring FullPath(N, L'\0');
+    N = GetFullPathNameW(WPath.c_str(), N, FullPath.data(), nullptr);
+    if (N == 0 || N >= FullPath.size()) {
+        Error = "GetFullPathNameW failed with error code " +
+                std::to_string(GetLastError());
+        return nullptr;
+    }
+    FullPath.resize(N);
+    void *Handle = LoadLibraryExW(FullPath.c_str(), nullptr,
                                   LOAD_LIBRARY_SEARCH_DEFAULT_DIRS |
                                       LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
-    if (!Handle && GetLastError() == ERROR_INVALID_PARAMETER)
-        Handle = LoadLibraryExA(Path, nullptr, 0);
     if (!Handle)
-        Error = "LoadLibraryEx failed with error code " +
+        Error = "LoadLibraryExW failed with error code " +
                 std::to_string(GetLastError());
 #else
     void *Handle = dlopen(Path, RTLD_NOW | RTLD_LOCAL);
@@ -1023,3 +1057,504 @@ DPCTLObjectKernelBundle_CreateFromContextWithSelector(
     return create_with_selector_impl<bundle_state::object>(
         CRef, DVRef, Selector, UserData, __func__);
 }
+
+#else /* #ifndef __ADAPTIVECPP__ */
+
+// AdaptiveCpp has no kernel_bundle or kernel_id
+
+namespace
+{
+void report_unsupported(const char *Fn)
+{
+    error_handler("Kernel bundles are not supported in AdaptiveCpp", __FILE__,
+                  Fn, __LINE__, error_level::error);
+}
+} // end of anonymous namespace
+
+__dpctl_give DPCTLKernelIdVectorRef DPCTLKernelIdVector_Create()
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLKernelIdVectorRef
+DPCTLKernelIdVector_CreateFromArray(size_t n,
+                                    __dpctl_keep DPCTLSyclKernelIdRef *elems)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+void DPCTLKernelIdVector_Delete(__dpctl_take DPCTLKernelIdVectorRef VRef) {}
+
+void DPCTLKernelIdVector_Clear(__dpctl_keep DPCTLKernelIdVectorRef VRef) {}
+
+size_t DPCTLKernelIdVector_Size(__dpctl_keep DPCTLKernelIdVectorRef VRef)
+{
+    report_unsupported(__func__);
+    return 0;
+}
+
+__dpctl_give DPCTLSyclKernelIdRef
+DPCTLKernelIdVector_GetAt(__dpctl_keep DPCTLKernelIdVectorRef VRef,
+                          size_t index)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give const char *
+DPCTLKernelId_GetName(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLKernelId_AreEq(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef1,
+                         __dpctl_keep const DPCTLSyclKernelIdRef KIdRef2)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+size_t DPCTLKernelId_Hash(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef)
+{
+    report_unsupported(__func__);
+    return 0;
+}
+
+__dpctl_give DPCTLSyclKernelIdRef
+DPCTLKernelId_Copy(__dpctl_keep const DPCTLSyclKernelIdRef KIdRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+void DPCTLKernelId_Delete(__dpctl_take DPCTLSyclKernelIdRef KIdRef) {}
+
+__dpctl_give DPCTLKernelIdVectorRef DPCTLKernelId_GetAll(void)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLKernelIdVectorRef
+DPCTLKernelId_LoadLibrary(__dpctl_keep const char *Path)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLKernelId_IsCompatible(__dpctl_keep const DPCTLKernelIdVectorRef
+                                    KIdVRef,
+                                __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclContextRef
+DPCTLKernelBundle_GetContext(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLDeviceVectorRef
+DPCTLKernelBundle_GetDevices(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+DPCTLSyclBackendType
+DPCTLKernelBundle_GetBackend(__dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return DPCTL_UNKNOWN_BACKEND;
+}
+
+bool DPCTLKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLKernelIdVectorRef DPCTLKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+size_t DPCTLKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return 0;
+}
+
+bool DPCTLKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_Join(size_t NumKBRefs,
+                       __dpctl_keep const DPCTLSyclKernelBundleRef *KBRefs)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclKernelRef DPCTLKernelBundle_GetKernelById(
+    __dpctl_keep const DPCTLSyclKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclInputKernelBundleRef
+DPCTLInputKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLInputKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Copy(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+void DPCTLInputKernelBundle_Delete(
+    __dpctl_take DPCTLSyclInputKernelBundleRef KBRef)
+{
+}
+
+__dpctl_give DPCTLSyclContextRef DPCTLInputKernelBundle_GetContext(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLDeviceVectorRef DPCTLInputKernelBundle_GetDevices(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+DPCTLSyclBackendType DPCTLInputKernelBundle_GetBackend(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return DPCTL_UNKNOWN_BACKEND;
+}
+
+bool DPCTLInputKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLKernelIdVectorRef DPCTLInputKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLInputKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLInputKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLInputKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+size_t DPCTLInputKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return 0;
+}
+
+bool DPCTLInputKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Join(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef *KBRefs)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLInputKernelBundle_Compile(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLInputKernelBundle_Build(
+    __dpctl_keep const DPCTLSyclInputKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef
+DPCTLObjectKernelBundle_CreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLObjectKernelBundle_CanCreateFromContext(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    __dpctl_keep const DPCTLKernelIdVectorRef KIdVRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Copy(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+void DPCTLObjectKernelBundle_Delete(
+    __dpctl_take DPCTLSyclObjectKernelBundleRef KBRef)
+{
+}
+
+__dpctl_give DPCTLSyclContextRef DPCTLObjectKernelBundle_GetContext(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLDeviceVectorRef DPCTLObjectKernelBundle_GetDevices(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+DPCTLSyclBackendType DPCTLObjectKernelBundle_GetBackend(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return DPCTL_UNKNOWN_BACKEND;
+}
+
+bool DPCTLObjectKernelBundle_IsEmpty(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLKernelIdVectorRef DPCTLObjectKernelBundle_GetKernelIds(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLObjectKernelBundle_HasKernelId(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLObjectKernelBundle_ContainsSpecializationConstants(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+bool DPCTLObjectKernelBundle_NativeSpecializationConstant(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+size_t DPCTLObjectKernelBundle_GetNumDeviceImages(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef)
+{
+    report_unsupported(__func__);
+    return 0;
+}
+
+bool DPCTLObjectKernelBundle_DeviceImageHasKernel(
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef KBRef,
+    size_t Index,
+    __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Join(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef *KBRefs)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef DPCTLObjectKernelBundle_Link(
+    size_t NumKBRefs,
+    __dpctl_keep const DPCTLSyclObjectKernelBundleRef *KBRefs,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+bool DPCTLDeviceImage_HasKernel(__dpctl_keep const DPCTLSyclDeviceImageRef
+                                    ImgRef,
+                                __dpctl_keep const DPCTLSyclKernelIdRef KIdRef,
+                                __dpctl_keep const DPCTLSyclDeviceRef DRef)
+{
+    report_unsupported(__func__);
+    return false;
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclInputKernelBundleRef
+DPCTLInputKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+__dpctl_give DPCTLSyclObjectKernelBundleRef
+DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+    __dpctl_keep const DPCTLSyclContextRef CRef,
+    __dpctl_keep const DPCTLDeviceVectorRef DVRef,
+    DPCTLDeviceImageSelectorFn Selector,
+    void *UserData)
+{
+    report_unsupported(__func__);
+    return nullptr;
+}
+
+#endif /* #ifndef __ADAPTIVECPP__ */

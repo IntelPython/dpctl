@@ -3,8 +3,10 @@
 ## Description
 
 This extension demonstrates how a Pybind11 extension can work with
-``dpctl.compiler.SyclKernelBundle`` objects in ``input``, ``object`` and
-``executable`` state, and with ``dpctl.compiler.SyclKernelId`` objects, to
+``dpctl.compiler.SyclInputKernelBundle``,
+``dpctl.compiler.SyclObjectKernelBundle`` and
+``dpctl.compiler.SyclKernelBundle`` objects, and with
+``dpctl.compiler.SyclKernelId`` objects, to
 set a SYCL specialization constant defined in C++ on a kernel bundle that is
 obtained and built in Python.
 
