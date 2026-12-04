@@ -23,7 +23,11 @@ import pytest
 
 import dpctl
 
-from .helper import create_invalid_capsule, get_sub_device_or_skip
+from .helper import (
+    create_invalid_capsule,
+    get_sub_device_or_skip,
+    skip_if_usm_unsupported,
+)
 
 list_of_valid_filter_selectors = [
     "opencl",
@@ -178,6 +182,9 @@ def test_context_multi_device():
     q2 = dpctl.SyclQueue(ctx, d2)
     import dpctl.memory as dpm
 
+    for dev in (d1, d2):
+        skip_if_usm_unsupported(dpm.MemoryUSMShared, dev)
+        skip_if_usm_unsupported(dpm.MemoryUSMDevice, dev)
     shmem_1 = dpm.MemoryUSMShared(256, queue=q1)
     shmem_2 = dpm.MemoryUSMDevice(256, queue=q2)
     shmem_2.copy_from_device(shmem_1)

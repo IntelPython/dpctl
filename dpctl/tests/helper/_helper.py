@@ -81,3 +81,38 @@ def is_wsl_or_windows():
     unsupported CUDA features.
     """
     return sys.platform == "win32" or "microsoft" in platform.release().lower()
+
+
+def skip_if_usm_unsupported(mem_cls, syclobj=None):
+    """Skips the test if the device of ``syclobj`` (a device, a queue, a
+    filter string, or ``None`` for the default device) cannot allocate
+    ``mem_cls`` memory.
+    """
+    import dpctl.memory as dpm
+
+    if syclobj is None or isinstance(syclobj, str):
+        args = () if syclobj is None else (syclobj,)
+        try:
+            syclobj = dpctl.SyclDevice(*args)
+        except dpctl.SyclDeviceCreationError:
+            pytest.skip(f"Device could not be created from {args}")
+    if isinstance(syclobj, dpctl.SyclQueue):
+        dev = syclobj.sycl_device
+    elif isinstance(syclobj, dpctl.SyclDevice):
+        dev = syclobj
+    else:
+        raise TypeError(
+            "Expected a SyclDevice, SyclQueue, filter string, or None, "
+            f"got {type(syclobj)}"
+        )
+    for base, aspect in (
+        (dpm.MemoryUSMShared, "usm_shared_allocations"),
+        (dpm.MemoryUSMHost, "usm_host_allocations"),
+        (dpm.MemoryUSMDevice, "usm_device_allocations"),
+    ):
+        if issubclass(mem_cls, base):
+            break
+    else:
+        raise TypeError(f"Expected a USM memory class, got {mem_cls}")
+    if not getattr(dev, f"has_aspect_{aspect}"):
+        pytest.skip(f"{mem_cls.__name__} is not supported on {dev.name}")
