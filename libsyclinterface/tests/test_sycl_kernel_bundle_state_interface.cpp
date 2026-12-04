@@ -77,6 +77,14 @@ struct SelectorData
     size_t Calls = 0;
 };
 
+std::string kernel_id_name(DPCTLSyclKernelIdRef KIdRef)
+{
+    auto Name = DPCTLKernelId_GetName(KIdRef);
+    std::string Res(Name ? Name : "");
+    DPCTLCString_Delete(Name);
+    return Res;
+}
+
 bool select_images(DPCTLSyclDeviceImageRef ImgRef, void *UserData)
 {
     auto Data = static_cast<SelectorData *>(UserData);
@@ -169,6 +177,8 @@ TEST_P(TestKernelBundleState, ChkExecutableFromContext)
     EXPECT_TRUE(DPCTLKernelBundle_HasKernelId(KBRef, KIdA, nullptr));
     EXPECT_TRUE(DPCTLKernelBundle_HasKernelId(KBRef, KIdA, DRef));
     EXPECT_FALSE(DPCTLKernelBundle_ContainsSpecializationConstants(KBRef));
+    EXPECT_NO_FATAL_FAILURE(
+        DPCTLKernelBundle_NativeSpecializationConstant(KBRef));
     EXPECT_EQ(DPCTLKernelBundle_GetBackend(KBRef),
               DPCTLDevice_GetBackend(DRef));
 
@@ -202,7 +212,7 @@ TEST_P(TestKernelBundleState, ChkExecutableFromContext)
 
     auto KRef = DPCTLKernelBundle_GetKernelById(KBRef, KIdA);
     ASSERT_TRUE(KRef);
-    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef, nullptr), 0u);
+    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef), 0u);
     // num_args is only defined for interoperability and built-in kernels
     EXPECT_EQ(DPCTLKernel_GetNumArgs(KRef), static_cast<size_t>(-1));
     DPCTLKernel_Delete(KRef);
@@ -428,24 +438,140 @@ TEST_P(TestKernelBundleState, ChkKernelInfoWithDevice)
     ASSERT_TRUE(KBRef);
     auto KRef = DPCTLKernelBundle_GetKernelById(KBRef, KIdA);
     ASSERT_TRUE(KRef);
-    EXPECT_EQ(DPCTLKernel_GetWorkGroupSize(KRef, DRef),
-              DPCTLKernel_GetWorkGroupSize(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetPreferredWorkGroupSizeMultiple(KRef, DRef),
-              DPCTLKernel_GetPreferredWorkGroupSizeMultiple(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetPrivateMemSize(KRef, DRef),
-              DPCTLKernel_GetPrivateMemSize(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroups(KRef, DRef),
-              DPCTLKernel_GetMaxNumSubGroups(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSize(KRef, DRef),
-              DPCTLKernel_GetMaxSubGroupSize(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroups(KRef, DRef),
-              DPCTLKernel_GetCompileNumSubGroups(KRef, nullptr));
-    EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSize(KRef, DRef),
-              DPCTLKernel_GetCompileSubGroupSize(KRef, nullptr));
-    EXPECT_GT(DPCTLKernel_GetWorkGroupSize(KRef, DRef), 0u);
-    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSize(nullptr, DRef), 0u);
+    auto KDevs = DPCTLKernel_GetDevices(KRef);
+    ASSERT_TRUE(KDevs);
+    EXPECT_EQ(DPCTLDeviceVector_Size(KDevs), 1u);
+    DPCTLDeviceVector_Delete(KDevs);
+    EXPECT_EQ(DPCTLKernel_GetWorkGroupSizeForDevice(KRef, DRef),
+              DPCTLKernel_GetWorkGroupSize(KRef));
+    EXPECT_EQ(
+        DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(KRef, DRef),
+        DPCTLKernel_GetPreferredWorkGroupSizeMultiple(KRef));
+    EXPECT_EQ(DPCTLKernel_GetPrivateMemSizeForDevice(KRef, DRef),
+              DPCTLKernel_GetPrivateMemSize(KRef));
+    EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroupsForDevice(KRef, DRef),
+              DPCTLKernel_GetMaxNumSubGroups(KRef));
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSizeForDevice(KRef, DRef),
+              DPCTLKernel_GetMaxSubGroupSize(KRef));
+    EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroupsForDevice(KRef, DRef),
+              DPCTLKernel_GetCompileNumSubGroups(KRef));
+    EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSizeForDevice(KRef, DRef),
+              DPCTLKernel_GetCompileSubGroupSize(KRef));
+    EXPECT_GT(DPCTLKernel_GetWorkGroupSizeForDevice(KRef, DRef), 0u);
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSizeForDevice(nullptr, DRef), 0u);
     DPCTLKernel_Delete(KRef);
     DPCTLKernelBundle_Delete(KBRef);
+}
+
+TEST_P(TestKernelBundleState, ChkInputQueries)
+{
+    ASSERT_TRUE(KIdA);
+    auto KIdVRef = DPCTLKernelIdVector_CreateFromArray(1, &KIdA);
+    auto InKB = DPCTLInputKernelBundle_CreateFromContext(CRef, DVRef, KIdVRef);
+    DPCTLKernelIdVector_Delete(KIdVRef);
+    ASSERT_TRUE(InKB);
+    EXPECT_EQ(DPCTLInputKernelBundle_GetBackend(InKB),
+              DPCTLDevice_GetBackend(DRef));
+    EXPECT_FALSE(DPCTLInputKernelBundle_ContainsSpecializationConstants(InKB));
+    EXPECT_NO_FATAL_FAILURE(
+        DPCTLInputKernelBundle_NativeSpecializationConstant(InKB));
+
+    auto Ctx = DPCTLInputKernelBundle_GetContext(InKB);
+    ASSERT_TRUE(Ctx);
+    EXPECT_TRUE(DPCTLContext_AreEq(Ctx, CRef));
+    DPCTLContext_Delete(Ctx);
+
+    auto Devs = DPCTLInputKernelBundle_GetDevices(InKB);
+    ASSERT_TRUE(Devs);
+    ASSERT_EQ(DPCTLDeviceVector_Size(Devs), 1u);
+    auto D = DPCTLDeviceVector_GetAt(Devs, 0);
+    EXPECT_TRUE(DPCTLDevice_AreEq(D, DRef));
+    DPCTLDevice_Delete(D);
+    DPCTLDeviceVector_Delete(Devs);
+
+    auto KIds = DPCTLInputKernelBundle_GetKernelIds(InKB);
+    ASSERT_TRUE(KIds);
+    auto Found = find_kernel_id(KIds, kernel_id_name(KIdA));
+    EXPECT_TRUE(Found);
+    DPCTLKernelId_Delete(Found);
+    DPCTLKernelIdVector_Delete(KIds);
+
+    size_t NumImages = DPCTLInputKernelBundle_GetNumDeviceImages(InKB);
+    ASSERT_GE(NumImages, 1u);
+    bool InSomeImage = false;
+    for (size_t i = 0; i < NumImages; ++i)
+        InSomeImage |=
+            DPCTLInputKernelBundle_DeviceImageHasKernel(InKB, i, KIdA, DRef);
+    EXPECT_TRUE(InSomeImage);
+    EXPECT_FALSE(DPCTLInputKernelBundle_DeviceImageHasKernel(InKB, NumImages,
+                                                             KIdA, nullptr));
+
+    DPCTLInputKernelBundle_Delete(InKB);
+}
+
+TEST_P(TestKernelBundleState, ChkObjectQueries)
+{
+    ASSERT_TRUE(KIdB);
+    auto KIdVRef = DPCTLKernelIdVector_CreateFromArray(1, &KIdB);
+    auto ObjKB =
+        DPCTLObjectKernelBundle_CreateFromContext(CRef, DVRef, KIdVRef);
+    DPCTLKernelIdVector_Delete(KIdVRef);
+    ASSERT_TRUE(ObjKB);
+    EXPECT_FALSE(DPCTLObjectKernelBundle_IsEmpty(ObjKB));
+    EXPECT_FALSE(
+        DPCTLObjectKernelBundle_ContainsSpecializationConstants(ObjKB));
+    EXPECT_NO_FATAL_FAILURE(
+        DPCTLObjectKernelBundle_NativeSpecializationConstant(ObjKB));
+
+    auto Devs = DPCTLObjectKernelBundle_GetDevices(ObjKB);
+    ASSERT_TRUE(Devs);
+    ASSERT_EQ(DPCTLDeviceVector_Size(Devs), 1u);
+    auto D = DPCTLDeviceVector_GetAt(Devs, 0);
+    EXPECT_TRUE(DPCTLDevice_AreEq(D, DRef));
+    DPCTLDevice_Delete(D);
+    DPCTLDeviceVector_Delete(Devs);
+
+    auto KIds = DPCTLObjectKernelBundle_GetKernelIds(ObjKB);
+    ASSERT_TRUE(KIds);
+    auto Found = find_kernel_id(KIds, kernel_id_name(KIdB));
+    EXPECT_TRUE(Found);
+    DPCTLKernelId_Delete(Found);
+    DPCTLKernelIdVector_Delete(KIds);
+
+    size_t NumImages = DPCTLObjectKernelBundle_GetNumDeviceImages(ObjKB);
+    ASSERT_GE(NumImages, 1u);
+    bool InSomeImage = false;
+    for (size_t i = 0; i < NumImages; ++i)
+        InSomeImage |=
+            DPCTLObjectKernelBundle_DeviceImageHasKernel(ObjKB, i, KIdB, DRef);
+    EXPECT_TRUE(InSomeImage);
+    EXPECT_FALSE(DPCTLObjectKernelBundle_DeviceImageHasKernel(ObjKB, NumImages,
+                                                              KIdB, nullptr));
+
+    DPCTLObjectKernelBundle_Delete(ObjKB);
+}
+
+TEST_P(TestKernelBundleState, ChkStateQueriesNullArgs)
+{
+    EXPECT_EQ(DPCTLInputKernelBundle_GetBackend(nullptr),
+              DPCTL_UNKNOWN_BACKEND);
+    EXPECT_EQ(DPCTLInputKernelBundle_GetContext(nullptr), nullptr);
+    EXPECT_EQ(DPCTLInputKernelBundle_GetDevices(nullptr), nullptr);
+    EXPECT_EQ(DPCTLInputKernelBundle_GetKernelIds(nullptr), nullptr);
+    EXPECT_FALSE(
+        DPCTLInputKernelBundle_ContainsSpecializationConstants(nullptr));
+    EXPECT_FALSE(DPCTLInputKernelBundle_NativeSpecializationConstant(nullptr));
+    EXPECT_FALSE(
+        DPCTLInputKernelBundle_DeviceImageHasKernel(nullptr, 0, KIdA, DRef));
+    EXPECT_EQ(DPCTLObjectKernelBundle_GetDevices(nullptr), nullptr);
+    EXPECT_EQ(DPCTLObjectKernelBundle_GetKernelIds(nullptr), nullptr);
+    EXPECT_EQ(DPCTLObjectKernelBundle_GetNumDeviceImages(nullptr), 0u);
+    EXPECT_FALSE(
+        DPCTLObjectKernelBundle_ContainsSpecializationConstants(nullptr));
+    EXPECT_FALSE(DPCTLObjectKernelBundle_NativeSpecializationConstant(nullptr));
+    EXPECT_FALSE(
+        DPCTLObjectKernelBundle_DeviceImageHasKernel(nullptr, 0, KIdA, DRef));
+    EXPECT_FALSE(DPCTLKernelBundle_NativeSpecializationConstant(nullptr));
 }
 
 INSTANTIATE_TEST_SUITE_P(KernelBundleStates,

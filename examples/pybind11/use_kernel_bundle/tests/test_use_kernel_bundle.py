@@ -78,7 +78,7 @@ def test_compile_in_extension_and_link():
     kid = ukb.scale_kernel_id()
     kb = ukb.set_scale_factor(_input_bundle(q), 5)
     obj = ukb.compile_bundle(kb)
-    assert isinstance(obj, dpc.SyclKernelBundle)
+    assert isinstance(obj, dpc.SyclObjectKernelBundle)
     assert obj.state == "object"
     assert ukb.object_bundle_has_kernel(obj, kid)
     assert ukb.object_bundle_has_kernel(dpc.compile(kb), kid)

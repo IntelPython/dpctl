@@ -48,6 +48,8 @@ the SYCL functions that compile, link, build and join them.
     :nosignatures:
 
     SyclKernelBundle
+    SyclInputKernelBundle
+    SyclObjectKernelBundle
     SyclKernel
     SyclKernelId
     SyclDeviceImage

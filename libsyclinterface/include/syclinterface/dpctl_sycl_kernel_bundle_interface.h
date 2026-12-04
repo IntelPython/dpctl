@@ -265,6 +265,61 @@ DPCTL_API const char *
 DPCTLKernelBuildLog_Get(__dpctl_keep DPCTLKernelBuildLogRef);
 
 /*!
+ * @brief Same as DPCTLKernelBundle_CreateFromSpirv, and stores the error and
+ * the build log in BuildLog if the SPIR-V binary could not be built.
+ *
+ * @param    Ctx            An opaque pointer to a sycl::context
+ * @param    Dev            An opaque pointer to a sycl::device
+ * @param    IL             SPIR-V binary
+ * @param    Length         The size of the IL binary in bytes.
+ * @param    CompileOpts    Optional compiler flags used when compiling the
+ *                          SPIR-V binary, or NULL for none.
+ * @param    NumSpecConsts  The number of specialization constants.
+ * @param    SpecConsts     An array of specialization constants, or NULL if
+ *                          NumSpecConsts is 0.
+ * @param    BuildLog       Opaque pointer to a kernel build log, or NULL.
+ * @return   A new SyclKernelBundleRef pointer if the kernel_bundle creation
+ * succeeded, else returns NULL.
+ *
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+    __dpctl_keep const DPCTLSyclContextRef Ctx,
+    __dpctl_keep const DPCTLSyclDeviceRef Dev,
+    __dpctl_keep const void *IL,
+    size_t Length,
+    const char *CompileOpts,
+    size_t NumSpecConsts,
+    __dpctl_keep const DPCTLSpecConst *SpecConsts,
+    __dpctl_keep DPCTLKernelBuildLogRef BuildLog);
+
+/*!
+ * @brief Same as DPCTLKernelBundle_CreateFromOCLSource, and stores the error
+ * and the build log in BuildLog if the source could not be built.
+ *
+ * @param    Ctx            An opaque pointer to a sycl::context
+ * @param    Dev            An opaque pointer to a sycl::device
+ * @param    Source         OpenCL source string
+ * @param    CompileOpts    Extra compiler flags (refer Sycl spec.), or NULL
+ *                          for none
+ * @param    BuildLog       Opaque pointer to a kernel build log, or NULL.
+ * @return   A new SyclKernelBundleRef pointer if the kernel bundle creation
+ * succeeded, else returns NULL.
+ *
+ * @ingroup KernelBundleInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+    __dpctl_keep const DPCTLSyclContextRef Ctx,
+    __dpctl_keep const DPCTLSyclDeviceRef Dev,
+    __dpctl_keep const char *Source,
+    __dpctl_keep const char *CompileOpts,
+    __dpctl_keep DPCTLKernelBuildLogRef BuildLog);
+
+/*!
  * @brief Return True if the DPCTLKernelBundle_CreateFromSYCLSource function is
  * available, else False.
  *
@@ -402,10 +457,14 @@ __dpctl_give DPCTLKernelIdVectorRef DPCTLKernelId_GetAll(void);
  * @brief Loads a shared library with SYCL device code and returns the ids of
  * the kernels it registered with the SYCL runtime.
  *
- * The library is never unloaded. Loading a library again returns the same
- * kernel ids; a library that was loaded by other means before returns none.
+ * The ids are those of the kernels that appeared while the library was
+ * loaded, so they include the kernels of SYCL libraries it loaded as
+ * dependencies, which then return none when loaded themselves. The library is
+ * never unloaded. Loading a library again returns the same kernel ids; a
+ * library that was loaded by other means before returns none.
  *
- * @param    Path           Path of the shared library
+ * @param    Path           Path of the shared library, UTF-8 encoded on
+ *                          Windows
  * @return   A new DPCTLKernelIdVectorRef, or NULL if the library could not be
  * loaded.
  * @ingroup KernelIdInterface

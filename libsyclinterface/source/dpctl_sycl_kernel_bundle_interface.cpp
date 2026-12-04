@@ -226,6 +226,16 @@ clReleaseContextFT get_clReleaseContext()
     return st_clReleaseContextF;
 }
 
+typedef cl_int (*clReleaseDeviceFT)(cl_device_id);
+const char *clReleaseDevice_Name = "clReleaseDevice";
+clReleaseDeviceFT get_clReleaseDevice()
+{
+    static auto st_clReleaseDeviceF =
+        cl_loader::get().getSymbol<clReleaseDeviceFT>(clReleaseDevice_Name);
+
+    return st_clReleaseDeviceF;
+}
+
 typedef cl_int (*clGetProgramBuildInfoFT)(cl_program,
                                           cl_device_id,
                                           cl_program_build_info,
@@ -260,6 +270,13 @@ void _Release_ocl_impl(cl_context clContext)
 {
     if (auto clReleaseContextF = get_clReleaseContext()) {
         clReleaseContextF(clContext);
+    }
+}
+
+void _Release_ocl_impl(cl_device_id clDevice)
+{
+    if (auto clReleaseDeviceF = get_clReleaseDevice()) {
+        clReleaseDeviceF(clDevice);
     }
 }
 
@@ -309,16 +326,19 @@ std::string _GetBuildLog_ocl_impl(cl_program clProgram, cl_device_id clDevice)
 }
 
 /*! Builds clProgram and wraps it in a kernel bundle. The caller keeps its
- * reference to clProgram and must release it.
+ * reference to clProgram and must release it. On a build failure the error
+ * and build log are stored in Log, if not NULL.
  */
 DPCTLSyclKernelBundleRef
 _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
                                     const context &ctx,
                                     const device &dev,
-                                    const char *CompileOpts)
+                                    const char *CompileOpts,
+                                    std::string *Log)
 {
     backend_traits<cl_be>::return_type<device> clDevice;
     clDevice = get_native<cl_be>(dev);
+    cl_ref_guard<cl_device_id> clDeviceGuard(clDevice);
 
     // Last two pointers are notification function pointer and user-data pointer
     // that can be passed to the notification function.
@@ -336,6 +356,9 @@ _CreateKernelBundle_common_ocl_impl(cl_program clProgram,
         if (!log.empty()) {
             msg += "\nBuild log:\n" + log;
         }
+        if (Log) {
+            *Log = msg;
+        }
         error_handler(msg, __FILE__, __func__, __LINE__, error_level::error);
         return nullptr;
     }
@@ -349,7 +372,8 @@ DPCTLSyclKernelBundleRef
 _CreateKernelBundleWithOCLSource_ocl_impl(const context &ctx,
                                           const device &dev,
                                           const char *oclSrc,
-                                          const char *CompileOpts)
+                                          const char *CompileOpts,
+                                          std::string *Log)
 {
     auto clCreateProgramWithSourceF = get_clCreateProgramWithSource();
     if (clCreateProgramWithSourceF == nullptr) {
@@ -372,8 +396,8 @@ _CreateKernelBundleWithOCLSource_ocl_impl(const context &ctx,
     }
     cl_ref_guard<cl_program> clProgramGuard(clProgram);
 
-    return _CreateKernelBundle_common_ocl_impl(clProgram, ctx, dev,
-                                               CompileOpts);
+    return _CreateKernelBundle_common_ocl_impl(clProgram, ctx, dev, CompileOpts,
+                                               Log);
 }
 
 DPCTLSyclKernelBundleRef
@@ -383,7 +407,8 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
                                    size_t il_length,
                                    const char *CompileOpts,
                                    size_t NumSpecConsts,
-                                   const DPCTLSpecConst *SpecConsts)
+                                   const DPCTLSpecConst *SpecConsts,
+                                   std::string *Log)
 {
     auto clCreateProgramWithILF = get_clCreateProgramWithIL();
     if (clCreateProgramWithILF == nullptr) {
@@ -440,8 +465,8 @@ _CreateKernelBundleWithIL_ocl_impl(const context &ctx,
         }
     }
 
-    return _CreateKernelBundle_common_ocl_impl(clProgram, ctx, dev,
-                                               CompileOpts);
+    return _CreateKernelBundle_common_ocl_impl(clProgram, ctx, dev, CompileOpts,
+                                               Log);
 }
 
 bool _HasKernel_ocl_impl(const kernel_bundle<bundle_state::executable> &kb,
@@ -566,16 +591,6 @@ zeModuleCreateFT get_zeModuleCreate()
     return st_zeModuleCreateF;
 }
 
-typedef ze_result_t (*zeModuleDestroyFT)(ze_module_handle_t);
-const char *zeModuleDestroy_Name = "zeModuleDestroy";
-zeModuleDestroyFT get_zeModuleDestroy()
-{
-    static auto st_zeModuleDestroyF =
-        ze_loader::get().getSymbol<zeModuleDestroyFT>(zeModuleDestroy_Name);
-
-    return st_zeModuleDestroyF;
-}
-
 typedef ze_result_t (*zeKernelCreateFT)(ze_module_handle_t,
                                         const ze_kernel_desc_t *,
                                         ze_kernel_handle_t *);
@@ -686,7 +701,8 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
                                   size_t il_length,
                                   const char *CompileOpts,
                                   size_t NumSpecConsts,
-                                  const DPCTLSpecConst *SpecConsts)
+                                  const DPCTLSpecConst *SpecConsts,
+                                  std::string *Log)
 {
     auto zeModuleCreateFn = get_zeModuleCreate();
     if (zeModuleCreateFn == nullptr) {
@@ -745,12 +761,16 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
         if (!log.empty()) {
             msg += "\nBuild log:\n" + log;
         }
+        if (Log) {
+            *Log = msg;
+        }
         error_handler(msg, __FILE__, __func__, __LINE__, error_level::error);
         return nullptr;
     }
 
-    // With ownership::transfer the kernel bundle destroys ZeModule. Assumes
-    // ownership is not taken if make_kernel_bundle throws.
+    // With ownership::transfer the kernel bundle destroys ZeModule. If
+    // make_kernel_bundle throws, it may already own ZeModule, so ZeModule is
+    // leaked rather than destroyed.
     using ekbTy = kernel_bundle<bundle_state::executable>;
     try {
         return wrap<ekbTy>(
@@ -759,10 +779,6 @@ _CreateKernelBundleWithIL_ze_impl(const context &SyclCtx,
                 SyclCtx)));
     } catch (std::exception const &e) {
         error_handler(e, __FILE__, __func__, __LINE__);
-        auto zeModuleDestroyFn = get_zeModuleDestroy();
-        if (zeModuleDestroyFn) {
-            zeModuleDestroyFn(ZeModule);
-        }
         return nullptr;
     }
 }
@@ -790,8 +806,9 @@ _GetKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
         ze_result_t ze_status = zeKernelCreateFn(ZeM, &ZeKernelDescr, &ZeKern);
 
         if (ze_status == ZE_RESULT_SUCCESS) {
-            // With ownership::transfer the kernel destroys ZeKern. Assumes
-            // ownership is not taken if make_kernel throws.
+            // With ownership::transfer the kernel destroys ZeKern. If
+            // make_kernel throws, it may already own ZeKern, so ZeKern is
+            // leaked rather than destroyed.
             try {
                 const auto &ctx = kb.get_context();
                 return wrap<kernel>(new kernel(make_kernel<ze_be>(
@@ -799,7 +816,6 @@ _GetKernel_ze_impl(const kernel_bundle<bundle_state::executable> &kb,
                     ctx)));
             } catch (std::exception const &e) {
                 error_handler(e, __FILE__, __func__, __LINE__);
-                _DestroyKernel_ze_impl(ZeKern);
                 return nullptr;
             }
         }
@@ -872,7 +888,24 @@ DPCTLKernelBundle_CreateFromSpirv(__dpctl_keep const DPCTLSyclContextRef CtxRef,
                                   size_t NumSpecConsts,
                                   const DPCTLSpecConst *SpecConsts)
 {
+    return DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+        CtxRef, DevRef, IL, length, CompileOpts, NumSpecConsts, SpecConsts,
+        nullptr);
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+    __dpctl_keep const DPCTLSyclContextRef CtxRef,
+    __dpctl_keep const DPCTLSyclDeviceRef DevRef,
+    __dpctl_keep const void *IL,
+    size_t length,
+    const char *CompileOpts,
+    size_t NumSpecConsts,
+    const DPCTLSpecConst *SpecConsts,
+    __dpctl_keep DPCTLKernelBuildLogRef BuildLog)
+{
 #ifndef __ADAPTIVECPP__
+    auto Log = reinterpret_cast<std::string *>(BuildLog);
     DPCTLSyclKernelBundleRef KBRef = nullptr;
     if (!CtxRef) {
         error_handler("Cannot create kernel bundle from SPIR-V as the supplied "
@@ -901,13 +934,13 @@ DPCTLKernelBundle_CreateFromSpirv(__dpctl_keep const DPCTLSyclContextRef CtxRef,
         case backend::opencl:
             KBRef = _CreateKernelBundleWithIL_ocl_impl(
                 *SyclCtx, *SyclDev, IL, length, CompileOpts, NumSpecConsts,
-                SpecConsts);
+                SpecConsts, Log);
             break;
         case backend::ext_oneapi_level_zero:
 #ifdef DPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION
             KBRef = _CreateKernelBundleWithIL_ze_impl(
                 *SyclCtx, *SyclDev, IL, length, CompileOpts, NumSpecConsts,
-                SpecConsts);
+                SpecConsts, Log);
             break;
 #endif
         default:
@@ -935,7 +968,20 @@ __dpctl_give DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromOCLSource(
     __dpctl_keep const char *Source,
     __dpctl_keep const char *CompileOpts)
 {
+    return DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+        Ctx, Dev, Source, CompileOpts, nullptr);
+}
+
+__dpctl_give DPCTLSyclKernelBundleRef
+DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+    __dpctl_keep const DPCTLSyclContextRef Ctx,
+    __dpctl_keep const DPCTLSyclDeviceRef Dev,
+    __dpctl_keep const char *Source,
+    __dpctl_keep const char *CompileOpts,
+    __dpctl_keep DPCTLKernelBuildLogRef BuildLog)
+{
 #ifndef __ADAPTIVECPP__
+    auto Log = reinterpret_cast<std::string *>(BuildLog);
     context *SyclCtx = nullptr;
     device *SyclDev = nullptr;
 
@@ -961,7 +1007,7 @@ __dpctl_give DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromOCLSource(
         switch (BE) {
         case backend::opencl:
             return _CreateKernelBundleWithOCLSource_ocl_impl(
-                *SyclCtx, *SyclDev, Source, CompileOpts);
+                *SyclCtx, *SyclDev, Source, CompileOpts, Log);
         case backend::ext_oneapi_level_zero:
             error_handler(
                 "CreateFromSource is not supported for Level Zero backend.",

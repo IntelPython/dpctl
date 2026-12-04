@@ -87,6 +87,8 @@ public:
     PyTypeObject *PyMemoryUSMSharedType_;
     PyTypeObject *PyMemoryUSMHostType_;
     PyTypeObject *PySyclKernelBundleType_;
+    PyTypeObject *PySyclInputKernelBundleType_;
+    PyTypeObject *PySyclObjectKernelBundleType_;
     PyTypeObject *PySyclKernelType_;
     PyTypeObject *PySyclKernelIdType_;
 
@@ -127,14 +129,14 @@ public:
         PySyclKernelBundleObject *);
     PySyclKernelBundleObject *(*SyclKernelBundle_Make_)(
         DPCTLSyclKernelBundleRef);
-    DPCTLSyclInputKernelBundleRef (*SyclKernelBundle_GetInputKernelBundleRef_)(
-        PySyclKernelBundleObject *);
-    PySyclKernelBundleObject *(*SyclKernelBundle_MakeInput_)(
+    DPCTLSyclInputKernelBundleRef (*SyclInputKernelBundle_GetKernelBundleRef_)(
+        PySyclInputKernelBundleObject *);
+    PySyclInputKernelBundleObject *(*SyclInputKernelBundle_Make_)(
         DPCTLSyclInputKernelBundleRef);
     DPCTLSyclObjectKernelBundleRef (
-        *SyclKernelBundle_GetObjectKernelBundleRef_)(
-        PySyclKernelBundleObject *);
-    PySyclKernelBundleObject *(*SyclKernelBundle_MakeObject_)(
+        *SyclObjectKernelBundle_GetKernelBundleRef_)(
+        PySyclObjectKernelBundleObject *);
+    PySyclObjectKernelBundleObject *(*SyclObjectKernelBundle_Make_)(
         DPCTLSyclObjectKernelBundleRef);
 
     DPCTLSyclKernelIdRef (*SyclKernelId_GetKernelIdRef_)(
@@ -164,6 +166,14 @@ public:
     bool PySyclKernelBundle_Check_(PyObject *obj) const
     {
         return PyObject_TypeCheck(obj, PySyclKernelBundleType_) != 0;
+    }
+    bool PySyclInputKernelBundle_Check_(PyObject *obj) const
+    {
+        return PyObject_TypeCheck(obj, PySyclInputKernelBundleType_) != 0;
+    }
+    bool PySyclObjectKernelBundle_Check_(PyObject *obj) const
+    {
+        return PyObject_TypeCheck(obj, PySyclObjectKernelBundleType_) != 0;
     }
     bool PySyclKernelId_Check_(PyObject *obj) const
     {
@@ -238,7 +248,9 @@ private:
           Py_SyclQueueType_(nullptr), PySyclQueueType_(nullptr),
           Py_MemoryType_(nullptr), PyMemoryUSMDeviceType_(nullptr),
           PyMemoryUSMSharedType_(nullptr), PyMemoryUSMHostType_(nullptr),
-          PySyclKernelBundleType_(nullptr), PySyclKernelType_(nullptr),
+          PySyclKernelBundleType_(nullptr),
+          PySyclInputKernelBundleType_(nullptr),
+          PySyclObjectKernelBundleType_(nullptr), PySyclKernelType_(nullptr),
           PySyclKernelIdType_(nullptr), SyclDevice_GetDeviceRef_(nullptr),
           SyclDevice_Make_(nullptr), SyclContext_GetContextRef_(nullptr),
           SyclContext_Make_(nullptr), SyclEvent_GetEventRef_(nullptr),
@@ -250,10 +262,10 @@ private:
           SyclKernel_GetKernelRef_(nullptr), SyclKernel_Make_(nullptr),
           SyclKernelBundle_GetKernelBundleRef_(nullptr),
           SyclKernelBundle_Make_(nullptr),
-          SyclKernelBundle_GetInputKernelBundleRef_(nullptr),
-          SyclKernelBundle_MakeInput_(nullptr),
-          SyclKernelBundle_GetObjectKernelBundleRef_(nullptr),
-          SyclKernelBundle_MakeObject_(nullptr),
+          SyclInputKernelBundle_GetKernelBundleRef_(nullptr),
+          SyclInputKernelBundle_Make_(nullptr),
+          SyclObjectKernelBundle_GetKernelBundleRef_(nullptr),
+          SyclObjectKernelBundle_Make_(nullptr),
           SyclKernelId_GetKernelIdRef_(nullptr), SyclKernelId_Make_(nullptr),
           default_sycl_queue_{}, default_usm_memory_{}, as_usm_memory_{}
 
@@ -281,6 +293,8 @@ private:
         this->PyMemoryUSMSharedType_ = &PyMemoryUSMSharedType;
         this->PyMemoryUSMHostType_ = &PyMemoryUSMHostType;
         this->PySyclKernelBundleType_ = &PySyclKernelBundleType;
+        this->PySyclInputKernelBundleType_ = &PySyclInputKernelBundleType;
+        this->PySyclObjectKernelBundleType_ = &PySyclObjectKernelBundleType;
         this->PySyclKernelType_ = &PySyclKernelType;
         this->PySyclKernelIdType_ = &PySyclKernelIdType;
 
@@ -315,12 +329,12 @@ private:
         this->SyclKernelBundle_GetKernelBundleRef_ =
             SyclKernelBundle_GetKernelBundleRef;
         this->SyclKernelBundle_Make_ = SyclKernelBundle_Make;
-        this->SyclKernelBundle_GetInputKernelBundleRef_ =
-            SyclKernelBundle_GetInputKernelBundleRef;
-        this->SyclKernelBundle_MakeInput_ = SyclKernelBundle_MakeInput;
-        this->SyclKernelBundle_GetObjectKernelBundleRef_ =
-            SyclKernelBundle_GetObjectKernelBundleRef;
-        this->SyclKernelBundle_MakeObject_ = SyclKernelBundle_MakeObject;
+        this->SyclInputKernelBundle_GetKernelBundleRef_ =
+            SyclInputKernelBundle_GetKernelBundleRef;
+        this->SyclInputKernelBundle_Make_ = SyclInputKernelBundle_Make;
+        this->SyclObjectKernelBundle_GetKernelBundleRef_ =
+            SyclObjectKernelBundle_GetKernelBundleRef;
+        this->SyclObjectKernelBundle_Make_ = SyclObjectKernelBundle_Make;
         this->SyclKernelId_GetKernelIdRef_ = SyclKernelId_GetKernelIdRef;
         this->SyclKernelId_Make_ = SyclKernelId_Make;
 
@@ -625,12 +639,11 @@ public:
     DPCTL_TYPE_CASTER(sycl::kernel_bundle<sycl::bundle_state::executable>,
                       _("dpctl.compiler.SyclKernelBundle"));
 };
-#endif
 
 /* This type caster associates
  * ``sycl::kernel_bundle<sycl::bundle_state::input>`` C++ class with
- * :class:`dpctl.compiler.SyclKernelBundle` in ``input`` state for the
- * purposes of generation of Python bindings by pybind11.
+ * :class:`dpctl.compiler.SyclInputKernelBundle` for the purposes of
+ * generation of Python bindings by pybind11.
  */
 template <> struct type_caster<sycl::kernel_bundle<sycl::bundle_state::input>>
 {
@@ -639,15 +652,10 @@ public:
     {
         PyObject *source = src.ptr();
         auto const &api = ::dpctl::detail::dpctl_capi::get();
-        if (api.PySyclKernelBundle_Check_(source)) {
+        if (api.PySyclInputKernelBundle_Check_(source)) {
             DPCTLSyclInputKernelBundleRef KBRef =
-                api.SyclKernelBundle_GetInputKernelBundleRef_(
-                    reinterpret_cast<PySyclKernelBundleObject *>(source));
-            if (!KBRef) {
-                throw py::type_error("Input is not in 'input' state, "
-                                     "expected dpctl.compiler.SyclKernelBundle "
-                                     "in 'input' state");
-            }
+                api.SyclInputKernelBundle_GetKernelBundleRef_(
+                    reinterpret_cast<PySyclInputKernelBundleObject *>(source));
             value = std::make_unique<
                 sycl::kernel_bundle<sycl::bundle_state::input>>(
                 *(reinterpret_cast<
@@ -656,7 +664,7 @@ public:
         }
         else {
             throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclKernelBundle");
+                                 "dpctl.compiler.SyclInputKernelBundle");
         }
     }
 
@@ -665,19 +673,19 @@ public:
                        handle)
     {
         auto const &api = ::dpctl::detail::dpctl_capi::get();
-        auto tmp = api.SyclKernelBundle_MakeInput_(
+        auto tmp = api.SyclInputKernelBundle_Make_(
             reinterpret_cast<DPCTLSyclInputKernelBundleRef>(&src));
         return handle(reinterpret_cast<PyObject *>(tmp));
     }
 
     DPCTL_TYPE_CASTER(sycl::kernel_bundle<sycl::bundle_state::input>,
-                      _("dpctl.compiler.SyclKernelBundle"));
+                      _("dpctl.compiler.SyclInputKernelBundle"));
 };
 
 /* This type caster associates
  * ``sycl::kernel_bundle<sycl::bundle_state::object>`` C++ class with
- * :class:`dpctl.compiler.SyclKernelBundle` in ``object`` state for the
- * purposes of generation of Python bindings by pybind11.
+ * :class:`dpctl.compiler.SyclObjectKernelBundle` for the purposes of
+ * generation of Python bindings by pybind11.
  */
 template <> struct type_caster<sycl::kernel_bundle<sycl::bundle_state::object>>
 {
@@ -686,15 +694,10 @@ public:
     {
         PyObject *source = src.ptr();
         auto const &api = ::dpctl::detail::dpctl_capi::get();
-        if (api.PySyclKernelBundle_Check_(source)) {
+        if (api.PySyclObjectKernelBundle_Check_(source)) {
             DPCTLSyclObjectKernelBundleRef KBRef =
-                api.SyclKernelBundle_GetObjectKernelBundleRef_(
-                    reinterpret_cast<PySyclKernelBundleObject *>(source));
-            if (!KBRef) {
-                throw py::type_error("Input is not in 'object' state, "
-                                     "expected dpctl.compiler.SyclKernelBundle "
-                                     "in 'object' state");
-            }
+                api.SyclObjectKernelBundle_GetKernelBundleRef_(
+                    reinterpret_cast<PySyclObjectKernelBundleObject *>(source));
             value = std::make_unique<
                 sycl::kernel_bundle<sycl::bundle_state::object>>(
                 *(reinterpret_cast<
@@ -703,7 +706,7 @@ public:
         }
         else {
             throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclKernelBundle");
+                                 "dpctl.compiler.SyclObjectKernelBundle");
         }
     }
 
@@ -712,13 +715,13 @@ public:
                        handle)
     {
         auto const &api = ::dpctl::detail::dpctl_capi::get();
-        auto tmp = api.SyclKernelBundle_MakeObject_(
+        auto tmp = api.SyclObjectKernelBundle_Make_(
             reinterpret_cast<DPCTLSyclObjectKernelBundleRef>(&src));
         return handle(reinterpret_cast<PyObject *>(tmp));
     }
 
     DPCTL_TYPE_CASTER(sycl::kernel_bundle<sycl::bundle_state::object>,
-                      _("dpctl.compiler.SyclKernelBundle"));
+                      _("dpctl.compiler.SyclObjectKernelBundle"));
 };
 
 /* This type caster associates ``sycl::kernel_id`` C++ class with
@@ -755,6 +758,7 @@ public:
 
     DPCTL_TYPE_CASTER(sycl::kernel_id, _("dpctl.compiler.SyclKernelId"));
 };
+#endif
 
 /* This type caster associates
  * ``sycl::half`` C++ class with Python :class:`float` for the purposes
