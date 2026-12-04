@@ -244,6 +244,20 @@ bool OpaqueSmartPtr_IsOwnedBy(void *opaque_ptr, DPCTLSyclQueueRef QRef) noexcept
     return deleter && q && deleter->owned_by(*q);
 }
 
+/*! @brief Records that work submitted to the queue behind `QRef` may use the
+ * pooled allocation owned by `opaque_ptr`, which is then not reused before
+ * the work submitted there until it is released has completed. Returns false
+ * if the allocation is not pooled or it could not be recorded.
+ */
+bool OpaqueSmartPtr_RecordQueue(void *opaque_ptr,
+                                DPCTLSyclQueueRef QRef) noexcept
+{
+    auto sptr = reinterpret_cast<std::shared_ptr<void> *>(opaque_ptr);
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    auto deleter = std::get_deleter<dpctl::memory::USMPoolDeleter>(*sptr);
+    return deleter && q && deleter->record_queue(*q);
+}
+
 void MemoryPool_EmptyCache(bool wait) noexcept
 {
     dpctl::memory::MemoryPoolRegistry::empty_cache(wait);

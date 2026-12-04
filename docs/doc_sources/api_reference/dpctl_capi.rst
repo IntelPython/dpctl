@@ -277,6 +277,17 @@ Memory pool API
     the work using it, so neither the owner nor a recorded use is needed for
     work on that queue.
 
+.. c:function:: int Memory_PoolRecordQueue(void *opaque, DPCTLSyclQueueRef QRef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param QRef: Queue whose work may use the allocation
+    :returns: 1 if the use was recorded, and 0 if the allocation is not from the
+        memory pool or the use could not be recorded.
+
+    Once released, the allocation is not reused before the work submitted to
+    ``QRef`` until then has completed, which a barrier submitted to ``QRef``
+    on release tracks.
+
 .. c:function:: void Memory_PoolEmptyCache(void)
 
     Frees the USM allocations cached by the memory pool. Waits for the work on

@@ -102,9 +102,9 @@ def test_c_memory_pool_is_owned_by(dpctl_c_extension):
     )
 
     n = 3 * 1024 + 17
-    assert dpctl_c_extension.pool_is_owned_by(in_order, in_order, n)
-    assert not dpctl_c_extension.pool_is_owned_by(in_order, q, n)
-    assert not dpctl_c_extension.pool_is_owned_by(q, q, n)
+    assert dpctl_c_extension.pool_is_owned_by(in_order, in_order, n) == (1, 1)
+    assert dpctl_c_extension.pool_is_owned_by(in_order, q, n) == (0, 1)
+    assert dpctl_c_extension.pool_is_owned_by(q, q, n) == (0, 1)
 
 
 def test_c_memory_pool_does_not_wait_with_gil(dpctl_c_extension):
