@@ -307,7 +307,8 @@ bool DPCTLDevice_AreEq(__dpctl_keep const DPCTLSyclDeviceRef DRef1,
  *
  * @param    DRef       Opaque pointer to a ``sycl::device``
  * @param    AT         DPCTLSyclAspectType of ``device::aspect``.
- * @return   True if sycl::device has device::aspect, else false.
+ * @return   True if sycl::device has device::aspect, else false. Also
+ * returns false if the SYCL implementation does not support the aspect.
  * @ingroup DeviceInterface
  */
 DPCTL_API

@@ -14,9 +14,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import platform
+import sys
+
 import pytest
 
 import dpctl
+from dpctl._diagnostics import sycl_provider
+
+
+def is_adaptivecpp():
+    """
+    Return True if dpctl was built with AdaptiveCpp.
+    """
+    return sycl_provider() == "AdaptiveCpp"
 
 
 def has_gpu(backend="opencl"):
@@ -61,3 +72,12 @@ def get_sub_device_or_skip():
             if sub_devs:
                 return sub_devs[0]
     pytest.skip("No device can be partitioned")
+
+
+def is_wsl_or_windows():
+    """
+    Skip test on WSL or Windows.
+    Useful with AdaptiveCpp, which crashes more catastrophically for
+    unsupported CUDA features.
+    """
+    return sys.platform == "win32" or "microsoft" in platform.release().lower()

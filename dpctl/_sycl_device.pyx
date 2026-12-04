@@ -158,6 +158,8 @@ import functools
 import pickle
 import warnings
 
+from ._diagnostics import sycl_provider
+
 __all__ = [
     "SyclDevice", "SyclDeviceCreationError", "SyclSubDeviceCreationError",
 ]
@@ -248,6 +250,8 @@ cdef str _backend_type_to_filter_string_part(_backend_type BTy):
         return "level_zero"
     elif BTy == _backend_type._OPENCL:
         return "opencl"
+    elif BTy == _backend_type._OPENMP:
+        return "openmp"
     else:
         return "unknown"
 
@@ -311,6 +315,8 @@ cdef inline void _raise_invalid_peer_access(
     """
     Check peer access ahead of time and raise errors for invalid cases.
     """
+    if sycl_provider() == "AdaptiveCpp":
+        raise ValueError("Peer access is not supported by AdaptiveCpp")
     cdef list _peer_access_backends = [
         _backend_type._CUDA,
         _backend_type._HIP,
@@ -581,6 +587,8 @@ cdef class SyclDevice(_SyclDevice):
             return backend_type.level_zero
         elif BTy == _backend_type._OPENCL:
             return backend_type.opencl
+        elif BTy == _backend_type._OPENMP:
+            return backend_type.openmp
         else:
             raise ValueError("Unknown backend type.")
 
@@ -948,7 +956,8 @@ cdef class SyclDevice(_SyclDevice):
     def has_aspect_is_component(self):
         """ Returns ``True`` if this device is a component device, ``False``
         otherwise. A device with this aspect will have a composite device
-        from which it is descended.
+        from which it is descended. Always ``False`` if the SYCL
+        implementation does not support the aspect.
 
         Returns:
             bool:
@@ -961,6 +970,8 @@ cdef class SyclDevice(_SyclDevice):
     def has_aspect_is_composite(self):
         """ Returns ``True`` if this device is a composite device, ``False``
         otherwise. A device with this aspect contains component devices.
+        Always ``False`` if the SYCL implementation does not support the
+        aspect.
 
         Returns:
             bool:
@@ -972,7 +983,8 @@ cdef class SyclDevice(_SyclDevice):
     @property
     def has_aspect_ext_oneapi_ipc_memory(self):
         """ Returns ``True`` if this device supports inter-process
-        communication (IPC) memory handles, ``False`` otherwise.
+        communication (IPC) memory handles, ``False`` otherwise. Always
+        ``False`` if the SYCL implementation does not support the aspect.
 
         Returns:
             bool:

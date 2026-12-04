@@ -23,7 +23,7 @@ import pytest
 import dpctl
 from dpctl import device_type
 
-from .helper import has_sycl_platforms
+from .helper import has_sycl_platforms, is_adaptivecpp
 
 list_of_valid_filter_selectors = [
     "opencl",
@@ -156,7 +156,9 @@ list_of_checks = [
     check_print_info,
     check_repr,
     check_default_context,
-    check_equal_and_hash,
+    # AdaptiveCpp contexts span platforms, so a context's devices need not
+    # belong to the platform the context was created for
+    pytest.param(check_equal_and_hash, marks=pytest.mark.unsupported_on_acpp),
     check_hash_in_dict,
     check_has_aspect,
 ]
@@ -251,6 +253,8 @@ def test_get_platforms():
         pytest.fail("Encountered an exception inside get_platforms().")
 
 
+# AdaptiveCpp reports a platform per backend, even those with no device
+@pytest.mark.unsupported_on_acpp
 def test_platform_get_devices():
     platforms = dpctl.get_platforms()
     if platforms:
@@ -315,17 +319,33 @@ def test_platform_get_devices_custom_non_opencl(dty, capfd):
     assert err == ""
 
 
+# aspects an AdaptiveCpp build can not query, which are always False
+acpp_unsupported_aspects = {
+    "is_component",
+    "is_composite",
+    "ext_oneapi_ipc_memory",
+}
+
+
 def test_platform_has_aspect_agrees_with_devices():
-    """A platform has an aspect only if all of its devices have it."""
+    """A platform has an aspect only if all of its devices have it. An aspect
+    the build does not support is False, even on a platform with no devices.
+    """
     platforms = dpctl.get_platforms()
     if not platforms:
         pytest.skip("No platforms available")
+    unsupported = acpp_unsupported_aspects if is_adaptivecpp() else set()
     for p in platforms:
         devices = p.get_devices()
         for asp in list_of_platform_aspects:
             attr = "has_aspect_" + asp
-            assert getattr(p, attr) == all(
-                getattr(d, attr) for d in devices
+            if asp in unsupported:
+                assert not any(getattr(d, attr) for d in devices)
+                expected = False
+            else:
+                expected = all(getattr(d, attr) for d in devices)
+            assert (
+                getattr(p, attr) == expected
             ), f"platform.{attr} disagrees with its devices"
 
 

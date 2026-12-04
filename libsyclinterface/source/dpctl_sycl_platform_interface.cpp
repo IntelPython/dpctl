@@ -45,8 +45,10 @@ using namespace sycl;
 
 namespace
 {
+#ifndef __ADAPTIVECPP__
 static_assert(__SYCL_COMPILER_VERSION >= __SYCL_COMPILER_VERSION_REQUIRED,
               "The compiler does not meet minimum version requirement");
+#endif
 
 using namespace dpctl::syclinterface;
 
@@ -351,12 +353,14 @@ DPCTLPlatform_GetCompositeDevices(__dpctl_keep const DPCTLSyclPlatformRef PRef)
     }
 
     try {
+#ifndef __ADAPTIVECPP__
         auto composite_devices = P->ext_oneapi_get_composite_devices();
         DevicesVectorPtr->reserve(composite_devices.size());
         for (const auto &Dev : composite_devices) {
             DevicesVectorPtr->emplace_back(
                 wrap<device>(new device(std::move(Dev))));
         }
+#endif
         return wrap<vecTy>(DevicesVectorPtr);
     } catch (std::exception const &e) {
         delete DevicesVectorPtr;
@@ -372,7 +376,8 @@ bool DPCTLPlatform_HasAspect(__dpctl_keep const DPCTLSyclPlatformRef PRef,
     auto P = unwrap<platform>(PRef);
     if (P) {
         try {
-            hasAspect = P->has(DPCTL_DPCTLAspectTypeToSyclAspect(AT));
+            auto Aspect = DPCTL_DPCTLAspectTypeToSupportedSyclAspect(AT);
+            hasAspect = Aspect && P->has(*Aspect);
         } catch (std::exception const &e) {
             error_handler(e, __FILE__, __func__, __LINE__);
         }

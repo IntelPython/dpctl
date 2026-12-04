@@ -26,6 +26,7 @@
 
 #include "Support/DllExport.h"
 #include "dpctl_sycl_enum_types.h"
+#include <optional>
 #include <sycl/sycl.hpp>
 
 /*!
@@ -138,6 +139,20 @@ DPCTL_API
 sycl::aspect DPCTL_DPCTLAspectTypeToSyclAspect(DPCTLSyclAspectType AspectTy);
 
 /*!
+ * @brief Converts a DPCTLSyclAspectType enum value to its corresponding
+ * sycl::aspect enum value, if the SYCL implementation supports the aspect.
+ *
+ * @param    AspectTy           A DPCTLSyclAspectType enum value
+ * @return   A sycl::aspect enum value for the input DPCTLSyclAspectType
+ * enum value, or std::nullopt if the aspect is not supported by the SYCL
+ * implementation.
+ * @throws runtime_error for an unknown DPCTLSyclAspectType value
+ */
+DPCTL_API
+std::optional<sycl::aspect>
+DPCTL_DPCTLAspectTypeToSupportedSyclAspect(DPCTLSyclAspectType AspectTy);
+
+/*!
  * @brief Converts a sycl::aspect enum value to corresponding
  * DPCTLSyclAspectType enum value.
  *
@@ -248,6 +263,7 @@ DPCTL_API
 DPCTLPartitionPropertyType DPCTL_SyclPartitionPropertyToDPCTLType(
     sycl::info::partition_property PartitionProperty);
 
+#ifndef __ADAPTIVECPP__
 /*!
  * @brief Converts a DPCTLPeerAccessType enum value to its corresponding
  * sycl::ext::oneapi::peer_access enum value.
@@ -274,6 +290,7 @@ DPCTL_DPCTLPeerAccessTypeToSycl(DPCTLPeerAccessType PeerAccessTy);
 DPCTL_API
 DPCTLPeerAccessType
 DPCTL_SyclPeerAccessToDPCTLType(sycl::ext::oneapi::peer_access PeerAccess);
+#endif
 
 /*!
  * @brief Gives the index of the given device with respective to all the other
