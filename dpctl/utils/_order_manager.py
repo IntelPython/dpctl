@@ -64,8 +64,8 @@ class _SequentialOrderManager:
         # the queue whose tasks are recorded, a copy of the one it is looked up
         # by, so that the map never references the queue that is its key
         self._queue = q
-        # weak reference to the queue the map has it under, None if that
-        # queue is gone
+        # weak reference to the queue the map has it under, None if the map
+        # does not have it under a queue
         self._key = None
         # set while the map does not hold it, once its work was complete
         self._dropped = False
@@ -158,7 +158,8 @@ class _SequentialOrderManager:
         looked at, as Level Zero v2 reports it submitted until waited on.
         """
         _local = self._state
-        # both prune the complete events first
+        # each getter first drops the complete events from both lists, so
+        # what it returns is work not yet complete
         return not (
             _local.get_submitted_events() or _local.get_cleanup_events()
         )
@@ -271,12 +272,10 @@ class SyclQueueToOrderManagerMap:
     order managers: _InOrderManager for in-order queues,
     _SequentialOrderManager otherwise.
 
-    Queues are held by weak reference, and a ``sycl::queue`` has one order
-    manager in a thread for as long as the map or anything else holds it: the
-    map does while the queue it was looked up by is alive and while its work
-    is not complete. A queue looked up after that queue is gone gets the same
-    order manager if it is still held, so that the work recorded in it stays
-    ordered. Nothing waits when a queue is gone, as that can be on any thread,
+    Queues are held by weak reference. Once the queue an order manager was
+    looked up by is gone, the map drops it when its work is complete; until
+    then, and while anything else holds it, an equal queue gets the same one.
+    Nothing waits when a queue is gone, as that can be on any thread,
     including one that a recorded task is waiting on.
     """
 
@@ -370,10 +369,15 @@ class SyclQueueToOrderManagerMap:
         return om
 
     def clear(self):
-        """Clear content of internal dictionary"""
+        """
+        Wait for the work recorded in the current thread's order managers and
+        drop them. A queue looked up afterwards gets a new order manager, even
+        if the old one is still held.
+        """
         m = self._get_thread_map()
         for om in list(m.owned.values()):
             om.wait()
+            om._key = None
         for om in list(m.dropped.values()):
             om.wait()
         m.managers.clear()

@@ -822,3 +822,15 @@ def test_order_manager_queue_gone_on_other_thread(monkeypatch):
     assert [om for om in m.retired.values()] == [_mngr]
     _som.clear()
     assert not m.retired
+
+
+def test_order_manager_clear_forgets_held_manager():
+    _som = dpctl.utils.SequentialOrderManager
+    _som.clear()
+    q = _queue()
+    _mngr = _som[q]
+    _som.clear()
+    # held, but no longer in the map
+    assert _mngr._key is None
+    assert _som[q] is not _mngr
+    _som.clear()
