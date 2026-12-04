@@ -165,20 +165,23 @@ cdef dict _arg_type_by_itemsize = {
 # not initialized here, as dpctl.memory sets them while this module is still
 # being imported, and C zero-initializes them
 cdef pooled_owner_fn _pooled_owner
+cdef owner_opaque_fn _owner_opaque
 cdef record_use_fn _record_use
 cdef owned_by_fn _owned_by
 
 
 cdef void set_pool_use_hooks(
     pooled_owner_fn pooled_owner,
+    owner_opaque_fn owner_opaque,
     record_use_fn record_use,
     owned_by_fn owned_by,
 ) noexcept:
     """Set how ``keep_args_alive`` finds pooled allocations, records their
     uses and tells which a queue owns, so that it need not hold the objects
     owning them."""
-    global _pooled_owner, _record_use, _owned_by
+    global _pooled_owner, _owner_opaque, _record_use, _owned_by
     _pooled_owner = pooled_owner
+    _owner_opaque = owner_opaque
     _record_use = record_use
     _owned_by = owned_by
 
@@ -1472,7 +1475,10 @@ cdef class SyclQueue(_SyclQueue):
         A :mod:`dpctl.memory` object in ``args``, or ``args`` itself if it is
         not a tuple or list, whose allocation comes from the memory pool is not
         held: the pool does not reuse the allocation before the kernel has
-        completed.
+        completed. The same goes for an object carrying such memory, either as
+        a :mod:`dpctl.memory` object in its ``usm_data`` attribute, as arrays
+        do, or, failing that, through a ``__sycl_usm_array_interface__``
+        pointing into a block of the pool in use in this queue's context.
 
         An allocation from the pool owned by this in-order queue (see
         :ref:`dpctl_memory_pool`) needs nothing, as the queue reuses it only
@@ -1513,8 +1519,18 @@ cdef class SyclQueue(_SyclQueue):
         cdef list held = []
         cdef list not_recorded = []
         cdef size_t n_owned = 0
-        cdef void *opaque = NULL
         cdef SyclEvent marker
+
+        if _pooled_owner is not NULL:
+            for obj in (args if isinstance(args, (tuple, list)) else (args,)):
+                owner = _pooled_owner(obj, QRef)
+                if owner is None:
+                    held.append(obj)
+                elif _owned_by(_owner_opaque(owner), QRef):
+                    # this queue orders any reuse after the work on it
+                    n_owned += 1
+                else:
+                    pooled.append((obj, owner))
 
         if depends is not None:
             # a copy, so that its length is that of what it iterates over
@@ -1535,17 +1551,6 @@ cdef class SyclQueue(_SyclQueue):
                     raise TypeError(
                         "An iterable of dpctl.SyclEvent is expected"
                     )
-
-        if _pooled_owner is not NULL:
-            for obj in (args if isinstance(args, (tuple, list)) else (args,)):
-                opaque = _pooled_owner(obj)
-                if opaque is NULL:
-                    held.append(obj)
-                elif _owned_by(opaque, QRef):
-                    # this queue orders any reuse after the work on it
-                    n_owned += 1
-                else:
-                    pooled.append(obj)
 
         if n_owned > 0 and not pooled and not held:
             free(depEvents)
@@ -1571,8 +1576,8 @@ cdef class SyclQueue(_SyclQueue):
 
         # pooled allocations are not reused before the marker completes, so
         # the objects owning them need not be held
-        for obj in pooled:
-            if not _record_use(_pooled_owner(obj), ERef):
+        for obj, owner in pooled:
+            if not _record_use(_owner_opaque(owner), ERef):
                 not_recorded.append(obj)
         if not_recorded:
             _hold_until(tuple(not_recorded), QRef, ERef)

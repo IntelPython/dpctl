@@ -139,6 +139,9 @@ cdef extern from "_opaque_smart_ptr.hpp":
     bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
     bint OpaqueSmartPtr_IsOwnedBy(void *, DPCTLSyclQueueRef) noexcept nogil
     bint OpaqueSmartPtr_RecordQueue(void *, DPCTLSyclQueueRef) noexcept nogil
+    void * OpaqueSmartPtr_OwnerAt(
+        const void *, DPCTLSyclQueueRef
+    ) noexcept nogil
     void MemoryPool_EmptyCache(bint) nogil
     void MemoryPool_Shutdown() nogil
     size_t MemoryPool_GetCacheLimit() nogil
@@ -661,7 +664,7 @@ cdef class _Memory:
                 alive for the work, e.g. with
                 :meth:`dpctl.SyclQueue.keep_args_alive`.
         """
-        cdef void *opaque = _pooled_owner(self)
+        cdef void *opaque = _pooled_opaque(self)
         if opaque is NULL:
             return False
         return OpaqueSmartPtr_RecordQueue(opaque, queue.get_queue_ref())
@@ -1372,7 +1375,7 @@ def _is_pooled(_Memory mem):
 
     Returns whether the allocation ``mem`` owns comes from the memory pool.
     """
-    return _pooled_owner(mem) is not NULL
+    return _pooled_opaque(mem) is not NULL
 
 
 def _is_owned_by(_Memory mem, SyclQueue queue):
@@ -1381,7 +1384,7 @@ def _is_owned_by(_Memory mem, SyclQueue queue):
     Returns whether the pooled allocation ``mem`` owns is owned by the
     in-order ``queue``, which then reuses it without waiting once released.
     """
-    cdef void *opaque = _pooled_owner(mem)
+    cdef void *opaque = _pooled_opaque(mem)
     return opaque is not NULL and OpaqueSmartPtr_IsOwnedBy(
         opaque, queue.get_queue_ref()
     )
@@ -1424,7 +1427,7 @@ def _configure_pool_from_environment():
 _configure_pool_from_environment()
 
 
-cdef void *_pooled_owner(object obj) noexcept:
+cdef void *_pooled_opaque(object obj) noexcept:
     """The opaque pointer of the pooled allocation ``obj`` owns, or NULL"""
     cdef void *opaque = NULL
     if isinstance(obj, _Memory):
@@ -1432,6 +1435,73 @@ cdef void *_pooled_owner(object obj) noexcept:
         if opaque is not NULL and OpaqueSmartPtr_IsPooled(opaque):
             return opaque
     return NULL
+
+
+cdef class _PooledOwner:
+    """Shares ownership of a pooled block found by its address"""
+    cdef void *_opaque_ptr
+
+    def __cinit__(self):
+        self._opaque_ptr = NULL
+
+    def __dealloc__(self):
+        if self._opaque_ptr is not NULL:
+            OpaqueSmartPtr_Delete(self._opaque_ptr)
+
+
+cdef object _carried_memory(object obj):
+    """``obj`` if it is a ``_Memory``, its ``usm_data`` if that is one, or
+    None"""
+    if isinstance(obj, _Memory):
+        return obj
+    try:
+        mem = getattr(obj, "usm_data", None)
+    except Exception:
+        return None
+    return mem if isinstance(mem, _Memory) else None
+
+
+cdef object _suai_owner(object obj, DPCTLSyclQueueRef QRef):
+    """A new owner of the pooled block in use, in the context of ``QRef``,
+    that the ``__sycl_usm_array_interface__`` of ``obj`` points into, or
+    None"""
+    cdef size_t ptr = 0
+    cdef void *opaque = NULL
+    cdef _PooledOwner owner
+    try:
+        iface = getattr(obj, "__sycl_usm_array_interface__", None)
+        if not isinstance(iface, dict):
+            return None
+        data = iface.get("data")
+        if not isinstance(data, tuple) or not data:
+            return None
+        ptr = <size_t>data[0]
+    except Exception:
+        return None
+    opaque = OpaqueSmartPtr_OwnerAt(<void *>ptr, QRef)
+    if opaque is NULL:
+        return None
+    owner = _PooledOwner.__new__(_PooledOwner)
+    owner._opaque_ptr = opaque
+    return owner
+
+
+cdef object _pooled_owner(object obj, DPCTLSyclQueueRef QRef):
+    """An object owning the pooled allocation that ``obj`` is or carries, or
+    None: ``obj`` itself, its ``usm_data``, or, for objects with neither, a
+    new owner of the block its ``__sycl_usm_array_interface__`` points
+    into."""
+    mem = _carried_memory(obj)
+    if mem is not None:
+        return mem if _pooled_opaque(mem) is not NULL else None
+    return _suai_owner(obj, QRef)
+
+
+cdef void *_owner_opaque(object owner) noexcept:
+    """The opaque pointer of an owner from ``_pooled_owner``"""
+    if isinstance(owner, _Memory):
+        return (<_Memory>owner)._opaque_ptr
+    return (<_PooledOwner>owner)._opaque_ptr
 
 
 cdef bint _record_use(void *opaque, DPCTLSyclEventRef ERef) noexcept nogil:
@@ -1444,7 +1514,7 @@ cdef bint _owned_by(void *opaque, DPCTLSyclQueueRef QRef) noexcept nogil:
     return OpaqueSmartPtr_IsOwnedBy(opaque, QRef)
 
 
-set_pool_use_hooks(_pooled_owner, _record_use, _owned_by)
+set_pool_use_hooks(_pooled_owner, _owner_opaque, _record_use, _owned_by)
 
 
 cdef api void * Memory_GetOpaquePointer(_Memory obj):

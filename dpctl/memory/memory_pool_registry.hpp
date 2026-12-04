@@ -55,6 +55,12 @@ public:
      */
     static void empty_cache(bool wait) noexcept;
 
+    /*! @brief The owner of the pooled block in use that contains `ptr`, among
+     * the pools of `ctx`, or nullptr
+     */
+    static std::shared_ptr<void> owner_at(const sycl::context &ctx,
+                                          const void *ptr) noexcept;
+
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;
 

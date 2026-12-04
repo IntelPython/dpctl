@@ -121,6 +121,13 @@ the object may be deleted while the work runs. ``dpctl::utils::keep_args_alive``
 ``dpctl::utils::keep_usm_alive`` behave the same. Work that is neither covered by one of these
 nor waited for before the object is deleted may find its memory reused.
 
+:meth:`dpctl.SyclQueue.keep_args_alive` treats an object that carries pooled memory the same way:
+an object whose ``usm_data`` attribute is a :mod:`dpctl.memory` object, as arrays have, or one
+whose ``__sycl_usm_array_interface__`` points into a block of the pool that is in use. Other
+objects, and carriers of memory that does not come from the pool, are held.
+``dpctl::utils::keep_args_alive`` takes a function finding the ``std::shared_ptr<void>`` an
+object carries, for native extensions that know their array types.
+
 An allocation owned by the in-order queue that these are called on needs nothing, as that queue
 reuses it only for later work. ``depends`` is not consulted for it, so the work using it must be
 on that queue, and work on another queue is covered by calling them on that queue. If every
