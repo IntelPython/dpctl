@@ -17,6 +17,8 @@
 """Tests for IPC memory handle functionality."""
 
 import gc
+import subprocess
+import sys
 
 import pytest
 
@@ -57,6 +59,14 @@ def _get_ipc_queue():
     return dpctl.SyclQueue(dev)
 
 
+def _get_local_open_ipc_queue():
+    """Return an IPC queue whose handles this process can open itself."""
+    q = _get_ipc_queue()
+    if q.backend == dpctl.backend_type.cuda:
+        pytest.skip("CUDA cannot open an IPC handle in the exporting process")
+    return q
+
+
 # ─── Handle creation tests ─────────────────────────────────────────────
 
 
@@ -88,7 +98,7 @@ class TestIPCHandleCreation:
 
 class TestIPCOpenClose:
     def test_open_returns_ipc_device_memory(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -99,7 +109,7 @@ class TestIPCOpenClose:
         assert mapped.nbytes == 4096
 
     def test_close_mapping_nulls_pointer(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -112,7 +122,7 @@ class TestIPCOpenClose:
         assert mapped.nbytes == 0
 
     def test_close_mapping_idempotent(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -151,7 +161,7 @@ class TestIPCTypeIdentity:
         assert not isinstance(mem, MemoryIPCDevice)
 
     def test_ipc_mapped_memory_is_ipc_type(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -160,7 +170,7 @@ class TestIPCTypeIdentity:
         assert isinstance(mapped, MemoryIPCDevice)
 
     def test_type_persists_after_close_mapping(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -170,7 +180,7 @@ class TestIPCTypeIdentity:
         assert isinstance(mapped, MemoryIPCDevice)
 
     def test_is_closed_property(self):
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -188,7 +198,7 @@ class TestIPCTypeIdentity:
 class TestIPCLifetime:
     def test_source_memory_outlives_mapped(self):
         """Source memory must stay alive while receiver uses the mapping."""
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -204,7 +214,7 @@ class TestIPCLifetime:
     def test_del_mapped_memory_does_not_crash(self):
         """Deleting IPC-mapped memory should call CloseHandle, not
         sycl::free, and not crash."""
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -219,7 +229,7 @@ class TestIPCLifetime:
     def test_del_mapped_memory_after_explicit_close(self):
         """If close_mapping was already called, __dealloc__ should
         be a no-op (ptr is NULL)."""
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -234,7 +244,7 @@ class TestIPCLifetime:
     def test_multiple_opens_from_same_handle(self):
         """Each open() produces an independent mapping that must be
         closed independently."""
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(4096, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -252,7 +262,7 @@ class TestIPCLifetime:
 
     def test_del_mapped_via_gc(self):
         """Full lifecycle: get handle, open, use, let GC collect mapped."""
-        q = _get_ipc_queue()
+        q = _get_local_open_ipc_queue()
         dev = q.sycl_device
         mem = MemoryUSMDevice(2048, queue=q)
         handle_bytes = SyclIPCGetMemHandle(mem)
@@ -267,3 +277,69 @@ class TestIPCLifetime:
 
         # Source is still valid after receiver is gone
         assert mem.nbytes == 2048
+
+
+# ─── Cross-process tests ──────────────────────────────────────────────
+
+# The child exports and the parent opens: Level Zero handles carry a file
+# descriptor that only a process allowed to ptrace the exporter can import.
+_EXPORTER_SRC = """
+import sys
+
+import dpctl
+from dpctl.memory import MemoryUSMDevice, SyclIPCGetMemHandle
+
+nbytes = int(sys.argv[2])
+mem = MemoryUSMDevice(nbytes, queue=dpctl.SyclQueue(sys.argv[1]))
+mem.copy_from_host(bytes(i % 256 for i in range(nbytes)))
+print(SyclIPCGetMemHandle(mem).hex(), flush=True)
+sys.stdin.readline()
+assert bytes(mem.copy_to_host()) == bytes(255 - i % 256 for i in range(nbytes))
+"""
+
+
+class TestIPCAcrossProcesses:
+    @pytest.mark.parametrize("close", ["explicit", "dealloc"])
+    def test_open_handle_from_another_process(self, close, tmp_path):
+        dev = _get_ipc_device()
+        nbytes = 4096
+        with (
+            open(tmp_path / "stderr", "w+") as err,
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    _EXPORTER_SRC,
+                    dev.filter_string,
+                    str(nbytes),
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=err,
+                text=True,
+            ) as child,
+        ):
+            try:
+                handle_hex = child.stdout.readline().strip()
+                assert handle_hex, "exporter exited without a handle"
+                mapped = SyclIPCOpenMemHandle(
+                    bytes.fromhex(handle_hex), dev, nbytes
+                )
+                assert isinstance(mapped, MemoryIPCDevice)
+                assert mapped.nbytes == nbytes
+                assert bytes(mapped.copy_to_host()) == bytes(
+                    i % 256 for i in range(nbytes)
+                )
+                mapped.copy_from_host(
+                    bytes(255 - i % 256 for i in range(nbytes))
+                )
+                if close == "explicit":
+                    SyclIPCCloseMemHandle(mapped)
+                    assert mapped.is_closed
+                else:
+                    del mapped
+                    gc.collect()
+            finally:
+                child.communicate("\n", timeout=120)
+            err.seek(0)
+            assert child.returncode == 0, err.read()
