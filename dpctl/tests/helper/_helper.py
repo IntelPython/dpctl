@@ -84,23 +84,35 @@ def is_wsl_or_windows():
 
 
 def skip_if_usm_unsupported(mem_cls, syclobj=None):
-    """Skips the test if the device of ``syclobj`` (a device or a queue,
-    the default device if ``None``) cannot allocate ``mem_cls`` memory.
+    """Skips the test if the device of ``syclobj`` (a device, a queue, a
+    filter string, or ``None`` for the default device) cannot allocate
+    ``mem_cls`` memory.
     """
     import dpctl.memory as dpm
 
-    if syclobj is None:
+    if syclobj is None or isinstance(syclobj, str):
+        args = () if syclobj is None else (syclobj,)
         try:
-            syclobj = dpctl.SyclDevice()
+            syclobj = dpctl.SyclDevice(*args)
         except dpctl.SyclDeviceCreationError:
-            pytest.skip("No SYCL devices available")
-    dev = (
-        syclobj.sycl_device if isinstance(syclobj, dpctl.SyclQueue) else syclobj
-    )
-    supported = {
-        dpm.MemoryUSMShared: dev.has_aspect_usm_shared_allocations,
-        dpm.MemoryUSMHost: dev.has_aspect_usm_host_allocations,
-        dpm.MemoryUSMDevice: dev.has_aspect_usm_device_allocations,
-    }
-    if not supported[mem_cls]:
+            pytest.skip(f"Device could not be created from {args}")
+    if isinstance(syclobj, dpctl.SyclQueue):
+        dev = syclobj.sycl_device
+    elif isinstance(syclobj, dpctl.SyclDevice):
+        dev = syclobj
+    else:
+        raise TypeError(
+            "Expected a SyclDevice, SyclQueue, filter string, or None, "
+            f"got {type(syclobj)}"
+        )
+    for base, aspect in (
+        (dpm.MemoryUSMShared, "usm_shared_allocations"),
+        (dpm.MemoryUSMHost, "usm_host_allocations"),
+        (dpm.MemoryUSMDevice, "usm_device_allocations"),
+    ):
+        if issubclass(mem_cls, base):
+            break
+    else:
+        raise TypeError(f"Expected a USM memory class, got {mem_cls}")
+    if not getattr(dev, f"has_aspect_{aspect}"):
         pytest.skip(f"{mem_cls.__name__} is not supported on {dev.name}")
