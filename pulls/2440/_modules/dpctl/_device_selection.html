@@ -607,6 +607,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api_reference/dpctl/generated/dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -792,7 +794,9 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">SyclDevice</span><span class="p">,</span> <span class="s2">"has_aspect_"</span> <span class="o">+</span> <span class="n">asp</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The </span><span class="si">{</span><span class="n">asp</span><span class="si">}</span><span class="s2"> aspect is not supported in dpctl"</span><span class="p">)</span>
     <span class="n">devs</span> <span class="o">=</span> <span class="n">get_devices</span><span class="p">()</span>
-    <span class="n">max_score</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="c1"># get_devices only reports devices with a non-negative score, and a score</span>
+    <span class="c1"># of zero is a valid one</span>
+    <span class="n">max_score</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
     <span class="n">selected_dev</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">for</span> <span class="n">dev</span> <span class="ow">in</span> <span class="n">devs</span><span class="p">:</span>

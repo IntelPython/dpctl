@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -739,7 +741,11 @@
 kernels it registered with the SYCL runtime, making them available to
 <a class="reference internal" href="dpctl.compiler.get_kernel_bundle.html#dpctl.compiler.get_kernel_bundle" title="dpctl.compiler.get_kernel_bundle"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_kernel_bundle()</span></code></a>. This includes libraries compiled for CUDA or
 HIP devices, e.g. with <code class="docutils literal notranslate"><span class="pre">-fsycl-targets=nvptx64-nvidia-cuda</span></code>.</p>
-<p>The library is never unloaded. Loading a library again returns the same
+<p>The ids are those of the kernels that appeared while the library was
+loaded, so they include the kernels of SYCL libraries it loaded as
+dependencies, e.g. oneMKL, which then return none when loaded
+themselves, and a kernel bundle for these ids also builds those kernels.
+The library is never unloaded. Loading a library again returns the same
 kernel ids; a library that was loaded by other means before returns none.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>

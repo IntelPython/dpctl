@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -761,7 +763,9 @@ returned by the C API.</p>
 </p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError" title="dpctl.compiler.SyclKernelBundleCompilationError"><strong>SyclKernelBundleCompilationError</strong></a> – If a SYCL kernel bundle could not be created.</p>
+<dd class="field-odd"><p><a class="reference internal" href="dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError" title="dpctl.compiler.SyclKernelBundleCompilationError"><strong>SyclKernelBundleCompilationError</strong></a> – If a SYCL kernel bundle could not be created. The exception
+    message contains the build log, if the SPIR-V binary could
+    not be built.</p>
 </dd>
 </dl>
 </dd></dl>

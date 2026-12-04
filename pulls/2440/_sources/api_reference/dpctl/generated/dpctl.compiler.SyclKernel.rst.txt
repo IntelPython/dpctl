@@ -16,15 +16,15 @@
    
       ~SyclKernel.__init__
       ~SyclKernel.addressof_ref
-      ~SyclKernel.compile_num_sub_groups
-      ~SyclKernel.compile_sub_group_size
+      ~SyclKernel.get_compile_num_sub_groups
+      ~SyclKernel.get_compile_sub_group_size
       ~SyclKernel.get_function_name
+      ~SyclKernel.get_max_num_sub_groups
+      ~SyclKernel.get_max_sub_group_size
       ~SyclKernel.get_num_args
-      ~SyclKernel.max_num_sub_groups
-      ~SyclKernel.max_sub_group_size
-      ~SyclKernel.preferred_work_group_size_multiple
-      ~SyclKernel.private_mem_size
-      ~SyclKernel.work_group_size
+      ~SyclKernel.get_preferred_work_group_size_multiple
+      ~SyclKernel.get_private_mem_size
+      ~SyclKernel.get_work_group_size
    
    
 
@@ -34,6 +34,13 @@
 
    .. autosummary::
    
+      ~SyclKernel.compile_num_sub_groups
+      ~SyclKernel.compile_sub_group_size
+      ~SyclKernel.max_num_sub_groups
+      ~SyclKernel.max_sub_group_size
       ~SyclKernel.num_args
+      ~SyclKernel.preferred_work_group_size_multiple
+      ~SyclKernel.private_mem_size
+      ~SyclKernel.work_group_size
    
    

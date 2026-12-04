@@ -12,7 +12,7 @@
         gtag('js', new Date());
         gtag('config', 'G-7TCKS5BHYE');
     </script>
-    <link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html"><link rel="next" title="dpctl.compiler.SyclKernelId" href="dpctl.compiler.SyclKernelId.html"><link rel="prev" title="dpctl.compiler.SyclKernelBundle" href="dpctl.compiler.SyclKernelBundle.html">
+    <link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html"><link rel="next" title="dpctl.compiler.SyclKernelId" href="dpctl.compiler.SyclKernelId.html"><link rel="prev" title="dpctl.compiler.SyclObjectKernelBundle" href="dpctl.compiler.SyclObjectKernelBundle.html">
         <link rel="prefetch" href="../../../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../../../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -745,31 +747,31 @@
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">addressof_ref</span></code>()</p></td>
 <td><p>Returns the address of the C API <code class="docutils literal notranslate"><span class="pre">DPCTLSyclKernelRef</span></code> pointer as a <code class="docutils literal notranslate"><span class="pre">size_t</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">compile_num_sub_groups</span></code>([device])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_compile_num_sub_groups</span></code>([device])</p></td>
 <td><p>Returns the number of sub-groups specified by this kernel, or 0 (if not specified).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">compile_sub_group_size</span></code>([device])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_compile_sub_group_size</span></code>([device])</p></td>
 <td><p>Returns the required sub-group size specified by this kernel, or 0 (if not specified).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_function_name</span></code>()</p></td>
 <td><p>Returns the name of the <code class="docutils literal notranslate"><span class="pre">sycl::kernel</span></code> function.</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_max_num_sub_groups</span></code>([device])</p></td>
+<td><p>Returns the maximum number of sub-groups for this kernel on the device.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_max_sub_group_size</span></code>([device])</p></td>
+<td><p>Returns the maximum sub-group size for this kernel on the device.</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_num_args</span></code>()</p></td>
 <td><p>Returns the number of arguments for this kernel function.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_num_sub_groups</span></code>([device])</p></td>
-<td><p>Returns the maximum number of sub-groups for this kernel on the device.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_sub_group_size</span></code>([device])</p></td>
-<td><p>Returns the maximum sub-group size for this kernel on the device.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">preferred_work_group_size_multiple</span></code>([device])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_preferred_work_group_size_multiple</span></code>([device])</p></td>
 <td><p>Returns a value, of which work-group size is preferred to be a multiple, for executing the kernel on the device.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_mem_size</span></code>([device])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_private_mem_size</span></code>([device])</p></td>
 <td><p>Returns the minimum amount of private memory, in bytes, used by each work-item in the kernel on the device.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">work_group_size</span></code>([device])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_work_group_size</span></code>([device])</p></td>
 <td><p>Returns the maximum number of work-items in a work-group that can be used to execute the kernel on the device.</p></td>
 </tr>
 </tbody>
@@ -779,8 +781,29 @@
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">compile_num_sub_groups</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_compile_num_sub_groups()</cite>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">compile_sub_group_size</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_compile_sub_group_size()</cite>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_num_sub_groups</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_max_num_sub_groups()</cite>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_sub_group_size</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_max_sub_group_size()</cite>.</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_args</span></code></p></td>
 <td><p>Property equivalent to method call <cite>SyclKernel.get_num_args()</cite></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">preferred_work_group_size_multiple</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_preferred_work_group_size_multiple()</cite>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_mem_size</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_private_mem_size()</cite>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">work_group_size</span></code></p></td>
+<td><p>Property equivalent to method call <cite>SyclKernel.get_work_group_size()</cite>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -803,14 +826,14 @@
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="dpctl.compiler.SyclKernelBundle.html">
+          <a class="prev-page" href="dpctl.compiler.SyclObjectKernelBundle.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">dpctl.compiler.SyclKernelBundle</div>
+                <div class="title">dpctl.compiler.SyclObjectKernelBundle</div>
                 
               </div>
             </a>

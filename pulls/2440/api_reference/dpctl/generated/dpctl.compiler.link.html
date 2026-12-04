@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -740,7 +742,7 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>kernel_bundles</strong> (<a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html#dpctl.compiler.SyclKernelBundle" title="dpctl.compiler.SyclKernelBundle"><em>dpctl.compiler.SyclKernelBundle</em></a><em>, </em><em>Sequence</em>) – A kernel bundle, or a non-empty sequence of kernel bundles, in
+<li><p><strong>kernel_bundles</strong> (<a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html#dpctl.compiler.SyclObjectKernelBundle" title="dpctl.compiler.SyclObjectKernelBundle"><em>dpctl.compiler.SyclObjectKernelBundle</em></a><em>, </em><em>Sequence</em>) – A kernel bundle, or a non-empty sequence of kernel bundles, in
 <code class="docutils literal notranslate"><span class="pre">object</span></code> state.</p></li>
 <li><p><strong>devices</strong> (<em>Sequence</em><em>[</em><a class="reference internal" href="dpctl.SyclDevice.html#dpctl.SyclDevice" title="dpctl.SyclDevice"><em>dpctl.SyclDevice</em></a><em>]</em><em>, </em><em>optional</em>) – Devices to link for. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, meaning the devices of
 the kernel bundles.</p></li>

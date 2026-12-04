@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">dpctl.compiler.SyclDeviceImage</a></li>
@@ -735,7 +737,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="dpctl.compiler.SyclDeviceImage">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dpctl.compiler.</span></span><span class="sig-name descname"><span class="pre">SyclDeviceImage</span></span><a class="headerlink" href="#dpctl.compiler.SyclDeviceImage" title="Permalink to this definition">¶</a></dt>
-<dd><p>A device image of a <a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html#dpctl.compiler.SyclKernelBundle" title="dpctl.compiler.SyclKernelBundle"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyclKernelBundle</span></code></a>, obtained from
+<dd><p>A device image of a kernel bundle, obtained from
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">SyclKernelBundle.get_device_images()</span></code>, or passed to the <code class="docutils literal notranslate"><span class="pre">selector</span></code>
 of <a class="reference internal" href="dpctl.compiler.get_kernel_bundle.html#dpctl.compiler.get_kernel_bundle" title="dpctl.compiler.get_kernel_bundle"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_kernel_bundle()</span></code></a>, in which case it is valid only during the
 call of the selector.</p>

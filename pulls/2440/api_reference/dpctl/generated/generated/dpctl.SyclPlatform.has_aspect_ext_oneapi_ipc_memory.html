@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -736,7 +738,9 @@
 <dt class="sig sig-object py" id="dpctl.SyclPlatform.has_aspect_ext_oneapi_ipc_memory">
 <span class="sig-prename descclassname"><span class="pre">SyclPlatform.</span></span><span class="sig-name descname"><span class="pre">has_aspect_ext_oneapi_ipc_memory</span></span><a class="headerlink" href="#dpctl.SyclPlatform.has_aspect_ext_oneapi_ipc_memory" title="Permalink to this definition">¶</a></dt>
 <dd><p>Returns <code class="docutils literal notranslate"><span class="pre">True</span></code> if all devices of this platform (if any) support
-inter-process communication (IPC) memory handles, <code class="docutils literal notranslate"><span class="pre">False</span></code> otherwise.</p>
+inter-process communication (IPC) memory handles, <code class="docutils literal notranslate"><span class="pre">False</span></code> otherwise.
+Always <code class="docutils literal notranslate"><span class="pre">False</span></code> if the SYCL implementation does not support the
+aspect.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Indicates if all devices of the platform support IPC memory.</p>

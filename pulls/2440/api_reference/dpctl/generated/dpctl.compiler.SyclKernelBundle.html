@@ -12,7 +12,7 @@
         gtag('js', new Date());
         gtag('config', 'G-7TCKS5BHYE');
     </script>
-    <link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html"><link rel="next" title="dpctl.compiler.SyclKernel" href="dpctl.compiler.SyclKernel.html"><link rel="prev" title="dpctl.compiler.join" href="dpctl.compiler.join.html">
+    <link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html"><link rel="next" title="dpctl.compiler.SyclInputKernelBundle" href="dpctl.compiler.SyclInputKernelBundle.html"><link rel="prev" title="dpctl.compiler.join" href="dpctl.compiler.join.html">
         <link rel="prefetch" href="../../../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../../../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -735,18 +737,18 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="dpctl.compiler.SyclKernelBundle">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dpctl.compiler.</span></span><span class="sig-name descname"><span class="pre">SyclKernelBundle</span></span><a class="headerlink" href="#dpctl.compiler.SyclKernelBundle" title="Permalink to this definition">¶</a></dt>
-<dd><p>Wraps a <code class="docutils literal notranslate"><span class="pre">sycl::kernel_bundle</span></code> object in <code class="docutils literal notranslate"><span class="pre">input</span></code>, <code class="docutils literal notranslate"><span class="pre">object</span></code> or
-<code class="docutils literal notranslate"><span class="pre">executable</span></code> state, see <code class="xref py py-attr docutils literal notranslate"><span class="pre">state</span></code>.</p>
+<dd><p>Wraps a <code class="docutils literal notranslate"><span class="pre">sycl::kernel_bundle&lt;sycl::bundle_state::executable&gt;</span></code>
+object.</p>
 <p>SyclKernelBundle exposes the C API from
-<code class="docutils literal notranslate"><span class="pre">dpctl_sycl_kernel_bundle_interface.h</span></code>. A SyclKernelBundle in
-<code class="docutils literal notranslate"><span class="pre">executable</span></code> state can be created from an OpenCL C source string
+<code class="docutils literal notranslate"><span class="pre">dpctl_sycl_kernel_bundle_interface.h</span></code>. A SyclKernelBundle can be
+created from an OpenCL C source string
 (<a class="reference internal" href="dpctl.compiler.create_kernel_bundle_from_source.html#dpctl.compiler.create_kernel_bundle_from_source" title="dpctl.compiler.create_kernel_bundle_from_source"><code class="xref py py-func docutils literal notranslate"><span class="pre">create_kernel_bundle_from_source()</span></code></a>), a SPIR-V binary file
 (<a class="reference internal" href="dpctl.compiler.create_kernel_bundle_from_spirv.html#dpctl.compiler.create_kernel_bundle_from_spirv" title="dpctl.compiler.create_kernel_bundle_from_spirv"><code class="xref py py-func docutils literal notranslate"><span class="pre">create_kernel_bundle_from_spirv()</span></code></a>), or a SYCL source string
 (<a class="reference internal" href="dpctl.compiler.create_kernel_bundle_from_sycl_source.html#dpctl.compiler.create_kernel_bundle_from_sycl_source" title="dpctl.compiler.create_kernel_bundle_from_sycl_source"><code class="xref py py-func docutils literal notranslate"><span class="pre">create_kernel_bundle_from_sycl_source()</span></code></a>), using the SYCL
 interoperability layer of the OpenCL and Level-Zero backends.</p>
-<p>A SyclKernelBundle in any state can be created from the kernels compiled
-into the application with <a class="reference internal" href="dpctl.compiler.get_kernel_bundle.html#dpctl.compiler.get_kernel_bundle" title="dpctl.compiler.get_kernel_bundle"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_kernel_bundle()</span></code></a>, and converted with
-<a class="reference internal" href="dpctl.compiler.compile.html#dpctl.compiler.compile" title="dpctl.compiler.compile"><code class="xref py py-func docutils literal notranslate"><span class="pre">compile()</span></code></a>, <a class="reference internal" href="dpctl.compiler.link.html#dpctl.compiler.link" title="dpctl.compiler.link"><code class="xref py py-func docutils literal notranslate"><span class="pre">link()</span></code></a>, <a class="reference internal" href="dpctl.compiler.build.html#dpctl.compiler.build" title="dpctl.compiler.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a> and <a class="reference internal" href="dpctl.compiler.join.html#dpctl.compiler.join" title="dpctl.compiler.join"><code class="xref py py-func docutils literal notranslate"><span class="pre">join()</span></code></a>.</p>
+<p>A SyclKernelBundle can also be created from the kernels compiled into the
+application with <a class="reference internal" href="dpctl.compiler.get_kernel_bundle.html#dpctl.compiler.get_kernel_bundle" title="dpctl.compiler.get_kernel_bundle"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_kernel_bundle()</span></code></a>, and obtained with
+<a class="reference internal" href="dpctl.compiler.link.html#dpctl.compiler.link" title="dpctl.compiler.link"><code class="xref py py-func docutils literal notranslate"><span class="pre">link()</span></code></a>, <a class="reference internal" href="dpctl.compiler.build.html#dpctl.compiler.build" title="dpctl.compiler.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a> and <a class="reference internal" href="dpctl.compiler.join.html#dpctl.compiler.join" title="dpctl.compiler.join"><code class="xref py py-func docutils literal notranslate"><span class="pre">join()</span></code></a>.</p>
 <p>Creation from SYCL source uses the DPC++ <code class="docutils literal notranslate"><span class="pre">kernel_compiler</span></code> extension,
 which requires both a compiler and a device that support it. Use
 <a class="reference internal" href="dpctl.compiler.is_sycl_source_compilation_available.html#dpctl.compiler.is_sycl_source_compilation_available" title="dpctl.compiler.is_sycl_source_compilation_available"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_sycl_source_compilation_available()</span></code></a> to check for compiler
@@ -768,7 +770,7 @@ support.</p>
 <td><p>Returns a tuple of the <a class="reference internal" href="dpctl.SyclDevice.html#dpctl.SyclDevice" title="dpctl.SyclDevice"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.SyclDevice</span></code></a> objects associated with the kernel bundle.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_kernel</span></code>(kernel_id)</p></td>
-<td><p>Returns the kernel with the given id from a kernel bundle in <code class="docutils literal notranslate"><span class="pre">executable</span></code> state.</p></td>
+<td><p>Returns the kernel with the given id.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_kernel_ids</span></code>()</p></td>
 <td><p>Returns a tuple of <a class="reference internal" href="dpctl.compiler.SyclKernelId.html#dpctl.compiler.SyclKernelId" title="dpctl.compiler.SyclKernelId"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyclKernelId</span></code></a> objects for the kernels in the kernel bundle.</p></td>
@@ -819,12 +821,12 @@ support.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="dpctl.compiler.SyclKernel.html">
+          <a class="next-page" href="dpctl.compiler.SyclInputKernelBundle.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">dpctl.compiler.SyclKernel</div>
+                <div class="title">dpctl.compiler.SyclInputKernelBundle</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

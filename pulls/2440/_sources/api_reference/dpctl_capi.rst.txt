@@ -37,6 +37,18 @@ Exported typedefs
 
 .. c:struct:: PySyclKernelBundleType
 
+.. c:struct:: PySyclInputKernelBundleObject
+
+.. c:struct:: PySyclInputKernelBundleType
+
+.. c:struct:: PySyclObjectKernelBundleObject
+
+.. c:struct:: PySyclObjectKernelBundleType
+
+.. c:struct:: PySyclKernelIdObject
+
+.. c:struct:: PySyclKernelIdType
+
 To check whether a particular Python object is an instance of :py:class:`dpctl.SyclQueue`:
 
 .. code-block:: C
@@ -211,3 +223,57 @@ API for :c:struct:`PySyclKernelBundleObject`
 
     Note that function does not change the ownership of the ``KBRef`` instance and
     the caller remains responsible for freeing ``KBRef`` as appropriate.
+
+
+API for :c:struct:`PySyclInputKernelBundleObject`
+-------------------------------------------------
+
+.. c:function:: DPCTLSyclInputKernelBundleRef SyclInputKernelBundle_GetKernelBundleRef(struct PySyclInputKernelBundleObject *kb)
+
+    :param kb: Input object
+    :returns: borrowed instance of :c:struct:`DPCTLSyclInputKernelBundleRef` corresponding
+        to ``sycl::kernel_bundle<sycl::bundle_state::input>``
+
+.. c:function:: struct PySyclInputKernelBundleObject * SyclInputKernelBundle_Make(DPCTLSyclInputKernelBundleRef KBRef)
+
+    :param KBRef: instance of :c:struct:`DPCTLSyclInputKernelBundleRef`
+    :returns: new Python object of type :c:struct:`PySyclInputKernelBundleType`
+
+    Note that function does not change the ownership of the ``KBRef`` instance and
+    the caller remains responsible for freeing ``KBRef`` as appropriate.
+
+
+API for :c:struct:`PySyclObjectKernelBundleObject`
+--------------------------------------------------
+
+.. c:function:: DPCTLSyclObjectKernelBundleRef SyclObjectKernelBundle_GetKernelBundleRef(struct PySyclObjectKernelBundleObject *kb)
+
+    :param kb: Input object
+    :returns: borrowed instance of :c:struct:`DPCTLSyclObjectKernelBundleRef` corresponding
+        to ``sycl::kernel_bundle<sycl::bundle_state::object>``
+
+.. c:function:: struct PySyclObjectKernelBundleObject * SyclObjectKernelBundle_Make(DPCTLSyclObjectKernelBundleRef KBRef)
+
+    :param KBRef: instance of :c:struct:`DPCTLSyclObjectKernelBundleRef`
+    :returns: new Python object of type :c:struct:`PySyclObjectKernelBundleType`
+
+    Note that function does not change the ownership of the ``KBRef`` instance and
+    the caller remains responsible for freeing ``KBRef`` as appropriate.
+
+
+API for :c:struct:`PySyclKernelIdObject`
+----------------------------------------
+
+.. c:function:: DPCTLSyclKernelIdRef SyclKernelId_GetKernelIdRef(struct PySyclKernelIdObject *kid)
+
+    :param kid: Input object
+    :returns: borrowed instance of :c:struct:`DPCTLSyclKernelIdRef` corresponding
+        to ``sycl::kernel_id``
+
+.. c:function:: struct PySyclKernelIdObject * SyclKernelId_Make(DPCTLSyclKernelIdRef KIdRef)
+
+    :param KIdRef: instance of :c:struct:`DPCTLSyclKernelIdRef`
+    :returns: new Python object of type :c:struct:`PySyclKernelIdType`
+
+    Note that function does not change the ownership of the ``KIdRef`` instance and
+    the caller remains responsible for freeing ``KIdRef`` as appropriate.

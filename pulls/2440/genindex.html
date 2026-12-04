@@ -606,6 +606,8 @@
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -2151,8 +2153,6 @@
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclQueue.prefetch.html#dpctl.SyclQueue.prefetch">prefetch() (dpctl.SyclQueue method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.print_device_info.html#dpctl.SyclDevice.print_device_info">print_device_info() (dpctl.SyclDevice method)</a>
 
         <ul>
@@ -2161,6 +2161,8 @@
         </ul></li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclPlatform.print_platform_info.html#dpctl.SyclPlatform.print_platform_info">print_platform_info() (dpctl.SyclPlatform method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclEvent.profiling_info_end.html#dpctl.SyclEvent.profiling_info_end">profiling_info_end (dpctl.SyclEvent attribute)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclEvent.profiling_info_start.html#dpctl.SyclEvent.profiling_info_start">profiling_info_start (dpctl.SyclEvent attribute)</a>
@@ -2185,13 +2187,25 @@
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclEventType">PySyclEventType (C struct)</a>
 </li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclInputKernelBundleObject">PySyclInputKernelBundleObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclInputKernelBundleType">PySyclInputKernelBundleType (C struct)</a>
+</li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelBundleObject">PySyclKernelBundleObject (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelBundleType">PySyclKernelBundleType (C struct)</a>
 </li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelIdObject">PySyclKernelIdObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelIdType">PySyclKernelIdType (C struct)</a>
+</li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelObject">PySyclKernelObject (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelType">PySyclKernelType (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclObjectKernelBundleObject">PySyclObjectKernelBundleObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclObjectKernelBundleType">PySyclObjectKernelBundleType (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclQueueObject">PySyclQueueObject (C struct)</a>
 </li>
@@ -2317,10 +2331,10 @@
           <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.MemoryUSMShared.sycl_queue.html#dpctl.memory.MemoryUSMShared.sycl_queue">(dpctl.memory.MemoryUSMShared attribute)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclContext.html#dpctl.SyclContext">SyclContext (class in dpctl)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl_capi.html#c.SyclContext_GetContextRef">SyclContext_GetContextRef (C function)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.SyclContext_Make">SyclContext_Make (C function)</a>
@@ -2343,6 +2357,12 @@
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.SyclEvent_Make">SyclEvent_Make (C function)</a>
 </li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclInputKernelBundle.html#dpctl.compiler.SyclInputKernelBundle">SyclInputKernelBundle (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclInputKernelBundle_GetKernelBundleRef">SyclInputKernelBundle_GetKernelBundleRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclInputKernelBundle_Make">SyclInputKernelBundle_Make (C function)</a>
+</li>
         <li><a href="api_reference/dpctl/generated/dpctl.memory.SyclIPCCloseMemHandle.html#dpctl.memory.SyclIPCCloseMemHandle">SyclIPCCloseMemHandle() (in module dpctl.memory)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.memory.SyclIPCGetMemHandle.html#dpctl.memory.SyclIPCGetMemHandle">SyclIPCGetMemHandle() (in module dpctl.memory)</a>
@@ -2364,6 +2384,16 @@
         <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError">SyclKernelBundleCompilationError</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelId.html#dpctl.compiler.SyclKernelId">SyclKernelId (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclKernelId_GetKernelIdRef">SyclKernelId_GetKernelIdRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclKernelId_Make">SyclKernelId_Make (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclObjectKernelBundle.html#dpctl.compiler.SyclObjectKernelBundle">SyclObjectKernelBundle (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclObjectKernelBundle_GetKernelBundleRef">SyclObjectKernelBundle_GetKernelBundleRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclObjectKernelBundle_Make">SyclObjectKernelBundle_Make (C function)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclPlatform.html#dpctl.SyclPlatform">SyclPlatform (class in dpctl)</a>
 </li>

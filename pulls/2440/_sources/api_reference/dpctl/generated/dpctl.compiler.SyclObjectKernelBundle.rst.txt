@@ -1,0 +1,39 @@
+﻿dpctl.compiler.SyclObjectKernelBundle
+=====================================
+
+.. currentmodule:: dpctl.compiler
+
+
+
+.. autoclass:: SyclObjectKernelBundle
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SyclObjectKernelBundle.__init__
+      ~SyclObjectKernelBundle.addressof_ref
+      ~SyclObjectKernelBundle.get_device_images
+      ~SyclObjectKernelBundle.get_devices
+      ~SyclObjectKernelBundle.get_kernel_ids
+      ~SyclObjectKernelBundle.has_kernel
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SyclObjectKernelBundle.backend
+      ~SyclObjectKernelBundle.contains_specialization_constants
+      ~SyclObjectKernelBundle.is_empty
+      ~SyclObjectKernelBundle.native_specialization_constant
+      ~SyclObjectKernelBundle.state
+      ~SyclObjectKernelBundle.sycl_context
+   
+   

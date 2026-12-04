@@ -608,6 +608,8 @@
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.build.html">dpctl.compiler.build</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
@@ -736,19 +738,27 @@
 <dt class="sig sig-object py" id="dpctl.compiler.join">
 <span class="sig-prename descclassname"><span class="pre">dpctl.compiler.</span></span><span class="sig-name descname"><span class="pre">join</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kernel_bundles</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dpctl.compiler.join" title="Permalink to this definition">¶</a></dt>
 <dd><p>Joins the device images of kernel bundles in the same state.</p>
+<p>Kernel bundles created from SYCL source can only be joined with each
+other, and kernel bundles created from SPIR-V can not be joined with
+other kernel bundles on Level Zero, as
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">SyclKernelBundle.get_sycl_kernel()</span></code> could not create their kernels
+from the joined kernel bundle.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>kernel_bundles</strong> (<em>Sequence</em><em>[</em><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html#dpctl.compiler.SyclKernelBundle" title="dpctl.compiler.SyclKernelBundle"><em>dpctl.compiler.SyclKernelBundle</em></a><em>]</em>) – A non-empty sequence of kernel bundles in the same state.</p>
+<dd class="field-odd"><p><strong>kernel_bundles</strong> (<em>Sequence</em>) – A non-empty sequence of <a class="reference internal" href="dpctl.compiler.SyclInputKernelBundle.html#dpctl.compiler.SyclInputKernelBundle" title="dpctl.compiler.SyclInputKernelBundle"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyclInputKernelBundle</span></code></a>,
+<a class="reference internal" href="dpctl.compiler.SyclObjectKernelBundle.html#dpctl.compiler.SyclObjectKernelBundle" title="dpctl.compiler.SyclObjectKernelBundle"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyclObjectKernelBundle</span></code></a> or <a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html#dpctl.compiler.SyclKernelBundle" title="dpctl.compiler.SyclKernelBundle"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyclKernelBundle</span></code></a>
+objects of the same type.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The kernel bundle with the device images of all given kernel
-bundles.</p>
+<dd class="field-even"><p>The kernel bundle with the device images of all given kernel bundles,
+of the same type as the given kernel bundles.</p>
 </dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="dpctl.compiler.SyclKernelBundle.html#dpctl.compiler.SyclKernelBundle" title="dpctl.compiler.SyclKernelBundle">dpctl.compiler.SyclKernelBundle</a></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError" title="dpctl.compiler.SyclKernelBundleCompilationError"><strong>SyclKernelBundleCompilationError</strong></a> – If the kernel bundles could not be joined.</p>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the kernel bundles are not of the same type.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the kernel bundles can not be joined as described above.</p></li>
+<li><p><a class="reference internal" href="dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError" title="dpctl.compiler.SyclKernelBundleCompilationError"><strong>SyclKernelBundleCompilationError</strong></a> – If the kernel bundles could not be joined.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
