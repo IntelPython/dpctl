@@ -27,6 +27,8 @@ import dpctl.compiler as dpc
 import dpctl.memory as dpm
 from dpctl._sycl_queue import kernel_arg_type
 
+from .helper import get_spirv_queue_or_skip
+
 
 @pytest.mark.parametrize(
     "ctype_str,dtype,ctypes_ctor",
@@ -459,10 +461,7 @@ def test_submit_wrong_number_of_args_sycl_source(backend):
 
 @pytest.mark.unsupported_on_acpp
 def test_submit_wrong_number_of_args():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
     fn = get_spirv_abspath("multi_kernel.spv")
     with open(fn, "br") as f:
         spirv_bytes = f.read()
@@ -505,10 +504,7 @@ def test_submit_wrong_number_of_args():
 # int main() { return 0; }
 @pytest.mark.unsupported_on_acpp
 def test_submit_local_accessor_arg_spirv_from_sycl():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
     fn = get_spirv_abspath("local-accessor-free-function-kernel.spv")
     with open(fn, "br") as f:
         spirv_bytes = f.read()
