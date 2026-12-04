@@ -67,7 +67,7 @@ def launch_raw_arg_kernel(raw):
     try:
         q = dpctl.SyclQueue("level_zero")
     except dpctl.SyclQueueCreationError:
-        pytest.skip("LevelZero queue could not be created")
+        pytest.skip("Level Zero queue could not be created")
     spirv_file = get_spirv_abspath("raw-arg-kernel.spv")
     with open(spirv_file, "br") as spv:
         spv_bytes = spv.read()
