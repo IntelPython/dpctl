@@ -50,8 +50,6 @@ repos:
     hooks:
     - id: codespell
       args: ["-L", "ba,som,xWindows"]  # ignore some variable names
-      additional_dependencies:
-      - tomli
       exclude: "docs/doxyrest-config.lua.in"
 -   repo: https://github.com/psf/black
     rev: 26.10.1

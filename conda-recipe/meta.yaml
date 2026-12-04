@@ -42,8 +42,6 @@ requirements:
     - numpy
     # WARNING: check with doc how to upgrade
     - versioneer ==0.29
-    # versioneer dependency
-    - tomli                   # [py<311]
   run:
     - python
     - {{ pin_compatible('intel-sycl-rt', min_pin='x.x', max_pin='x') }}
