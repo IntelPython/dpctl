@@ -235,15 +235,13 @@ Leaving it on would only check out the Level Zero headers for code that an
 AdaptiveCpp build excludes; it does not affect whether a Level Zero device is
 available, which depends on the backends AdaptiveCpp itself was built with.
 
-Building with ``setuptools`` directly takes the equivalent CMake variables:
+Building with ``pip`` directly takes the equivalent CMake variables:
 
 .. code-block:: bash
 
-    python setup.py build_ext --inplace -G Ninja -- \
-        -DCMAKE_C_COMPILER:PATH=clang -DCMAKE_CXX_COMPILER:PATH=acpp \
-        -DDPCTL_SYCL_PROVIDER=AdaptiveCpp \
-        -DDPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION=OFF
-    python -m pip install -e .
+    CC=clang CXX=acpp python -m pip install --no-build-isolation -e . \
+        --config-settings=cmake.define.DPCTL_SYCL_PROVIDER=AdaptiveCpp \
+        --config-settings=cmake.define.DPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION=OFF
 
 Differences from a DPC++ build
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

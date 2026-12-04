@@ -217,7 +217,7 @@ jobs:
         shell: bash -l {0}
         run: |
           source set_allvars.sh
-          cmake --build _skbuild/*/cmake-build --target dpctl_c_api_tests
+          cmake --build build/* --target dpctl_c_api_tests
 
       - name: Run C-API tests
         shell: bash -l {0}
@@ -225,5 +225,5 @@ jobs:
           DPCTL_VERBOSITY: warning
         run: |
           source set_allvars.sh
-          cd _skbuild/*/cmake-build/libsyclinterface/tests
+          cd build/*/libsyclinterface/tests
           ./dpctl_c_api_tests
