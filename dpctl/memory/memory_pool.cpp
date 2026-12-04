@@ -158,6 +158,15 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
+    if (block) {
+        try {
+            allocations_.emplace(block->ptr, block);
+        } catch (...) {
+            sycl_free(block->ptr);
+            delete block;
+            block = nullptr;
+        }
+    }
     if (!block) {
         ++stats_.failed_allocations;
         MemoryPoolRegistry::count_failed_allocation();
@@ -187,6 +196,7 @@ void MemoryPool::release(Block *block) noexcept
     {
         std::lock_guard<std::mutex> lock(mutex_);
         remove_used(block->size);
+        block->self.reset();
         if (!fenced) {
             // leaked, as work on a recorded queue may still use it
             return;
@@ -249,6 +259,33 @@ bool MemoryPool::record_queue(Block *block, const sycl::queue &q) noexcept
     }
 }
 
+void MemoryPool::set_self(Block *block,
+                          const std::shared_ptr<void> &owner) noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    block->self = owner;
+}
+
+std::shared_ptr<void> MemoryPool::owner_at(const void *ptr) noexcept
+{
+    const char *p = static_cast<const char *>(ptr);
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = allocations_.upper_bound(p);
+    if (it == allocations_.begin()) {
+        return nullptr;
+    }
+    --it;
+    for (Block *block = it->second; block; block = block->next) {
+        if (p < block->ptr) {
+            break;
+        }
+        if (p < block->ptr + block->size) {
+            return block->self.lock();
+        }
+    }
+    return nullptr;
+}
+
 bool MemoryPool::owned_by(Block *block, const sycl::queue &q) noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -304,6 +341,7 @@ void MemoryPool::empty_cache(bool wait) noexcept
                 remove_cached(block->size);
                 remove_reserved(block->size);
                 it = free_set.erase(it);
+                allocations_.erase(block->ptr);
                 add_to_free(to_free, block->ptr, ctx_);
                 delete block;
             }
@@ -478,6 +516,7 @@ void *MemoryPool::make_free(Block *block)
         if (!block->owner) {
             remove_cached(block->size);
             remove_reserved(block->size);
+            allocations_.erase(block->ptr);
             void *ptr = block->ptr;
             delete block;
             return ptr;

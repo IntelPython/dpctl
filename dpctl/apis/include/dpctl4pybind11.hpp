@@ -1358,28 +1358,33 @@ inline sycl::event defer_release(sycl::queue &q,
 }
 
 /*!
- * @brief Keeps `py_objs` alive until the work covered by `depends` completes.
+ * @brief Keeps `py_objs` alive until the work covered by `depends` completes,
+ * holding the USM allocations that `get_owner` finds instead of the objects.
+ *
+ * `get_owner(obj)` returns a pointer to the `std::shared_ptr<void>` managing
+ * the USM allocation that `obj` is or carries, valid while `obj` lives, or
+ * nullptr if `obj` itself is to be held.
  *
  * Returns an event for an empty kernel submitted to `q` after `depends`, which
  * is what the release waits for. On an in-order queue the kernel is also
  * ordered after the work already submitted there.
  *
- * A `dpctl.memory` object whose allocation comes from dpctl's pool is not
- * held: the pool does not reuse the allocation before the kernel completes.
- * One owned by the in-order queue `q` needs nothing, as `q` reuses it only for
- * work submitted after the work using it, which must then be on `q`. If every
- * object is such an allocation, nothing is submitted and the returned event is
- * already complete.
+ * An allocation from dpctl's pool is not held: the pool does not reuse the
+ * allocation before the kernel completes. One owned by the in-order queue `q`
+ * needs nothing, as `q` reuses it only for work submitted after the work using
+ * it, which must then be on `q`. If every object carries such an allocation,
+ * nothing is submitted and the returned event is already complete.
  *
  * `q` is intended to be the queue running the work that uses `py_objs`.
  *
  * Expects the caller to hold the GIL. Throws if the release could not be
  * scheduled, having released nothing.
  */
-template <std::size_t num>
+template <std::size_t num, typename GetOwner>
 sycl::event keep_args_alive(sycl::queue &q,
                             const py::object (&py_objs)[num],
-                            const std::vector<sycl::event> &depends = {})
+                            const std::vector<sycl::event> &depends,
+                            GetOwner &&get_owner)
 {
     using held_t = detail::held_args<num>;
 
@@ -1388,27 +1393,26 @@ sycl::event keep_args_alive(sycl::queue &q,
     held_t *held = new held_t{};
 
     std::array<std::size_t, num> pooled{};
+    std::array<const std::shared_ptr<void> *, num> pooled_owners{};
     std::size_t n_pooled = 0;
     std::size_t n_owned = 0;
 
     for (std::size_t i = 0; i < num; ++i) {
         const auto &py_obj_i = py_objs[i];
-        if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(py_obj_i)) {
-            const auto &owner =
-                detail::ManagedMemory::extract_shared_ptr(py_obj_i);
-            if (!detail::is_pooled(owner)) {
-                held->usm_owners[held->n_usm_owners++] = owner;
-            }
-            else if (detail::owned_by(owner, q)) {
-                // `q` orders any reuse after the work on it
-                ++n_owned;
-            }
-            else {
-                pooled[n_pooled++] = i;
-            }
+        const std::shared_ptr<void> *owner = get_owner(py_obj_i);
+        if (!owner || !*owner) {
+            held->objects[held->n_objects++] = py_obj_i.inc_ref();
+        }
+        else if (!detail::is_pooled(*owner)) {
+            held->usm_owners[held->n_usm_owners++] = *owner;
+        }
+        else if (detail::owned_by(*owner, q)) {
+            // `q` orders any reuse after the work on it
+            ++n_owned;
         }
         else {
-            held->objects[held->n_objects++] = py_obj_i.inc_ref();
+            pooled_owners[n_pooled] = owner;
+            pooled[n_pooled++] = i;
         }
     }
 
@@ -1437,15 +1441,35 @@ sycl::event keep_args_alive(sycl::queue &q,
     }
 
     for (std::size_t k = 0; k < n_pooled; ++k) {
-        const auto &owner =
-            detail::ManagedMemory::extract_shared_ptr(py_objs[pooled[k]]);
-        if (!detail::record_pooled_use(owner, marker)) {
+        if (!detail::record_pooled_use(*pooled_owners[k], marker)) {
             // leaked, as recording only fails when out of memory
             py_objs[pooled[k]].inc_ref();
         }
     }
 
     return marker;
+}
+
+/*!
+ * @brief Keeps `py_objs` alive until the work covered by `depends` completes.
+ *
+ * As the overload taking `get_owner`, for `dpctl.memory` objects: their USM
+ * allocations are held instead of the objects, and those from dpctl's pool not
+ * even that.
+ */
+template <std::size_t num>
+sycl::event keep_args_alive(sycl::queue &q,
+                            const py::object (&py_objs)[num],
+                            const std::vector<sycl::event> &depends = {})
+{
+    return keep_args_alive(
+        q, py_objs, depends,
+        [](const py::object &obj) -> const std::shared_ptr<void> * {
+            if (detail::ManagedMemory::is_usm_managed_by_shared_ptr(obj)) {
+                return &detail::ManagedMemory::extract_shared_ptr(obj);
+            }
+            return nullptr;
+        });
 }
 
 /*!

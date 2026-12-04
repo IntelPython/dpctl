@@ -110,9 +110,11 @@ void *allocate_from_pool(std::size_t nbytes,
         return nullptr;
     }
     try {
+        dpctl::memory::MemoryPool *pool_ptr = pool.get();
         // the block is released if either of these throws
         std::shared_ptr<void> owner(
             block->ptr, dpctl::memory::USMPoolDeleter(std::move(pool), block));
+        pool_ptr->set_self(block, owner);
         return reinterpret_cast<void *>(
             new std::shared_ptr<void>(std::move(owner)));
     } catch (...) {
@@ -256,6 +258,29 @@ bool OpaqueSmartPtr_RecordQueue(void *opaque_ptr,
     const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
     auto deleter = std::get_deleter<dpctl::memory::USMPoolDeleter>(*sptr);
     return deleter && q && deleter->record_queue(*q);
+}
+
+/*! @brief A new opaque pointer sharing ownership of the pooled block in use
+ * that contains `ptr`, among the pools of the context of the queue behind
+ * `QRef`, or nullptr if there is none.
+ */
+void *OpaqueSmartPtr_OwnerAt(const void *ptr, DPCTLSyclQueueRef QRef) noexcept
+{
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    if (!q || !ptr) {
+        return nullptr;
+    }
+    try {
+        std::shared_ptr<void> owner =
+            dpctl::memory::MemoryPoolRegistry::owner_at(q->get_context(), ptr);
+        if (!owner) {
+            return nullptr;
+        }
+        return reinterpret_cast<void *>(
+            new std::shared_ptr<void>(std::move(owner)));
+    } catch (...) {
+        return nullptr;
+    }
 }
 
 void MemoryPool_EmptyCache(bool wait) noexcept

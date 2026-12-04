@@ -179,6 +179,29 @@ void MemoryPoolRegistry::empty_cache(bool wait) noexcept
     drop_unused_pools();
 }
 
+std::shared_ptr<void> MemoryPoolRegistry::owner_at(const sycl::context &ctx,
+                                                   const void *ptr) noexcept
+{
+    auto &state = get_state();
+    std::vector<std::shared_ptr<MemoryPool>> pools;
+    try {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        for (auto &entry : state.pools) {
+            if (entry.first.ctx == ctx) {
+                pools.push_back(entry.second);
+            }
+        }
+    } catch (...) {
+        return nullptr;
+    }
+    for (const auto &pool : pools) {
+        if (std::shared_ptr<void> owner = pool->owner_at(ptr)) {
+            return owner;
+        }
+    }
+    return nullptr;
+}
+
 std::size_t MemoryPoolRegistry::pool_count() noexcept
 {
     auto &state = get_state();

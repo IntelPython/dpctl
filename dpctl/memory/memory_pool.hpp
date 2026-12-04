@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <functional>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -88,6 +89,8 @@ public:
         std::optional<sycl::queue> owner{};
         // other queues whose work may use the block, fenced when released
         std::vector<sycl::queue> queues{};
+        // the owner of the block while it is in use
+        std::weak_ptr<void> self{};
     };
 
     MemoryPool(const sycl::context &ctx,
@@ -126,6 +129,13 @@ public:
      * if it could not be recorded.
      */
     bool record_queue(Block *block, const sycl::queue &q) noexcept;
+
+    /*! @brief Sets the owner of `block`, which must be in use, for `owner_at`
+     */
+    void set_self(Block *block, const std::shared_ptr<void> &owner) noexcept;
+
+    /*! @brief The owner of the block in use that contains `ptr`, or nullptr */
+    std::shared_ptr<void> owner_at(const void *ptr) noexcept;
 
     /*! @brief Whether `block`, which must be in use, is owned by `q` */
     bool owned_by(Block *block, const sycl::queue &q) noexcept;
@@ -193,6 +203,8 @@ private:
     std::list<OwnedFreeLists> owned_free_;
     // released blocks waiting for their uses to complete, oldest first
     std::vector<Block *> released_;
+    // the first block of each USM allocation, by its address
+    std::map<const char *, Block *> allocations_;
     MemoryPoolStats stats_;
 
     std::optional<sycl::queue> owner_for(const sycl::queue *q) const noexcept;

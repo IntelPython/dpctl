@@ -570,6 +570,88 @@ def test_record_queue_outside_pool(queue):
         m.record_queue(None)
 
 
+class _Carrier:
+    """Carries a dpctl.memory object as ``usm_data``, as arrays do."""
+
+    def __init__(self, mem):
+        self.usm_data = mem
+
+
+class _InterfaceOnly:
+    """Exposes ``__sycl_usm_array_interface__`` for memory it does not
+    hold."""
+
+    def __init__(self, mem, offset=0):
+        self._iface = {
+            "data": (mem._pointer + offset, True),
+            "shape": (mem.nbytes - offset,),
+            "strides": None,
+            "typestr": "|u1",
+            "version": 1,
+            "syclobj": mem.sycl_queue,
+        }
+
+    @property
+    def __sycl_usm_array_interface__(self):
+        return self._iface
+
+
+def _assert_recorded_not_held(queue, make_arg):
+    """``keep_args_alive`` on the object ``make_arg(m)`` neither holds it nor
+    lets the pool reuse ``m`` before the marker completes."""
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    queue.keep_args_alive(()).wait()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    ptr = m._pointer
+    arg = make_arg(m)
+    ref = sys.getrefcount(arg)
+    _stop_deferred_release_watcher()
+    try:
+        gate = queue.keep_args_alive((arg,), [_fill(queue, m, 1)])
+        assert sys.getrefcount(arg) == ref
+        del arg, m
+        m2 = dpm.MemoryUSMDevice(n, queue=queue)
+        if gate.execution_status != dpctl.event_status_type.complete:
+            assert m2._pointer != ptr
+        gate.wait()
+    finally:
+        _start_deferred_release_watcher()
+
+
+def test_keep_args_alive_records_usm_data(queue, caching):
+    _assert_recorded_not_held(queue, _Carrier)
+
+
+def test_keep_args_alive_records_interface_pointer(queue, caching):
+    _assert_recorded_not_held(queue, lambda m: _InterfaceOnly(m, 4096))
+
+
+def test_keep_args_alive_holds_carriers_of_other_memory(queue, caching):
+    m = dpm.MemoryUSMDevice(_SMALL, queue=queue, alignment=4096)
+    assert not _is_pooled(m)
+    args = (_Carrier(m), _InterfaceOnly(m))
+    ref = sys.getrefcount(args)
+    _stop_deferred_release_watcher()
+    try:
+        queue.keep_args_alive(args).wait()
+        assert sys.getrefcount(args) == ref + 1
+    finally:
+        _start_deferred_release_watcher()
+    _drain_deferred_releases()
+    assert sys.getrefcount(args) == ref
+
+
+def test_keep_args_alive_skips_carriers_of_owned_blocks(
+    in_order_queue, caching
+):
+    m = dpm.MemoryUSMDevice(_SMALL, queue=in_order_queue)
+    ev = in_order_queue.keep_args_alive(
+        (_Carrier(m), _InterfaceOnly(m, 512), m)
+    )
+    assert ev.execution_status == dpctl.event_status_type.complete
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)
