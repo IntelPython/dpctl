@@ -40,6 +40,9 @@ Supported values for ``Backend`` are:
       - level_zero
       - hip
 
+When :mod:`dpctl` is built with AdaptiveCpp, ``openmp`` selects the
+AdaptiveCpp OpenMP host device.
+
 Supported values for ``DeviceType`` are:
 
 .. list-table::

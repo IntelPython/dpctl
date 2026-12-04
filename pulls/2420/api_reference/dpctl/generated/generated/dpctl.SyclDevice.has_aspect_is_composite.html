@@ -728,7 +728,9 @@
 <dt class="sig sig-object py" id="dpctl.SyclDevice.has_aspect_is_composite">
 <span class="sig-prename descclassname"><span class="pre">SyclDevice.</span></span><span class="sig-name descname"><span class="pre">has_aspect_is_composite</span></span><a class="headerlink" href="#dpctl.SyclDevice.has_aspect_is_composite" title="Permalink to this definition">¶</a></dt>
 <dd><p>Returns <code class="docutils literal notranslate"><span class="pre">True</span></code> if this device is a composite device, <code class="docutils literal notranslate"><span class="pre">False</span></code>
-otherwise. A device with this aspect contains component devices.</p>
+otherwise. A device with this aspect contains component devices.
+Always <code class="docutils literal notranslate"><span class="pre">False</span></code> if the SYCL implementation does not support the
+aspect.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Indicates if device is a composite device.</p>

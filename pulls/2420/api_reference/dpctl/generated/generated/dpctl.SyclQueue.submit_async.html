@@ -761,8 +761,11 @@ as unified address space pointers.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the number of arguments in <code class="docutils literal notranslate"><span class="pre">args</span></code> differs from the number
-    of arguments the kernel takes.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the number of arguments in <code class="docutils literal notranslate"><span class="pre">args</span></code> does not match the
+    number of arguments the kernel takes. A
+    <code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.LocalAccessor</span></code> may stand for up to 4 arguments,
+    and the number of arguments of a kernel that can not be
+    queried is not checked.</p></li>
 <li><p><strong>SyclKernelSubmitError</strong> – If <code class="docutils literal notranslate"><span class="pre">kernel</span></code> does not reference a <code class="docutils literal notranslate"><span class="pre">sycl::kernel</span></code>, or if
     submission to the queue fails.</p></li>
 </ul>
