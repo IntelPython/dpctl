@@ -22,7 +22,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 # Define CMAKE_INSTALL_xxx: LIBDIR, INCLUDEDIR
 include(GNUInstallDirs)
 
-find_package(Python REQUIRED COMPONENTS Development.Module NumPy)
+find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(Dpctl REQUIRED)
 
 # -w is to set working directory (and correctly set __pyx_f[] array of filenames)
@@ -36,7 +36,6 @@ add_cython_target(${py_module_name} ${_cy_source} CXX OUTPUT_VAR _generated_cy_s
 Python_add_library(${py_module_name} MODULE WITH_SOABI ${_generated_cy_src})
 add_sycl_to_target(TARGET ${py_module_name} SOURCES ${_generated_cy_src})
 target_include_directories(${py_module_name} PUBLIC include ${Dpctl_INCLUDE_DIRS})
-target_link_libraries(${py_module_name} PRIVATE Python::NumPy)
 
 install(TARGETS ${py_module_name} DESTINATION use_dpctl_sycl)
 

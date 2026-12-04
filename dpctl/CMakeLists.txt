@@ -1,5 +1,3 @@
-find_package(Python REQUIRED COMPONENTS NumPy)
-
 # -t is to only Cythonize sources with timestamps newer than existing CXX files (if present)
 # -w is to set working directory (and correctly set __pyx_f[] array of filenames)
 set(CYTHON_FLAGS "-t -w \"${CMAKE_SOURCE_DIR}\"")
@@ -138,7 +136,6 @@ function(build_dpctl_ext _trgt _src _dest)
             )
         endif()
     endif()
-    target_link_libraries(${_trgt} PRIVATE Python::NumPy)
     if (DPCTL_GENERATE_COVERAGE)
         target_compile_definitions(${_trgt} PRIVATE CYTHON_TRACE=1 CYTHON_TRACE_NOGIL=1)
         if (BUILD_DPCTL_EXT_SYCL)
