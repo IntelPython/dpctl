@@ -1357,6 +1357,9 @@ inline sycl::event defer_release(sycl::queue &q,
     return marker;
 }
 
+/*! @brief Defined when `keep_args_alive` takes a `get_owner` function */
+#define DPCTL_KEEP_ARGS_ALIVE_HAS_GET_OWNER 1
+
 /*!
  * @brief Keeps `py_objs` alive until the work covered by `depends` completes,
  * holding the USM allocations that `get_owner` finds instead of the objects.
