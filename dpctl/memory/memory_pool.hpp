@@ -108,9 +108,13 @@ public:
      *
      * Device USM for an in-order `q` is owned by `q`: once released, it is
      * reused for `q` without waiting, as the queue orders the new work after
-     * the old.
+     * the old. Any other allocation, with `may_wait`, first waits for the
+     * oldest released blocks while the bytes released while in use exceed the
+     * pending limit, see `MemoryPoolRegistry::get_pending_ratio`. Expects the
+     * caller not to hold the GIL if `may_wait`.
      */
-    Block *allocate(std::size_t nbytes, const sycl::queue *q) noexcept;
+    Block *
+    allocate(std::size_t nbytes, const sycl::queue *q, bool may_wait) noexcept;
 
     /*! @brief Returns a block from `allocate` to the pool. It is reused once
      * the uses recorded for it have completed. No other work may be pending
@@ -217,6 +221,7 @@ private:
                      bool small,
                      const std::optional<sycl::queue> &owner);
     bool fits(const Block *block, std::size_t size, bool small) const;
+    void uses_over_pending_limit(std::vector<sycl::event> &uses);
     void fence_other_owners(std::size_t size,
                             bool small,
                             const std::optional<sycl::queue> &owner);

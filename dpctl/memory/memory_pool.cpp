@@ -141,7 +141,8 @@ void add_to_free(std::vector<void *> &to_free,
 } // namespace
 
 MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
-                                        const sycl::queue *q) noexcept
+                                        const sycl::queue *q,
+                                        bool may_wait) noexcept
 {
     const std::size_t size = round_up(nbytes, block_granularity);
     if (size == 0) {
@@ -149,33 +150,52 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
     }
     const bool small = size <= small_block_limit;
     std::optional<sycl::queue> owner = owner_for(q);
+    // only allocations that the pool cannot reuse in queue order leave blocks
+    // pending while the host runs ahead
+    const bool limit_pending = may_wait && !owner;
 
-    std::vector<void *> to_free;
     Block *block = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        block = take_free(size, small, owner);
-        if (!block && !released_.empty()) {
-            // oldest first, as Torch does, so that recent uses the runtime
-            // may not have submitted yet are not queried
-            reuse_released(false, to_free);
+    for (bool waited = false;; waited = true) {
+        std::vector<void *> to_free;
+        std::vector<sycl::event> uses;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
             block = take_free(size, small, owner);
+            if (!block && !released_.empty()) {
+                // oldest first, as Torch does, so that recent uses the
+                // runtime may not have submitted yet are not queried
+                reuse_released(false, to_free);
+                block = take_free(size, small, owner);
+            }
+            if (block) {
+                split(block, size);
+                block->owner = owner;
+                add_used(block->size);
+            }
+            else if (limit_pending && !waited) {
+                uses_over_pending_limit(uses);
+            }
+            if (!block && uses.empty()) {
+                // so that a later allocation can use them
+                fence_other_owners(size, small, owner);
+            }
+        }
+        for (void *ptr : to_free) {
+            sycl_free(ptr);
         }
         if (block) {
-            split(block, size);
-            block->owner = owner;
-            add_used(block->size);
+            return block;
         }
-        else {
-            // so that a later allocation can use them
-            fence_other_owners(size, small, owner);
+        if (uses.empty()) {
+            break;
         }
-    }
-    for (void *ptr : to_free) {
-        sycl_free(ptr);
-    }
-    if (block) {
-        return block;
+        for (sycl::event &e : uses) {
+            try {
+                e.wait();
+            } catch (...) {
+                // the block stays released until the event reports complete
+            }
+        }
     }
 
     const std::size_t alloc_size =
@@ -268,6 +288,36 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
         return true;
     } catch (...) {
         return false;
+    }
+}
+
+// expects mutex_ to be held; copies into `uses` those of the oldest released
+// blocks, as many as bring the bytes released while in use back within the
+// pending limit, if it is exceeded
+void MemoryPool::uses_over_pending_limit(std::vector<sycl::event> &uses)
+{
+    const double ratio = MemoryPoolRegistry::get_pending_ratio();
+    if (ratio < 0) {
+        return;
+    }
+    const double limit =
+        std::max(static_cast<double>(MemoryPoolRegistry::get_pending_floor()),
+                 ratio * static_cast<double>(stats_.used_bytes));
+    const double pending = static_cast<double>(stats_.pending_bytes);
+    if (pending <= limit) {
+        return;
+    }
+    double covered = 0;
+    try {
+        for (const Block *block : released_) {
+            if (pending - covered <= limit) {
+                break;
+            }
+            uses.insert(uses.end(), block->uses.begin(), block->uses.end());
+            covered += static_cast<double>(block->size);
+        }
+    } catch (...) {
+        // waits for those copied so far
     }
 }
 
@@ -416,7 +466,7 @@ MemoryPool::allocate_after_released(std::size_t nbytes,
         }
 
         empty_cache(true);
-        if (Block *block = allocate(nbytes, q)) {
+        if (Block *block = allocate(nbytes, q, false)) {
             return block;
         }
         if (waited < batch) {

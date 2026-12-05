@@ -107,6 +107,41 @@ def test_c_memory_pool_is_owned_by(dpctl_c_extension):
     assert dpctl_c_extension.pool_is_owned_by(q, q, n) == (0, 1)
 
 
+def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
+    dpctl_c_extension,
+):
+    import dpctl.memory as dpm
+    from dpctl.memory._memory import _get_pending_limit, _set_pending_limit
+
+    try:
+        q = dpctl.SyclQueue()
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclQueueCreationError):
+        pytest.skip()
+
+    limit = dpm.get_cache_limit()
+    ratio, floor = _get_pending_limit()
+    dpm.set_cache_limit(None)
+    _set_pending_limit(ratio=0, floor=0)
+    try:
+        n = 48 * 1024 * 1024 + 17
+        dpm.empty_cache()
+        q.keep_args_alive(()).wait()
+        m = dpm.MemoryUSMDevice(n, queue=q)
+        ev = None
+        for _ in range(64):
+            ev = q.memset_async(m, 0, n, [ev] if ev else [])
+        gate = q.keep_args_alive((m,), [ev])
+        del m
+        # the extension holds the GIL while it allocates
+        dpctl_c_extension.pool_roundtrip(q, n)
+        waited = gate.execution_status == dpctl.event_status_type.complete
+        gate.wait()
+    finally:
+        dpm.set_cache_limit(limit)
+        _set_pending_limit(ratio=ratio, floor=floor)
+    assert not waited
+
+
 def test_c_memory_pool_does_not_wait_with_gil(dpctl_c_extension):
     import dpctl.memory as dpm
 
