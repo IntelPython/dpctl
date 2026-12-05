@@ -61,7 +61,7 @@ requires-python = ">=3.11"
 
 [project.optional-dependencies]
 benchmark = ["asv>=0.6", "numpy"]
-coverage = ["Cython>=3.1.0", "pytest", "coverage"]
+coverage = ["Cython>=3.1.0", "pytest", "coverage", "ml_dtypes"]
 docs = [
   "Cython>=3.1.0",
   "graphviz",
