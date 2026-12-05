@@ -80,6 +80,16 @@ public:
     static std::size_t get_max_split_size() noexcept;
     static void set_max_split_size(std::size_t nbytes) noexcept;
 
+    /*! @brief An allocation that a pool cannot reuse in queue order waits
+     * for released blocks rather than allocate more while the bytes released
+     * while in use exceed the larger of `floor` and `ratio` times the bytes
+     * in use. A negative ratio disables the limit.
+     */
+    static double get_pending_ratio() noexcept;
+    static void set_pending_ratio(double ratio) noexcept;
+    static std::size_t get_pending_floor() noexcept;
+    static void set_pending_floor(std::size_t nbytes) noexcept;
+
     /*! @brief The totals over all pools, including those dropped */
     static MemoryPoolStats total_stats() noexcept;
 

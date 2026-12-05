@@ -90,6 +90,8 @@ struct RegistryState
     std::atomic<std::size_t> cache_limit{initial_cache_limit()};
     std::atomic<std::size_t> max_split_size{
         std::numeric_limits<std::size_t>::max()};
+    std::atomic<double> pending_ratio{2.0};
+    std::atomic<std::size_t> pending_floor{std::size_t(256) << 20};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
@@ -243,6 +245,26 @@ std::size_t MemoryPoolRegistry::get_max_split_size() noexcept
 void MemoryPoolRegistry::set_max_split_size(std::size_t nbytes) noexcept
 {
     get_state().max_split_size.store(nbytes);
+}
+
+double MemoryPoolRegistry::get_pending_ratio() noexcept
+{
+    return get_state().pending_ratio.load();
+}
+
+void MemoryPoolRegistry::set_pending_ratio(double ratio) noexcept
+{
+    get_state().pending_ratio.store(ratio);
+}
+
+std::size_t MemoryPoolRegistry::get_pending_floor() noexcept
+{
+    return get_state().pending_floor.load();
+}
+
+void MemoryPoolRegistry::set_pending_floor(std::size_t nbytes) noexcept
+{
+    get_state().pending_floor.store(nbytes);
 }
 
 MemoryPoolStats MemoryPoolRegistry::total_stats() noexcept

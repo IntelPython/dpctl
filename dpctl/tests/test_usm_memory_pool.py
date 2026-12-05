@@ -30,7 +30,12 @@ from dpctl._sycl_queue import (
     _start_deferred_release_watcher,
     _stop_deferred_release_watcher,
 )
-from dpctl.memory._memory import _is_owned_by, _is_pooled
+from dpctl.memory._memory import (
+    _get_pending_limit,
+    _is_owned_by,
+    _is_pooled,
+    _set_pending_limit,
+)
 
 _MEMORY_CLASSES = [dpm.MemoryUSMDevice, dpm.MemoryUSMShared, dpm.MemoryUSMHost]
 
@@ -674,6 +679,75 @@ def test_keep_args_alive_skips_carriers_of_owned_blocks(
     assert ev.execution_status == dpctl.event_status_type.complete
 
 
+@pytest.fixture
+def pending_limit():
+    """Restores the pending limit after the test."""
+    ratio, floor = _get_pending_limit()
+    yield
+    _set_pending_limit(ratio=ratio, floor=floor)
+
+
+def _pending_block(queue, cls=dpm.MemoryUSMDevice, count=8):
+    """A pointer to a block released while work recorded on it is queued, and
+    the event that work completes with."""
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    queue.keep_args_alive(()).wait()
+    m = cls(n, queue=queue)
+    ptr = m._pointer
+    gate = queue.keep_args_alive((m,), [_fill(queue, m, 1, count=count)])
+    del m
+    return n, ptr, gate
+
+
+def test_pending_limit_waits_for_oldest_block(queue, caching, pending_limit):
+    _set_pending_limit(ratio=0, floor=0)
+    n, ptr, gate = _pending_block(queue)
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    assert gate.execution_status == dpctl.event_status_type.complete
+    assert m._pointer == ptr
+
+
+def test_no_pending_limit_allocates_more(queue, caching, pending_limit):
+    _set_pending_limit(ratio=-1)
+    n, ptr, gate = _pending_block(queue)
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    if gate.execution_status != dpctl.event_status_type.complete:
+        assert m._pointer != ptr
+    gate.wait()
+
+
+def test_pending_limit_spares_owned_allocations(
+    queue, in_order_queue, caching, pending_limit
+):
+    _set_pending_limit(ratio=0, floor=0)
+    n, ptr, gate = _pending_block(queue, count=64)
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    # waiting would have needed the work to complete
+    assert gate.execution_status != dpctl.event_status_type.complete
+    assert m._pointer != ptr
+    gate.wait()
+
+
+def test_pending_limit_covers_shared_memory_on_in_order_queues(
+    in_order_queue, caching, pending_limit
+):
+    _set_pending_limit(ratio=0, floor=0)
+    n, ptr, gate = _pending_block(in_order_queue, cls=dpm.MemoryUSMShared)
+    m = dpm.MemoryUSMShared(n, queue=in_order_queue)
+    assert gate.execution_status == dpctl.event_status_type.complete
+    assert m._pointer == ptr
+
+
+def test_pending_limit_validation(pending_limit):
+    _set_pending_limit(ratio=1.5, floor=1024)
+    assert _get_pending_limit() == (1.5, 1024)
+    _set_pending_limit(ratio=-1)
+    assert _get_pending_limit() == (-1.0, 1024)
+    with pytest.raises(ValueError):
+        _set_pending_limit(floor=-1)
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)
@@ -911,6 +985,45 @@ def test_pool_environment_variables(env, expected):
                  if issubclass(w.category, RuntimeWarning)
                  and "DPCTL_USM_POOL" in str(w.message)]
         print(dpm.get_cache_limit(), dpm.get_max_split_size(), names)
+        """,
+        env=env,
+    )
+    assert out == expected
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        (
+            {
+                "DPCTL_USM_POOL_PENDING_RATIO": "0.5",
+                "DPCTL_USM_POOL_PENDING_FLOOR": "1048576",
+            },
+            "(0.5, 1048576) []",
+        ),
+        (
+            {
+                "DPCTL_USM_POOL_PENDING_RATIO": "half",
+                "DPCTL_USM_POOL_PENDING_FLOOR": "-1",
+            },
+            "(2.0, 268435456) ['DPCTL_USM_POOL_PENDING_RATIO', "
+            "'DPCTL_USM_POOL_PENDING_FLOOR']",
+        ),
+    ],
+    ids=["valid", "invalid"],
+)
+def test_pending_limit_environment_variables(env, expected):
+    env = dict(os.environ, **env)
+    out = _run_python(
+        """
+        import warnings
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            import dpctl.memory as dpm
+        names = [str(w.message).split("=")[0].split()[-1] for w in caught
+                 if issubclass(w.category, RuntimeWarning)
+                 and "DPCTL_USM_POOL" in str(w.message)]
+        print(dpm._memory._get_pending_limit(), names)
         """,
         env=env,
     )

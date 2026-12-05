@@ -93,7 +93,8 @@ bool to_usm_alloc(DPCTLSyclUSMType kind, sycl::usm::alloc &usm_kind) noexcept
 void *allocate_from_pool(std::size_t nbytes,
                          sycl::usm::alloc kind,
                          const sycl::queue &q,
-                         bool after_released) noexcept
+                         bool after_released,
+                         bool may_wait) noexcept
 {
     std::shared_ptr<dpctl::memory::MemoryPool> pool;
     try {
@@ -105,7 +106,7 @@ void *allocate_from_pool(std::size_t nbytes,
 
     dpctl::memory::MemoryPool::Block *block =
         after_released ? pool->allocate_after_released(nbytes, &q)
-                       : pool->allocate(nbytes, &q);
+                       : pool->allocate(nbytes, &q, may_wait);
     if (!block) {
         return nullptr;
     }
@@ -146,11 +147,14 @@ void *OpaqueSmartPtr_Make(void *usm_ptr, DPCTLSyclQueueRef QRef)
 
 /*! @brief Allocates `nbytes` of USM of `kind` through the pool for the
  * queue's context and device. Returns the opaque pointer, or nullptr if the
- * memory could not be allocated.
+ * memory could not be allocated. With `may_wait`, which expects the caller
+ * not to hold the GIL, an allocation the pool cannot reuse in queue order
+ * waits for released blocks while too many are pending.
  */
 void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
                               DPCTLSyclUSMType kind,
-                              DPCTLSyclQueueRef QRef) noexcept
+                              DPCTLSyclQueueRef QRef,
+                              bool may_wait) noexcept
 {
     if (nbytes == 0) {
         return nullptr;
@@ -187,7 +191,7 @@ void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
         }
     }
 
-    return detail::allocate_from_pool(nbytes, usm_kind, *q, false);
+    return detail::allocate_from_pool(nbytes, usm_kind, *q, false, may_wait);
 }
 
 /*! @brief Allocates as `OpaqueSmartPtr_Allocate` does, after waiting for the
@@ -206,7 +210,7 @@ void *OpaqueSmartPtr_AllocateAfterReleased(std::size_t nbytes,
     {
         return nullptr;
     }
-    return detail::allocate_from_pool(nbytes, usm_kind, *q, true);
+    return detail::allocate_from_pool(nbytes, usm_kind, *q, true, false);
 }
 
 /*! @brief Whether the allocation owned by `opaque_ptr` comes from a pool */
@@ -341,6 +345,26 @@ std::size_t MemoryPool_GetMaxSplitSize() noexcept
 void MemoryPool_SetMaxSplitSize(std::size_t nbytes) noexcept
 {
     dpctl::memory::MemoryPoolRegistry::set_max_split_size(nbytes);
+}
+
+double MemoryPool_GetPendingRatio() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_pending_ratio();
+}
+
+void MemoryPool_SetPendingRatio(double ratio) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_pending_ratio(ratio);
+}
+
+std::size_t MemoryPool_GetPendingFloor() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_pending_floor();
+}
+
+void MemoryPool_SetPendingFloor(std::size_t nbytes) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_pending_floor(nbytes);
 }
 
 std::size_t MemoryPool_Count() noexcept

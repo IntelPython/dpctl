@@ -128,7 +128,9 @@ cdef extern from "_opaque_smart_ptr.hpp":
     ) nogil
     void MemoryPool_ResetPeakStats() nogil
     void * OpaqueSmartPtr_Make(void *, DPCTLSyclQueueRef) nogil
-    void * OpaqueSmartPtr_Allocate(size_t, _usm_type, DPCTLSyclQueueRef) nogil
+    void * OpaqueSmartPtr_Allocate(
+        size_t, _usm_type, DPCTLSyclQueueRef, bint
+    ) nogil
     void * OpaqueSmartPtr_AllocateAfterReleased(
         size_t, _usm_type, DPCTLSyclQueueRef
     ) nogil
@@ -149,6 +151,10 @@ cdef extern from "_opaque_smart_ptr.hpp":
     size_t MemoryPool_GetMaxSplitSize() nogil
     void MemoryPool_SetMaxSplitSize(size_t) nogil
     size_t MemoryPool_Count() nogil
+    double MemoryPool_GetPendingRatio() nogil
+    void MemoryPool_SetPendingRatio(double) nogil
+    size_t MemoryPool_GetPendingFloor() nogil
+    void MemoryPool_SetPendingFloor(size_t) nogil
 
 
 class USMAllocationError(Exception):
@@ -252,7 +258,9 @@ cdef void *_usm_alloc(Py_ssize_t alignment, Py_ssize_t nbytes,
     cdef void *opaque = NULL
 
     if _is_pooled_alignment(alignment):
-        opaque = OpaqueSmartPtr_Allocate(<size_t>nbytes, kind, QRef)
+        opaque = OpaqueSmartPtr_Allocate(
+            <size_t>nbytes, kind, QRef, not PyGILState_Check()
+        )
         if opaque is NULL:
             return NULL
         opaque = _check_alignment(opaque, alignment)
@@ -1361,6 +1369,31 @@ def reset_peak_pool_stats():
         MemoryPool_ResetPeakStats()
 
 
+def _get_pending_limit():
+    """_get_pending_limit()
+
+    Returns ``(ratio, floor)``: an allocation the memory pool cannot reuse in
+    queue order waits for released blocks, rather than allocating more, while
+    the bytes released while in use exceed the larger of ``floor`` and
+    ``ratio`` times the bytes in use. A negative ``ratio`` means no limit.
+    """
+    return MemoryPool_GetPendingRatio(), MemoryPool_GetPendingFloor()
+
+
+def _set_pending_limit(ratio=None, floor=None):
+    """_set_pending_limit(ratio=None, floor=None)
+
+    Sets the limit described by :func:`_get_pending_limit`, leaving the part
+    given as ``None`` unchanged. A negative ``ratio`` removes the limit.
+    """
+    if ratio is not None:
+        MemoryPool_SetPendingRatio(float(ratio))
+    if floor is not None:
+        if floor < 0:
+            raise ValueError("floor must be non-negative")
+        MemoryPool_SetPendingFloor(<size_t>floor)
+
+
 def _pool_count():
     """_pool_count()
 
@@ -1405,19 +1438,29 @@ atexit.register(_shutdown_memory_pool)
 
 
 def _configure_pool_from_environment():
-    """Sets the cache limit and maximal split size from
-    ``DPCTL_USM_POOL_CACHE_LIMIT`` and ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``,
-    numbers of bytes, warning about and ignoring invalid values.
+    """Sets the cache limit, maximal split size and pending limit from
+    ``DPCTL_USM_POOL_CACHE_LIMIT``, ``DPCTL_USM_POOL_MAX_SPLIT_SIZE`` and
+    ``DPCTL_USM_POOL_PENDING_FLOOR``, numbers of bytes, and
+    ``DPCTL_USM_POOL_PENDING_RATIO``, a number, warning about and ignoring
+    invalid values.
     ``DPCTL_USM_POOL=0`` takes precedence over the cache limit."""
-    settings = [("DPCTL_USM_POOL_MAX_SPLIT_SIZE", set_max_split_size)]
+    settings = [
+        ("DPCTL_USM_POOL_MAX_SPLIT_SIZE", lambda v: set_max_split_size(int(v))),
+        ("DPCTL_USM_POOL_PENDING_RATIO",
+         lambda v: _set_pending_limit(ratio=float(v))),
+        ("DPCTL_USM_POOL_PENDING_FLOOR",
+         lambda v: _set_pending_limit(floor=int(v))),
+    ]
     if os.environ.get("DPCTL_USM_POOL") != "0":
-        settings.append(("DPCTL_USM_POOL_CACHE_LIMIT", set_cache_limit))
+        settings.append(
+            ("DPCTL_USM_POOL_CACHE_LIMIT", lambda v: set_cache_limit(int(v)))
+        )
     for name, setter in settings:
         value = os.environ.get(name)
         if value is None:
             continue
         try:
-            setter(int(value))
+            setter(value)
         except ValueError as e:
             warnings.warn(
                 f"Ignoring {name}={value!r}: {e}", RuntimeWarning, stacklevel=2
@@ -1559,10 +1602,11 @@ cdef api void *Memory_PoolAllocate(
     owning it, or NULL if it could not be allocated. Does not need the GIL.
     Waits for the blocks released to the pool while in use only if called
     without the GIL, as the work using them may need it."""
-    cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
+    cdef bint may_wait = not PyGILState_Check()
+    cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)
     if opaque is NULL:
-        MemoryPool_EmptyCache(not PyGILState_Check())
-        opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef)
+        MemoryPool_EmptyCache(may_wait)
+        opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)
     if opaque is NULL and not PyGILState_Check():
         opaque = OpaqueSmartPtr_AllocateAfterReleased(nbytes, kind, QRef)
     return opaque
