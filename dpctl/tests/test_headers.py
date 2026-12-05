@@ -119,7 +119,7 @@ def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
         pytest.skip()
 
     limit = dpm.get_cache_limit()
-    ratio, floor = _get_pending_limit()
+    ratio, floor, headroom = _get_pending_limit()
     dpm.set_cache_limit(None)
     _set_pending_limit(ratio=0, floor=0)
     try:
@@ -138,7 +138,7 @@ def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
         gate.wait()
     finally:
         dpm.set_cache_limit(limit)
-        _set_pending_limit(ratio=ratio, floor=floor)
+        _set_pending_limit(ratio=ratio, floor=floor, headroom=headroom)
     assert not waited
 
 

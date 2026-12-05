@@ -300,9 +300,19 @@ void MemoryPool::uses_over_pending_limit(std::vector<sycl::event> &uses)
     if (ratio < 0) {
         return;
     }
+    double allowance = ratio * static_cast<double>(stats_.used_bytes);
+    const double headroom = MemoryPoolRegistry::get_pending_headroom();
+    if (headroom >= 0 && device_memory_ > 0) {
+        // leaves the rest of the device memory not in use or cached by the
+        // pool to allocations outside it
+        const double held =
+            static_cast<double>(stats_.used_bytes + stats_.cached_bytes);
+        const double left = static_cast<double>(device_memory_) - held;
+        allowance = std::min(allowance, headroom * std::max(left, 0.0));
+    }
     const double limit =
         std::max(static_cast<double>(MemoryPoolRegistry::get_pending_floor()),
-                 ratio * static_cast<double>(stats_.used_bytes));
+                 allowance);
     const double pending = static_cast<double>(stats_.pending_bytes);
     if (pending <= limit) {
         return;

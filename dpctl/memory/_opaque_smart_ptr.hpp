@@ -367,6 +367,16 @@ void MemoryPool_SetPendingFloor(std::size_t nbytes) noexcept
     dpctl::memory::MemoryPoolRegistry::set_pending_floor(nbytes);
 }
 
+double MemoryPool_GetPendingHeadroom() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_pending_headroom();
+}
+
+void MemoryPool_SetPendingHeadroom(double fraction) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_pending_headroom(fraction);
+}
+
 std::size_t MemoryPool_Count() noexcept
 {
     return dpctl::memory::MemoryPoolRegistry::pool_count();

@@ -155,6 +155,8 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_SetPendingRatio(double) nogil
     size_t MemoryPool_GetPendingFloor() nogil
     void MemoryPool_SetPendingFloor(size_t) nogil
+    double MemoryPool_GetPendingHeadroom() nogil
+    void MemoryPool_SetPendingHeadroom(double) nogil
 
 
 class USMAllocationError(Exception):
@@ -1372,19 +1374,26 @@ def reset_peak_pool_stats():
 def _get_pending_limit():
     """_get_pending_limit()
 
-    Returns ``(ratio, floor)``: an allocation the memory pool cannot reuse in
-    queue order waits for released blocks, rather than allocating more, while
-    the bytes released while in use exceed the larger of ``floor`` and
-    ``ratio`` times the bytes in use. A negative ``ratio`` means no limit.
+    Returns ``(ratio, floor, headroom)``: an allocation the memory pool cannot
+    reuse in queue order waits for released blocks, rather than allocating
+    more, while the bytes released while in use exceed the larger of
+    ``floor`` and the smaller of ``ratio`` times the bytes in use and
+    ``headroom`` times the device memory not in use or cached by the pool. A
+    negative ``ratio`` means no limit, and a negative ``headroom`` no device
+    memory term.
     """
-    return MemoryPool_GetPendingRatio(), MemoryPool_GetPendingFloor()
+    return (
+        MemoryPool_GetPendingRatio(),
+        MemoryPool_GetPendingFloor(),
+        MemoryPool_GetPendingHeadroom(),
+    )
 
 
-def _set_pending_limit(ratio=None, floor=None):
-    """_set_pending_limit(ratio=None, floor=None)
+def _set_pending_limit(ratio=None, floor=None, headroom=None):
+    """_set_pending_limit(ratio=None, floor=None, headroom=None)
 
-    Sets the limit described by :func:`_get_pending_limit`, leaving the part
-    given as ``None`` unchanged. A negative ``ratio`` removes the limit.
+    Sets the limit described by :func:`_get_pending_limit`, leaving the parts
+    given as ``None`` unchanged.
     """
     if ratio is not None:
         MemoryPool_SetPendingRatio(float(ratio))
@@ -1392,6 +1401,8 @@ def _set_pending_limit(ratio=None, floor=None):
         if floor < 0:
             raise ValueError("floor must be non-negative")
         MemoryPool_SetPendingFloor(<size_t>floor)
+    if headroom is not None:
+        MemoryPool_SetPendingHeadroom(float(headroom))
 
 
 def _pool_count():
@@ -1450,6 +1461,8 @@ def _configure_pool_from_environment():
          lambda v: _set_pending_limit(ratio=float(v))),
         ("DPCTL_USM_POOL_PENDING_FLOOR",
          lambda v: _set_pending_limit(floor=int(v))),
+        ("DPCTL_USM_POOL_PENDING_HEADROOM",
+         lambda v: _set_pending_limit(headroom=float(v))),
     ]
     if os.environ.get("DPCTL_USM_POOL") != "0":
         settings.append(
