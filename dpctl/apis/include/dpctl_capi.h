@@ -37,6 +37,8 @@
 #endif
 #include "dpctl/_sycl_device.h"
 #include "dpctl/_sycl_device_api.h"
+#include "dpctl/_sycl_platform.h"
+#include "dpctl/_sycl_platform_api.h"
 #include "dpctl/_sycl_context.h"
 #include "dpctl/_sycl_context_api.h"
 #include "dpctl/_sycl_event.h"
@@ -63,8 +65,10 @@
  */
 static inline int import_dpctl(void)
 {
-    if (import_dpctl___sycl_device() < 0 || import_dpctl___sycl_context() < 0 ||
-        import_dpctl___sycl_event() < 0 || import_dpctl___sycl_queue() < 0 ||
+    if (import_dpctl___sycl_device() < 0 ||
+        import_dpctl___sycl_platform() < 0 ||
+        import_dpctl___sycl_context() < 0 || import_dpctl___sycl_event() < 0 ||
+        import_dpctl___sycl_queue() < 0 ||
         import_dpctl__memory___memory() < 0 ||
         import_dpctl__compiler___compiler() < 0)
     {

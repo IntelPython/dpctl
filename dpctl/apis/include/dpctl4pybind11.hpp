@@ -76,6 +76,8 @@ public:
     // dpctl type objects
     PyTypeObject *Py_SyclDeviceType_;
     PyTypeObject *PySyclDeviceType_;
+    PyTypeObject *Py_SyclPlatformType_;
+    PyTypeObject *PySyclPlatformType_;
     PyTypeObject *Py_SyclContextType_;
     PyTypeObject *PySyclContextType_;
     PyTypeObject *Py_SyclEventType_;
@@ -94,6 +96,10 @@ public:
 
     DPCTLSyclDeviceRef (*SyclDevice_GetDeviceRef_)(PySyclDeviceObject *);
     PySyclDeviceObject *(*SyclDevice_Make_)(DPCTLSyclDeviceRef);
+
+    DPCTLSyclPlatformRef (*SyclPlatform_GetPlatformRef_)(
+        PySyclPlatformObject *);
+    PySyclPlatformObject *(*SyclPlatform_Make_)(DPCTLSyclPlatformRef);
 
     DPCTLSyclContextRef (*SyclContext_GetContextRef_)(PySyclContextObject *);
     PySyclContextObject *(*SyclContext_Make_)(DPCTLSyclContextRef);
@@ -146,6 +152,10 @@ public:
     bool PySyclDevice_Check_(PyObject *obj) const
     {
         return PyObject_TypeCheck(obj, PySyclDeviceType_) != 0;
+    }
+    bool PySyclPlatform_Check_(PyObject *obj) const
+    {
+        return PyObject_TypeCheck(obj, PySyclPlatformType_) != 0;
     }
     bool PySyclContext_Check_(PyObject *obj) const
     {
@@ -243,6 +253,7 @@ private:
 
     dpctl_capi()
         : Py_SyclDeviceType_(nullptr), PySyclDeviceType_(nullptr),
+          Py_SyclPlatformType_(nullptr), PySyclPlatformType_(nullptr),
           Py_SyclContextType_(nullptr), PySyclContextType_(nullptr),
           Py_SyclEventType_(nullptr), PySyclEventType_(nullptr),
           Py_SyclQueueType_(nullptr), PySyclQueueType_(nullptr),
@@ -252,7 +263,8 @@ private:
           PySyclInputKernelBundleType_(nullptr),
           PySyclObjectKernelBundleType_(nullptr), PySyclKernelType_(nullptr),
           PySyclKernelIdType_(nullptr), SyclDevice_GetDeviceRef_(nullptr),
-          SyclDevice_Make_(nullptr), SyclContext_GetContextRef_(nullptr),
+          SyclDevice_Make_(nullptr), SyclPlatform_GetPlatformRef_(nullptr),
+          SyclPlatform_Make_(nullptr), SyclContext_GetContextRef_(nullptr),
           SyclContext_Make_(nullptr), SyclEvent_GetEventRef_(nullptr),
           SyclEvent_Make_(nullptr), SyclQueue_GetQueueRef_(nullptr),
           SyclQueue_Make_(nullptr), SyclQueue_DeferRelease_(nullptr),
@@ -282,6 +294,8 @@ private:
         // Python type objects for classes implemented by dpctl
         this->Py_SyclDeviceType_ = &Py_SyclDeviceType;
         this->PySyclDeviceType_ = &PySyclDeviceType;
+        this->Py_SyclPlatformType_ = &Py_SyclPlatformType;
+        this->PySyclPlatformType_ = &PySyclPlatformType;
         this->Py_SyclContextType_ = &Py_SyclContextType;
         this->PySyclContextType_ = &PySyclContextType;
         this->Py_SyclEventType_ = &Py_SyclEventType;
@@ -301,6 +315,10 @@ private:
         // SyclDevice API
         this->SyclDevice_GetDeviceRef_ = SyclDevice_GetDeviceRef;
         this->SyclDevice_Make_ = SyclDevice_Make;
+
+        // SyclPlatform API
+        this->SyclPlatform_GetPlatformRef_ = SyclPlatform_GetPlatformRef;
+        this->SyclPlatform_Make_ = SyclPlatform_Make;
 
         // SyclContext API
         this->SyclContext_GetContextRef_ = SyclContext_GetContextRef;
@@ -482,6 +500,41 @@ public:
     }
 
     DPCTL_TYPE_CASTER(sycl::device, _("dpctl.SyclDevice"));
+};
+
+/* This type caster associates ``sycl::platform`` C++ class with
+ * :class:`dpctl.SyclPlatform` for the purposes of generation of
+ * Python bindings by pybind11.
+ */
+template <> struct type_caster<sycl::platform>
+{
+public:
+    bool load(handle src, bool)
+    {
+        PyObject *source = src.ptr();
+        auto const &api = ::dpctl::detail::dpctl_capi::get();
+        if (api.PySyclPlatform_Check_(source)) {
+            DPCTLSyclPlatformRef PRef = api.SyclPlatform_GetPlatformRef_(
+                reinterpret_cast<PySyclPlatformObject *>(source));
+            value = std::make_unique<sycl::platform>(
+                *(reinterpret_cast<sycl::platform *>(PRef)));
+            return true;
+        }
+        else {
+            throw py::type_error(
+                "Input is of unexpected type, expected dpctl.SyclPlatform");
+        }
+    }
+
+    static handle cast(sycl::platform src, return_value_policy, handle)
+    {
+        auto const &api = ::dpctl::detail::dpctl_capi::get();
+        auto tmp = api.SyclPlatform_Make_(
+            reinterpret_cast<DPCTLSyclPlatformRef>(&src));
+        return handle(reinterpret_cast<PyObject *>(tmp));
+    }
+
+    DPCTL_TYPE_CASTER(sycl::platform, _("dpctl.SyclPlatform"));
 };
 
 /* This type caster associates ``sycl::context`` C++ class with

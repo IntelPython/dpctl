@@ -153,6 +153,16 @@ std::uint32_t get_partition_max_sub_devices(const sycl::device &d)
     return d.get_info<sycl::info::device::partition_max_sub_devices>();
 }
 
+sycl::platform get_device_platform(const sycl::device &d)
+{
+    return d.get_platform();
+}
+
+std::vector<sycl::device> get_platform_devices(const sycl::platform &p)
+{
+    return p.get_devices();
+}
+
 PYBIND11_MODULE(_use_queue_device, m, py::mod_gil_not_used())
 {
     m.def(
@@ -185,4 +195,8 @@ PYBIND11_MODULE(_use_queue_device, m, py::mod_gil_not_used())
     m.def("offloaded_bfloat16_scale", &offloaded_bfloat16_scale,
           "Compute offloaded scaling of a NumPy array of float32 by a "
           "bfloat16 factor");
+    m.def("get_device_platform", &get_device_platform,
+          "Gets the platform of given dpctl.SyclDevice");
+    m.def("get_platform_devices", &get_platform_devices,
+          "Gets the devices of given dpctl.SyclPlatform");
 }

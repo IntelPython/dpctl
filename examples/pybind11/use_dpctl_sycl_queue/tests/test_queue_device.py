@@ -108,3 +108,24 @@ def test_offloaded_bfloat16_scale():
     Y = uqd.offloaded_bfloat16_scale(execution_queue, X, factor)
 
     assert np.array_equal(Y, X * np.float32(factor))
+
+
+def test_get_device_platform():
+    d = dpctl.SyclDevice()
+    p = uqd.get_device_platform(d)
+    assert type(p) is dpctl.SyclPlatform
+    assert p == d.sycl_platform
+
+
+def test_get_platform_devices():
+    p = dpctl.SyclDevice().sycl_platform
+    devs = uqd.get_platform_devices(p)
+    assert type(devs) is list
+    assert all(type(d) is dpctl.SyclDevice for d in devs)
+    assert devs == list(p.get_devices())
+
+
+def test_platform_caster_rejects_other_types():
+    d = dpctl.SyclDevice()
+    with pytest.raises(TypeError):
+        uqd.get_platform_devices(d)
