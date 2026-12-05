@@ -17,6 +17,7 @@
 # coding: utf-8
 
 import numpy as np
+import pytest
 import use_queue_device as uqd
 
 import dpctl
@@ -71,3 +72,24 @@ def test_get_partition_max_sub_devices():
     assert type(mt) is int
     assert mt >= 0
     assert mt <= d.max_compute_units
+
+
+def test_get_device_platform():
+    d = dpctl.SyclDevice()
+    p = uqd.get_device_platform(d)
+    assert type(p) is dpctl.SyclPlatform
+    assert p == d.sycl_platform
+
+
+def test_get_platform_devices():
+    p = dpctl.SyclDevice().sycl_platform
+    devs = uqd.get_platform_devices(p)
+    assert type(devs) is list
+    assert all(type(d) is dpctl.SyclDevice for d in devs)
+    assert devs == list(p.get_devices())
+
+
+def test_platform_caster_rejects_other_types():
+    d = dpctl.SyclDevice()
+    with pytest.raises(TypeError):
+        uqd.get_platform_devices(d)

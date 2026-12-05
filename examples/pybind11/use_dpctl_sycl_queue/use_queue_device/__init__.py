@@ -19,8 +19,10 @@
 from ._use_queue_device import (
     get_device_global_mem_size,
     get_device_local_mem_size,
+    get_device_platform,
     get_max_compute_units,
     get_partition_max_sub_devices,
+    get_platform_devices,
     get_sub_group_sizes,
     offloaded_array_mod,
 )
@@ -32,6 +34,8 @@ __all__ = [
     "offloaded_array_mod",
     "get_sub_group_sizes",
     "get_partition_max_sub_devices",
+    "get_device_platform",
+    "get_platform_devices",
 ]
 
 __doc__ = """
@@ -39,7 +43,8 @@ Example pybind11 extension demonstrating binding of dpctl entities to
 SYCL entities.
 
 dpctl provides type casters that bind ``sycl::queue`` to `dpctl.SyclQueue`,
-``sycl::device`` to `dpctl.SyclDevice`, etc.
+``sycl::device`` to `dpctl.SyclDevice`, ``sycl::platform`` to
+`dpctl.SyclPlatform`, etc.
 
 Use of these type casters simplifies writing of Python extensions and compile
 then using SYCL C++ compilers, such as Intel(R) oneAPI DPC++ compiler.

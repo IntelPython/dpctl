@@ -375,3 +375,44 @@ def test_platform_get_composite_devices():
                 assert all(d in devices for d in component_devices)
     else:
         pytest.skip("No platforms available")
+
+
+def _get_capi_fn(mod, name, signature, restype, argtype):
+    import ctypes
+
+    cap = mod.__pyx_capi__[name]
+    cap_ptr_fn = ctypes.pythonapi.PyCapsule_GetPointer
+    cap_ptr_fn.restype = ctypes.c_void_p
+    cap_ptr_fn.argtypes = [ctypes.py_object, ctypes.c_char_p]
+    fn_ptr = cap_ptr_fn(cap, signature)
+    return ctypes.PYFUNCTYPE(restype, argtype)(fn_ptr)
+
+
+def test_cpython_api_SyclPlatform_GetPlatformRef_and_Make():
+    import ctypes
+
+    if not has_sycl_platforms():
+        pytest.skip("No SYCL platforms available")
+    p = dpctl.get_platforms()[0]
+    mod = sys.modules[p.__class__.__module__]
+    get_ref_fn = _get_capi_fn(
+        mod,
+        "SyclPlatform_GetPlatformRef",
+        b"DPCTLSyclPlatformRef (struct PySyclPlatformObject *)",
+        ctypes.c_void_p,
+        ctypes.py_object,
+    )
+    make_fn = _get_capi_fn(
+        mod,
+        "SyclPlatform_Make",
+        b"struct PySyclPlatformObject *(DPCTLSyclPlatformRef)",
+        ctypes.py_object,
+        ctypes.c_void_p,
+    )
+
+    p_ref = get_ref_fn(p)
+    assert p_ref
+    p2 = make_fn(p_ref)
+    assert type(p2) is dpctl.SyclPlatform
+    assert p2 == p
+    assert get_ref_fn(p2) != p_ref
