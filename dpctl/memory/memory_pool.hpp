@@ -96,7 +96,7 @@ public:
     MemoryPool(const sycl::context &ctx,
                const sycl::device &dev,
                sycl::usm::alloc kind)
-        : ctx_(ctx), dev_(dev), kind_(kind)
+        : ctx_(ctx), dev_(dev), kind_(kind), device_memory_(device_memory(dev))
     {
     }
 
@@ -199,6 +199,17 @@ private:
     sycl::context ctx_;
     sycl::device dev_;
     sycl::usm::alloc kind_;
+    // global memory of the device, or 0 if unknown
+    std::size_t device_memory_;
+
+    static std::size_t device_memory(const sycl::device &dev) noexcept
+    {
+        try {
+            return dev.get_info<sycl::info::device::global_mem_size>();
+        } catch (...) {
+            return 0;
+        }
+    }
 
     std::mutex mutex_;
     // free blocks owned by no queue

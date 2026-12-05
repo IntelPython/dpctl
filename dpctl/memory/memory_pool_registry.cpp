@@ -92,6 +92,7 @@ struct RegistryState
         std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_ratio{2.0};
     std::atomic<std::size_t> pending_floor{std::size_t(256) << 20};
+    std::atomic<double> pending_headroom{0.5};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
@@ -265,6 +266,16 @@ std::size_t MemoryPoolRegistry::get_pending_floor() noexcept
 void MemoryPoolRegistry::set_pending_floor(std::size_t nbytes) noexcept
 {
     get_state().pending_floor.store(nbytes);
+}
+
+double MemoryPoolRegistry::get_pending_headroom() noexcept
+{
+    return get_state().pending_headroom.load();
+}
+
+void MemoryPoolRegistry::set_pending_headroom(double fraction) noexcept
+{
+    get_state().pending_headroom.store(fraction);
 }
 
 MemoryPoolStats MemoryPoolRegistry::total_stats() noexcept

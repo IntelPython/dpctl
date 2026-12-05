@@ -82,13 +82,17 @@ public:
 
     /*! @brief An allocation that a pool cannot reuse in queue order waits
      * for released blocks rather than allocate more while the bytes released
-     * while in use exceed the larger of `floor` and `ratio` times the bytes
-     * in use. A negative ratio disables the limit.
+     * while in use exceed the larger of `floor` and the smaller of `ratio`
+     * times the bytes in use and `headroom` times the device memory not in
+     * use or cached by the pool. A negative ratio disables the limit, and a
+     * negative headroom its device memory term.
      */
     static double get_pending_ratio() noexcept;
     static void set_pending_ratio(double ratio) noexcept;
     static std::size_t get_pending_floor() noexcept;
     static void set_pending_floor(std::size_t nbytes) noexcept;
+    static double get_pending_headroom() noexcept;
+    static void set_pending_headroom(double fraction) noexcept;
 
     /*! @brief The totals over all pools, including those dropped */
     static MemoryPoolStats total_stats() noexcept;
