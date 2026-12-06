@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <list>
 #include <map>
@@ -91,6 +92,8 @@ public:
         std::vector<sycl::queue> queues{};
         // the owner of the block while it is in use
         std::weak_ptr<void> self{};
+        // when the block became free, by the pool's count of frees
+        std::uint64_t freed_at = 0;
     };
 
     MemoryPool(const sycl::context &ctx,
@@ -163,6 +166,19 @@ public:
     Block *allocate_after_released(std::size_t nbytes,
                                    const sycl::queue *q) noexcept;
 
+    /*! @brief Frees whole cached USM allocations, oldest first, until about
+     * `nbytes` are freed. Those owned by a queue are fenced instead, and freed
+     * by a later call. Returns the bytes freed.
+     */
+    std::size_t release_cached(std::size_t nbytes) noexcept;
+
+    /*! @brief Bytes in the USM allocations the pool holds */
+    std::size_t reserved_bytes() noexcept;
+
+    const sycl::device &device() const noexcept { return dev_; }
+    sycl::usm::alloc kind() const noexcept { return kind_; }
+    std::size_t device_memory() const noexcept { return device_memory_; }
+
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;
 
@@ -189,6 +205,10 @@ private:
         FreeBlocks large;
 
         FreeBlocks &of(bool is_small) { return is_small ? small : large; }
+        const FreeBlocks &of(bool is_small) const
+        {
+            return is_small ? small : large;
+        }
         bool empty() const { return small.empty() && large.empty(); }
     };
     struct OwnedFreeLists
@@ -230,6 +250,7 @@ private:
     FreeLists free_;
     // free blocks of each owning queue, dropped once empty
     std::list<OwnedFreeLists> owned_free_;
+    std::uint64_t free_count_ = 0;
     // released blocks waiting for their uses to complete, oldest first
     std::vector<Block *> released_;
     // the first block of each USM allocation, by its address

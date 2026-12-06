@@ -61,6 +61,15 @@ public:
     static std::shared_ptr<void> owner_at(const sycl::context &ctx,
                                           const void *ptr) noexcept;
 
+    /*! @brief Before `pool` allocates `nbytes` more, frees cached memory of
+     * its device, oldest first, if its pools would then hold more than the
+     * garbage collection threshold times the device memory. A threshold not
+     * in (0, 1) disables this.
+     */
+    static void collect_garbage(MemoryPool &pool, std::size_t nbytes) noexcept;
+    static double get_gc_threshold() noexcept;
+    static void set_gc_threshold(double fraction) noexcept;
+
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;
 

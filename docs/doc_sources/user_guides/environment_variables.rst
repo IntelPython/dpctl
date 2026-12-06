@@ -35,8 +35,25 @@ neither split nor used for smaller allocations, as set by
 :py:func:`dpctl.memory.set_max_split_size`. It must be larger than 1 MiB. Unset by default,
 meaning no limit.
 
-Both take a whole number of bytes. An invalid value is ignored with a ``RuntimeWarning`` when
-:py:mod:`dpctl.memory` is imported.
+Variables ``DPCTL_USM_POOL_PENDING_RATIO``, ``DPCTL_USM_POOL_PENDING_FLOOR`` and ``DPCTL_USM_POOL_PENDING_HEADROOM``
+----------------------------------------------------------------------------------------------------------------
+
+An allocation the :ref:`memory pool <dpctl_memory_pool>` cannot reuse in queue order waits for
+released blocks, rather than allocating more, while the bytes released while offloaded work may
+still use them exceed the larger of the floor and the smaller of the ratio times the bytes in use
+and the headroom times the device memory neither in use nor cached. The defaults are a ratio of
+2, a floor of 128 MiB on CPU devices and 512 MiB on others, and a headroom of 0.5. A negative
+ratio disables the limit, and a negative headroom its device memory term.
+
+Variable ``DPCTL_USM_POOL_GC_THRESHOLD``
+----------------------------------------
+
+The fraction of a device's memory above which the :ref:`memory pool <dpctl_memory_pool>` frees
+cached USM allocations of the device, oldest first, before allocating more. The default is 0.9,
+and a value not between 0 and 1 disables it.
+
+The cache limit, maximal split size and floor take a whole number of bytes, the others a number.
+An invalid value is ignored with a ``RuntimeWarning`` when :py:mod:`dpctl.memory` is imported.
 
 Variable ``ONEAPI_DEVICE_SELECTOR``
 -----------------------------------

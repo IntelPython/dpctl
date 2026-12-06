@@ -200,6 +200,8 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
 
     const std::size_t alloc_size =
         small ? small_allocation_size : round_up(size, large_allocation_step);
+    // frees cached memory of the device first if it holds too much
+    MemoryPoolRegistry::collect_garbage(*this, alloc_size);
     char *ptr = sycl_malloc(alloc_size);
     if (ptr) {
         block = new (std::nothrow)
@@ -569,6 +571,65 @@ void MemoryPool::remove_reserved(std::size_t nbytes)
     MemoryPoolRegistry::remove_reserved(nbytes);
 }
 
+std::size_t MemoryPool::reserved_bytes() noexcept
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return stats_.reserved_bytes;
+}
+
+std::size_t MemoryPool::release_cached(std::size_t nbytes) noexcept
+{
+    std::vector<void *> to_free;
+    std::size_t freed = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        try {
+            std::vector<Block *> whole;
+            auto collect = [&whole](const FreeLists &lists) {
+                for (bool is_small : {true, false}) {
+                    for (Block *block : lists.of(is_small)) {
+                        if (!block->prev && !block->next) {
+                            whole.push_back(block);
+                        }
+                    }
+                }
+            };
+            collect(free_);
+            for (const OwnedFreeLists &owned : owned_free_) {
+                collect(owned.lists);
+            }
+            std::sort(whole.begin(), whole.end(),
+                      [](const Block *a, const Block *b) {
+                          return a->freed_at < b->freed_at;
+                      });
+            for (Block *block : whole) {
+                if (freed >= nbytes) {
+                    break;
+                }
+                if (block->owner) {
+                    // work on its owner may still use it
+                    std::vector<Block *> one{block};
+                    fence(*block->owner, one, nullptr);
+                    continue;
+                }
+                erase_free(block);
+                remove_cached(block->size);
+                remove_reserved(block->size);
+                allocations_.erase(block->ptr);
+                freed += block->size;
+                add_to_free(to_free, block->ptr, ctx_);
+                delete block;
+            }
+        } catch (...) {
+        }
+        drop_empty_owned_lists();
+    }
+    for (void *ptr : to_free) {
+        sycl_free(ptr);
+    }
+    return freed;
+}
+
 bool MemoryPool::unused() noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -628,6 +689,7 @@ void *MemoryPool::make_free(Block *block)
             return nullptr;
         }
     }
+    block->freed_at = ++free_count_;
     try {
         insert_free(block);
     } catch (...) {
@@ -855,6 +917,7 @@ void MemoryPool::split(Block *block, std::size_t size)
     }
     try {
         rest->owner = block->owner;
+        rest->freed_at = ++free_count_;
         insert_free(rest);
     } catch (...) {
         delete rest;

@@ -785,6 +785,31 @@ def test_pending_limit_validation(pending_limit):
     assert _get_pending_limit()[1] is None
 
 
+@pytest.fixture
+def gc_threshold():
+    """Restores the garbage collection threshold after the test."""
+    from dpctl.memory._memory import _get_gc_threshold, _set_gc_threshold
+
+    fraction = _get_gc_threshold()
+    yield _set_gc_threshold
+    _set_gc_threshold(fraction)
+
+
+def test_gc_threshold_frees_oldest_cached(queue, caching, gc_threshold):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    old = dpm.MemoryUSMDevice(n, queue=queue)
+    del old
+    keep = dpm.MemoryUSMDevice(2 * n, queue=queue)
+    del keep
+    cached = dpm.get_pool_stats()["cached_bytes"]
+    gc_threshold(1e-9)
+    m = dpm.MemoryUSMDevice(3 * n, queue=queue)
+    # both cached allocations were freed, oldest first, before allocating
+    assert dpm.get_pool_stats()["cached_bytes"] <= cached - 3 * n
+    assert m.nbytes == 3 * n
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)
@@ -1064,6 +1089,28 @@ def test_pending_limit_environment_variables(env, expected):
                  if issubclass(w.category, RuntimeWarning)
                  and "DPCTL_USM_POOL" in str(w.message)]
         print(dpm._memory._get_pending_limit(), names)
+        """,
+        env=env,
+    )
+    assert out == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [("0.75", "0.75 []"), ("most", "0.9 ['DPCTL_USM_POOL_GC_THRESHOLD']")],
+)
+def test_gc_threshold_environment_variable(value, expected):
+    env = dict(os.environ, DPCTL_USM_POOL_GC_THRESHOLD=value)
+    out = _run_python(
+        """
+        import warnings
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            import dpctl.memory as dpm
+        names = [str(w.message).split("=")[0].split()[-1] for w in caught
+                 if issubclass(w.category, RuntimeWarning)
+                 and "DPCTL_USM_POOL" in str(w.message)]
+        print(dpm._memory._get_gc_threshold(), names)
         """,
         env=env,
     )
