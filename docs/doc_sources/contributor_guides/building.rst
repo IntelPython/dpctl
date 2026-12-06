@@ -116,6 +116,7 @@ To build and install, run:
 
         .. code-block:: bat
 
+            set CMAKE_GENERATOR=Ninja
             set CC=icx
             set CXX=icx
             python -m pip install --no-build-isolation .
