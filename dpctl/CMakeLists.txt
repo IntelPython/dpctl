@@ -1,6 +1,3 @@
-# -t is to only Cythonize sources with timestamps newer than existing CXX files (if present)
-# -w is to set working directory (and correctly set __pyx_f[] array of filenames)
-set(CYTHON_ARGS -t -w "${CMAKE_SOURCE_DIR}")
 find_package(Cython MODULE REQUIRED VERSION 3.1)
 include(UseCython)
 
