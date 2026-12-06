@@ -933,14 +933,20 @@ void MemoryPool::split(Block *block, std::size_t size)
 
 char *MemoryPool::sycl_malloc(std::size_t nbytes) noexcept
 {
+    // aligned so that blocks are, as SYCL implementations differ in the
+    // alignment of plain allocations
+    constexpr std::size_t align = block_granularity;
     try {
         switch (kind_) {
         case sycl::usm::alloc::host:
-            return static_cast<char *>(sycl::malloc_host(nbytes, ctx_));
+            return static_cast<char *>(
+                sycl::aligned_alloc_host(align, nbytes, ctx_));
         case sycl::usm::alloc::device:
-            return static_cast<char *>(sycl::malloc_device(nbytes, dev_, ctx_));
+            return static_cast<char *>(
+                sycl::aligned_alloc_device(align, nbytes, dev_, ctx_));
         case sycl::usm::alloc::shared:
-            return static_cast<char *>(sycl::malloc_shared(nbytes, dev_, ctx_));
+            return static_cast<char *>(
+                sycl::aligned_alloc_shared(align, nbytes, dev_, ctx_));
         default:
             return nullptr;
         }

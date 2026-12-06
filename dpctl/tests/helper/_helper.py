@@ -129,3 +129,21 @@ def skip_if_usm_unsupported(mem_cls, syclobj=None):
         raise TypeError(f"Expected a USM memory class, got {mem_cls}")
     if not getattr(dev, f"has_aspect_{aspect}"):
         pytest.skip(f"{mem_cls.__name__} is not supported on {dev.name}")
+
+
+def skip_if_usm_types_not_reported(q=None):
+    """Skip the test unless the device reports the type of a USM allocation.
+
+    AdaptiveCpp's OpenMP backend allocates plain host memory, and reports
+    every allocation as USM-host.
+    """
+    import dpctl.memory as dpm
+
+    if not is_adaptivecpp():
+        return
+    try:
+        m = dpm.MemoryUSMDevice(8, queue=q)
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclQueueCreationError):
+        pytest.skip("No SYCL device available")
+    if m.get_usm_type() != "device":
+        pytest.skip("Device does not report distinct USM allocation types")
