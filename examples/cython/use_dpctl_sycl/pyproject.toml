@@ -20,8 +20,7 @@ requires = [
   "scikit-build-core>=0.11",
   "cython>=3.1",
   "cython-cmake>=0.2",
-  "dpctl",
-  "numpy"
+  "dpctl"
 ]
 
 [project]
