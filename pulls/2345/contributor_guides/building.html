@@ -16,7 +16,7 @@
         <link rel="prefetch" href="../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
-        <title>Building from the Source - Data Parallel Control (dpctl) 0.24.0.dev134 documentation</title>
+        <title>Building from the Source - Data Parallel Control (dpctl) 0.24.0.dev1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -174,7 +174,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev134 documentation</div></a>
+      <a href="../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -198,7 +198,7 @@
     <img class="sidebar-logo" src="../_static/dpctl.svg" alt="Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev134 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -790,11 +790,11 @@ use <code class="docutils literal notranslate"><span class="pre">croot</span></c
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cython</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cython-cmake</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">numpy</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cmake</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">scikit-build-core</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">setuptools-scm</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ninja</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">numpy</span></code> (runtime dependency)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">gtest</span></code> (optional to run C API tests)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">gmock</span></code> (optional to run C API tests)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pytest</span></code> (optional to run Python API tests)</p></li>
@@ -811,7 +811,8 @@ Linux</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="win" for="sd-tab-item-1">
 Windows</label><div class="sd-tab-content docutils">
-<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span><span class="k">set</span> <span class="nv">CC</span><span class="p">=</span>icx
+<div class="highlight-bat notranslate"><div class="highlight"><pre><span></span><span class="k">set</span> <span class="nv">CMAKE_GENERATOR</span><span class="p">=</span>Ninja
+<span class="k">set</span> <span class="nv">CC</span><span class="p">=</span>icx
 <span class="k">set</span> <span class="nv">CXX</span><span class="p">=</span>icx
 python -m pip install --no-build-isolation .
 </pre></div>
@@ -1077,7 +1078,7 @@ make<span class="w"> </span><span class="nv">V</span><span class="o">=</span><sp
       
     </aside>
   </div>
-</div><script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js?v=d0992534"></script>
+</div><script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js?v=66290d53"></script>
     <script src="../_static/doctools.js?v=888ff710"></script>
     <script src="../_static/sphinx_highlight.js?v=4825356b"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

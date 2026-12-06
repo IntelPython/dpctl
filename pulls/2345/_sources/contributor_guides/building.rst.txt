@@ -90,11 +90,11 @@ To build with ``scikit-build-core``, install the following Python packages:
 
 - ``cython``
 - ``cython-cmake``
-- ``numpy``
 - ``cmake``
 - ``scikit-build-core``
 - ``setuptools-scm``
 - ``ninja``
+- ``numpy`` (runtime dependency)
 - ``gtest`` (optional to run C API tests)
 - ``gmock`` (optional to run C API tests)
 - ``pytest`` (optional to run Python API tests)
@@ -115,6 +115,7 @@ To build and install, run:
 
         .. code-block:: bat
 
+            set CMAKE_GENERATOR=Ninja
             set CC=icx
             set CXX=icx
             python -m pip install --no-build-isolation .
