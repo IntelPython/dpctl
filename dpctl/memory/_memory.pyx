@@ -1380,11 +1380,13 @@ def _get_pending_limit():
     ``floor`` and the smaller of ``ratio`` times the bytes in use and
     ``headroom`` times the device memory not in use or cached by the pool. A
     negative ``ratio`` means no limit, and a negative ``headroom`` no device
-    memory term.
+    memory term. ``floor`` is ``None`` while each device uses its default,
+    128 MiB for CPU devices and 512 MiB for others.
     """
+    cdef size_t floor = MemoryPool_GetPendingFloor()
     return (
         MemoryPool_GetPendingRatio(),
-        MemoryPool_GetPendingFloor(),
+        None if floor == SIZE_MAX else floor,
         MemoryPool_GetPendingHeadroom(),
     )
 
@@ -1393,14 +1395,13 @@ def _set_pending_limit(ratio=None, floor=None, headroom=None):
     """_set_pending_limit(ratio=None, floor=None, headroom=None)
 
     Sets the limit described by :func:`_get_pending_limit`, leaving the parts
-    given as ``None`` unchanged.
+    given as ``None`` unchanged. A negative ``floor`` restores the default of
+    each device.
     """
     if ratio is not None:
         MemoryPool_SetPendingRatio(float(ratio))
     if floor is not None:
-        if floor < 0:
-            raise ValueError("floor must be non-negative")
-        MemoryPool_SetPendingFloor(<size_t>floor)
+        MemoryPool_SetPendingFloor(SIZE_MAX if floor < 0 else <size_t>floor)
     if headroom is not None:
         MemoryPool_SetPendingHeadroom(float(headroom))
 

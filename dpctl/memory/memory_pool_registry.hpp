@@ -85,7 +85,8 @@ public:
      * while in use exceed the larger of `floor` and the smaller of `ratio`
      * times the bytes in use and `headroom` times the device memory not in
      * use or cached by the pool. A negative ratio disables the limit, and a
-     * negative headroom its device memory term.
+     * negative headroom its device memory term. A floor of `SIZE_MAX` means
+     * the default of each device, see `MemoryPool::pending_floor`.
      */
     static double get_pending_ratio() noexcept;
     static void set_pending_ratio(double ratio) noexcept;

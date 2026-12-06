@@ -96,7 +96,8 @@ public:
     MemoryPool(const sycl::context &ctx,
                const sycl::device &dev,
                sycl::usm::alloc kind)
-        : ctx_(ctx), dev_(dev), kind_(kind), device_memory_(device_memory(dev))
+        : ctx_(ctx), dev_(dev), kind_(kind), device_memory_(device_memory(dev)),
+          is_cpu_(is_cpu(dev))
     {
     }
 
@@ -201,6 +202,19 @@ private:
     sycl::usm::alloc kind_;
     // global memory of the device, or 0 if unknown
     std::size_t device_memory_;
+    bool is_cpu_;
+
+    static bool is_cpu(const sycl::device &dev) noexcept
+    {
+        try {
+            return dev.is_cpu();
+        } catch (...) {
+            return false;
+        }
+    }
+
+    /*! @brief The pending floor set, or else the default for the device */
+    std::size_t pending_floor() const noexcept;
 
     static std::size_t device_memory(const sycl::device &dev) noexcept
     {
