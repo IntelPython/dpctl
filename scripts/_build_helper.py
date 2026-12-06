@@ -15,6 +15,7 @@
 # limitations under the License.
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -147,7 +148,10 @@ def build_and_install(
         cmd.append(f"--config-settings=cmake.build-type={build_type}")
     cmake_args = [arg for arg in cmake_args if arg]
     if cmake_args:
-        cmd.append(f"--config-settings=cmake.args={';'.join(cmake_args)}")
+        # cmake.args is split on ";", which breaks CMake lists
+        env["CMAKE_ARGS"] = " ".join(
+            filter(None, [env.get("CMAKE_ARGS", ""), shlex.join(cmake_args)])
+        )
     if cmake_executable:
         env["CMAKE_EXECUTABLE"] = cmake_executable
     if generator:
