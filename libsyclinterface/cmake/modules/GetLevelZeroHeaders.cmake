@@ -27,7 +27,7 @@
 function(get_level_zero_headers)
     set(LZ_DIR "${CMAKE_CURRENT_BINARY_DIR}/level-zero")
 
-    if(EXISTS ${LZ_DIR})
+    if(EXISTS "${LZ_DIR}/.git")
       # Update the checkout
         execute_process(
             COMMAND ${GIT_EXECUTABLE} fetch
@@ -44,6 +44,9 @@ function(get_level_zero_headers)
             )
         endif()
     else()
+        # remove level-zero directory if it exists
+        file(REMOVE_RECURSE "${LZ_DIR}")
+
         # Clone the Level Zero git repo
         execute_process(
             COMMAND ${GIT_EXECUTABLE} clone https://github.com/oneapi-src/level-zero.git
