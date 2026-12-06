@@ -1,0 +1,6 @@
+dpctl.memory.MemoryUSMShared.record\_queue
+==========================================
+
+.. currentmodule:: dpctl.memory
+
+.. automethod:: MemoryUSMShared.record_queue

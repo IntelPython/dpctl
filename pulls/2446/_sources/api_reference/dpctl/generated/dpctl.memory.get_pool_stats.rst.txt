@@ -1,0 +1,6 @@
+﻿dpctl.memory.get\_pool\_stats
+=============================
+
+.. currentmodule:: dpctl.memory
+
+.. autofunction:: get_pool_stats

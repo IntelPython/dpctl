@@ -1,0 +1,6 @@
+﻿dpctl.memory.reset\_peak\_pool\_stats
+=====================================
+
+.. currentmodule:: dpctl.memory
+
+.. autofunction:: reset_peak_pool_stats

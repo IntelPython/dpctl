@@ -1,0 +1,6 @@
+﻿dpctl.get\_device\_cached\_queue
+================================
+
+.. currentmodule:: dpctl
+
+.. autofunction:: get_device_cached_queue

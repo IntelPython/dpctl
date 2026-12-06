@@ -1,0 +1,6 @@
+dpctl.memory.MemoryUSMDevice.record\_queue
+==========================================
+
+.. currentmodule:: dpctl.memory
+
+.. automethod:: MemoryUSMDevice.record_queue

@@ -1,0 +1,6 @@
+﻿dpctl.memory.get\_max\_split\_size
+==================================
+
+.. currentmodule:: dpctl.memory
+
+.. autofunction:: get_max_split_size

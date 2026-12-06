@@ -1,0 +1,6 @@
+dpctl.memory.MemoryUSMHost.record\_queue
+========================================
+
+.. currentmodule:: dpctl.memory
+
+.. automethod:: MemoryUSMHost.record_queue

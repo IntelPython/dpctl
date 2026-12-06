@@ -1,0 +1,6 @@
+dpctl.memory.MemoryIPCDevice.record\_queue
+==========================================
+
+.. currentmodule:: dpctl.memory
+
+.. automethod:: MemoryIPCDevice.record_queue

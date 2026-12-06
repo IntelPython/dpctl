@@ -1,0 +1,6 @@
+﻿dpctl.memory.empty\_cache
+=========================
+
+.. currentmodule:: dpctl.memory
+
+.. autofunction:: empty_cache

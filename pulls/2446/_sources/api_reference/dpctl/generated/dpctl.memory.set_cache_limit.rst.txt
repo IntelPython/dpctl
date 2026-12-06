@@ -1,0 +1,6 @@
+﻿dpctl.memory.set\_cache\_limit
+==============================
+
+.. currentmodule:: dpctl.memory
+
+.. autofunction:: set_cache_limit
