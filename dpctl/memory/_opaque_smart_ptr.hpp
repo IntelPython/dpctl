@@ -377,6 +377,16 @@ void MemoryPool_SetPendingHeadroom(double fraction) noexcept
     dpctl::memory::MemoryPoolRegistry::set_pending_headroom(fraction);
 }
 
+double MemoryPool_GetGcThreshold() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_gc_threshold();
+}
+
+void MemoryPool_SetGcThreshold(double fraction) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_gc_threshold(fraction);
+}
+
 std::size_t MemoryPool_Count() noexcept
 {
     return dpctl::memory::MemoryPoolRegistry::pool_count();

@@ -95,6 +95,7 @@ struct RegistryState
     std::atomic<std::size_t> pending_floor{
         std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_headroom{0.5};
+    std::atomic<double> gc_threshold{0.9};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
@@ -205,6 +206,58 @@ std::shared_ptr<void> MemoryPoolRegistry::owner_at(const sycl::context &ctx,
         }
     }
     return nullptr;
+}
+
+double MemoryPoolRegistry::get_gc_threshold() noexcept
+{
+    return get_state().gc_threshold.load();
+}
+
+void MemoryPoolRegistry::set_gc_threshold(double fraction) noexcept
+{
+    get_state().gc_threshold.store(fraction);
+}
+
+void MemoryPoolRegistry::collect_garbage(MemoryPool &pool,
+                                         std::size_t nbytes) noexcept
+{
+    const double threshold = get_state().gc_threshold.load();
+    if (!(threshold > 0 && threshold < 1) || pool.device_memory() == 0 ||
+        pool.kind() == sycl::usm::alloc::host)
+    {
+        return;
+    }
+    auto &state = get_state();
+    // the device and shared pools of the device, in any context
+    std::vector<std::shared_ptr<MemoryPool>> pools;
+    try {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        for (auto &entry : state.pools) {
+            if (entry.first.kind != sycl::usm::alloc::host &&
+                entry.first.dev == pool.device())
+            {
+                pools.push_back(entry.second);
+            }
+        }
+    } catch (...) {
+        return;
+    }
+    std::size_t held = nbytes;
+    for (const auto &p : pools) {
+        held += p->reserved_bytes();
+    }
+    const double limit = threshold * static_cast<double>(pool.device_memory());
+    if (static_cast<double>(held) <= limit) {
+        return;
+    }
+    std::size_t excess = held - static_cast<std::size_t>(limit);
+    for (const auto &p : pools) {
+        const std::size_t freed = p->release_cached(excess);
+        if (freed >= excess) {
+            break;
+        }
+        excess -= freed;
+    }
 }
 
 std::size_t MemoryPoolRegistry::pool_count() noexcept

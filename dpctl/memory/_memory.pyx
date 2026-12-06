@@ -157,6 +157,8 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_SetPendingFloor(size_t) nogil
     double MemoryPool_GetPendingHeadroom() nogil
     void MemoryPool_SetPendingHeadroom(double) nogil
+    double MemoryPool_GetGcThreshold() nogil
+    void MemoryPool_SetGcThreshold(double) nogil
 
 
 class USMAllocationError(Exception):
@@ -1406,6 +1408,24 @@ def _set_pending_limit(ratio=None, floor=None, headroom=None):
         MemoryPool_SetPendingHeadroom(float(headroom))
 
 
+def _get_gc_threshold():
+    """_get_gc_threshold()
+
+    Returns the fraction of a device's memory above which the memory pool
+    frees cached memory of the device, oldest first, before allocating more.
+    A value not in (0, 1) means it does not.
+    """
+    return MemoryPool_GetGcThreshold()
+
+
+def _set_gc_threshold(fraction):
+    """_set_gc_threshold(fraction)
+
+    Sets the fraction described by :func:`_get_gc_threshold`.
+    """
+    MemoryPool_SetGcThreshold(float(fraction))
+
+
 def _pool_count():
     """_pool_count()
 
@@ -1464,6 +1484,8 @@ def _configure_pool_from_environment():
          lambda v: _set_pending_limit(floor=int(v))),
         ("DPCTL_USM_POOL_PENDING_HEADROOM",
          lambda v: _set_pending_limit(headroom=float(v))),
+        ("DPCTL_USM_POOL_GC_THRESHOLD",
+         lambda v: _set_gc_threshold(float(v))),
     ]
     if os.environ.get("DPCTL_USM_POOL") != "0":
         settings.append(
