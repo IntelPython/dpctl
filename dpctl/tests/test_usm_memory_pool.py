@@ -37,6 +37,8 @@ from dpctl.memory._memory import (
     _set_pending_limit,
 )
 
+from .helper import skip_if_usm_types_not_reported
+
 _MEMORY_CLASSES = [dpm.MemoryUSMDevice, dpm.MemoryUSMShared, dpm.MemoryUSMHost]
 
 # sizes not used elsewhere, so that no other block of the same size is
@@ -133,6 +135,7 @@ def test_small_blocks_share_allocations(cls, queue, caching):
 
 
 def test_block_is_not_shared_across_usm_kinds(queue, caching):
+    skip_if_usm_types_not_reported(queue)
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     ptr = m._pointer
     del m
@@ -811,6 +814,8 @@ def test_gc_threshold_frees_oldest_cached(queue, caching, gc_threshold):
 
 
 def test_pooled_memory_is_not_held(queue, caching):
+    # the view checks that the pointer is reported as USM-device
+    skip_if_usm_types_not_reported(queue)
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     view = dpm.MemoryUSMDevice(m)
     assert _is_pooled(m) and _is_pooled(view)
