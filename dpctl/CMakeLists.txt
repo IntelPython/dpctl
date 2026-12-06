@@ -1,3 +1,6 @@
+if(CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
+    list(APPEND CYTHON_ARGS --gdb --line-directives)
+endif()
 find_package(Cython MODULE REQUIRED VERSION 3.1)
 include(UseCython)
 
