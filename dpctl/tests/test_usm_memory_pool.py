@@ -1024,7 +1024,7 @@ def test_pool_environment_variables(env, expected):
                 "DPCTL_USM_POOL_PENDING_FLOOR": "-1",
                 "DPCTL_USM_POOL_PENDING_HEADROOM": "most",
             },
-            "(2.0, 268435456, 0.5) ['DPCTL_USM_POOL_PENDING_RATIO', "
+            "(2.0, 536870912, 0.5) ['DPCTL_USM_POOL_PENDING_RATIO', "
             "'DPCTL_USM_POOL_PENDING_FLOOR', "
             "'DPCTL_USM_POOL_PENDING_HEADROOM']",
         ),
