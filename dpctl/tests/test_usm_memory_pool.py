@@ -684,7 +684,9 @@ def pending_limit():
     """Restores the pending limit after the test."""
     ratio, floor, headroom = _get_pending_limit()
     yield
-    _set_pending_limit(ratio=ratio, floor=floor, headroom=headroom)
+    _set_pending_limit(
+        ratio=ratio, floor=-1 if floor is None else floor, headroom=headroom
+    )
 
 
 def _pending_block(queue, cls=dpm.MemoryUSMDevice, count=8):
@@ -755,13 +757,32 @@ def test_pending_limit_headroom(queue, caching, pending_limit):
     gate.wait()
 
 
+def test_pending_floor_default_depends_on_device(queue, caching, pending_limit):
+    # 128 MiB for CPU devices, 512 MiB for others
+    _set_pending_limit(ratio=0, floor=-1, headroom=-1)
+    n = 200 * 1024 * 1024
+    dpm.empty_cache()
+    queue.keep_args_alive(()).wait()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    ptr = m._pointer
+    gate = queue.keep_args_alive((m,), [_fill(queue, m, 1)])
+    del m
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    if queue.sycl_device.is_cpu:
+        assert gate.execution_status == dpctl.event_status_type.complete
+        assert m._pointer == ptr
+    elif gate.execution_status != dpctl.event_status_type.complete:
+        assert m._pointer != ptr
+    gate.wait()
+
+
 def test_pending_limit_validation(pending_limit):
     _set_pending_limit(ratio=1.5, floor=1024, headroom=0.25)
     assert _get_pending_limit() == (1.5, 1024, 0.25)
     _set_pending_limit(ratio=-1)
     assert _get_pending_limit() == (-1.0, 1024, 0.25)
-    with pytest.raises(ValueError):
-        _set_pending_limit(floor=-1)
+    _set_pending_limit(floor=-1)
+    assert _get_pending_limit()[1] is None
 
 
 def test_pooled_memory_is_not_held(queue, caching):
@@ -1021,10 +1042,10 @@ def test_pool_environment_variables(env, expected):
         (
             {
                 "DPCTL_USM_POOL_PENDING_RATIO": "half",
-                "DPCTL_USM_POOL_PENDING_FLOOR": "-1",
+                "DPCTL_USM_POOL_PENDING_FLOOR": "lots",
                 "DPCTL_USM_POOL_PENDING_HEADROOM": "most",
             },
-            "(2.0, 536870912, 0.5) ['DPCTL_USM_POOL_PENDING_RATIO', "
+            "(2.0, None, 0.5) ['DPCTL_USM_POOL_PENDING_RATIO', "
             "'DPCTL_USM_POOL_PENDING_FLOOR', "
             "'DPCTL_USM_POOL_PENDING_HEADROOM']",
         ),

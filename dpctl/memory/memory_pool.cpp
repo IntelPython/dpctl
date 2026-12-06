@@ -291,6 +291,16 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
     }
 }
 
+std::size_t MemoryPool::pending_floor() const noexcept
+{
+    const std::size_t floor = MemoryPoolRegistry::get_pending_floor();
+    if (floor != std::numeric_limits<std::size_t>::max()) {
+        return floor;
+    }
+    // CPU devices measured faster with a lower floor
+    return is_cpu_ ? std::size_t(128) << 20 : std::size_t(512) << 20;
+}
+
 // expects mutex_ to be held; copies into `uses` those of the oldest released
 // blocks, as many as bring the bytes released while in use back within the
 // pending limit, if it is exceeded
@@ -311,8 +321,7 @@ void MemoryPool::uses_over_pending_limit(std::vector<sycl::event> &uses)
         allowance = std::min(allowance, headroom * std::max(left, 0.0));
     }
     const double limit =
-        std::max(static_cast<double>(MemoryPoolRegistry::get_pending_floor()),
-                 allowance);
+        std::max(static_cast<double>(pending_floor()), allowance);
     const double pending = static_cast<double>(stats_.pending_bytes);
     if (pending <= limit) {
         return;

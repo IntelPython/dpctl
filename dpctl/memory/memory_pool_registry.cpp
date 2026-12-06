@@ -91,7 +91,9 @@ struct RegistryState
     std::atomic<std::size_t> max_split_size{
         std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_ratio{2.0};
-    std::atomic<std::size_t> pending_floor{std::size_t(512) << 20};
+    // unset: the floor depends on the device, see MemoryPool
+    std::atomic<std::size_t> pending_floor{
+        std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_headroom{0.5};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};

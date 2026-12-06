@@ -138,7 +138,11 @@ def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
         gate.wait()
     finally:
         dpm.set_cache_limit(limit)
-        _set_pending_limit(ratio=ratio, floor=floor, headroom=headroom)
+        _set_pending_limit(
+            ratio=ratio,
+            floor=-1 if floor is None else floor,
+            headroom=headroom,
+        )
     assert not waited
 
 
