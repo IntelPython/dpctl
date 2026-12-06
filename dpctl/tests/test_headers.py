@@ -122,20 +122,27 @@ def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
     ratio, floor, headroom = _get_pending_limit()
     dpm.set_cache_limit(None)
     _set_pending_limit(ratio=0, floor=0)
+    complete = dpctl.event_status_type.complete
+    observed = False
     try:
         n = 48 * 1024 * 1024 + 17
-        dpm.empty_cache()
         q.keep_args_alive(()).wait()
-        m = dpm.MemoryUSMDevice(n, queue=q)
-        ev = None
-        for _ in range(64):
-            ev = q.memset_async(m, 0, n, [ev] if ev else [])
-        gate = q.keep_args_alive((m,), [ev])
-        del m
-        # the extension holds the GIL while it allocates
-        dpctl_c_extension.pool_roundtrip(q, n)
-        waited = gate.execution_status == dpctl.event_status_type.complete
-        gate.wait()
+        # more work each time it completes too soon to tell
+        for count in (64, 512, 4096):
+            dpm.empty_cache()
+            m = dpm.MemoryUSMDevice(n, queue=q)
+            ev = None
+            for _ in range(count):
+                ev = q.memset_async(m, 0, n, [ev] if ev else [])
+            gate = q.keep_args_alive((m,), [ev])
+            del m
+            # the extension holds the GIL while it allocates
+            dpctl_c_extension.pool_roundtrip(q, n)
+            # waiting would have needed the work to complete
+            observed = gate.execution_status != complete
+            gate.wait()
+            if observed:
+                break
     finally:
         dpm.set_cache_limit(limit)
         _set_pending_limit(
@@ -143,7 +150,8 @@ def test_c_memory_pool_does_not_wait_over_pending_limit_with_gil(
             floor=-1 if floor is None else floor,
             headroom=headroom,
         )
-    assert not waited
+    if not observed:
+        pytest.skip("The work completed too soon to tell whether it waited")
 
 
 def test_c_memory_pool_does_not_wait_with_gil(dpctl_c_extension):

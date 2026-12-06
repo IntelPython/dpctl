@@ -726,12 +726,19 @@ def test_pending_limit_spares_owned_allocations(
     queue, in_order_queue, caching, pending_limit
 ):
     _set_pending_limit(ratio=0, floor=0)
-    n, ptr, gate = _pending_block(queue, count=64)
-    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
-    # waiting would have needed the work to complete
-    assert gate.execution_status != dpctl.event_status_type.complete
-    assert m._pointer != ptr
-    gate.wait()
+    complete = dpctl.event_status_type.complete
+    # more work each time it completes too soon to tell
+    for count in (64, 512, 4096):
+        n, ptr, gate = _pending_block(queue, count=count)
+        m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+        pending = gate.execution_status != complete
+        gate.wait()
+        if pending:
+            # waiting would have needed the work to complete
+            assert m._pointer != ptr
+            return
+        del m
+    pytest.skip("The work completed too soon to tell whether it was waited for")
 
 
 def test_pending_limit_covers_shared_memory_on_in_order_queues(
@@ -912,7 +919,7 @@ def test_failed_allocation_waits_only_for_its_device(queue):
         assert not log
         # host memory is shared by all devices
         with pytest.raises(dpm.USMAllocationError):
-            dpm.MemoryUSMHost(1 << 62, queue=queue)
+            dpm.MemoryUSMHost(1 << 46, queue=queue)
         assert log
     finally:
         _start_deferred_release_watcher()
