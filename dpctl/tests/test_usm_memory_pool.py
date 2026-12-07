@@ -916,11 +916,9 @@ def test_failed_allocation_waits_only_for_its_device(queue):
         other_q.keep_args_alive((_Released(log),), [_long_work(other_q, m, 32)])
         with pytest.raises(dpm.USMAllocationError):
             dpm.MemoryUSMDevice(1 << 62, queue=queue)
+        # a host allocation would wait for it too, but a host allocation that
+        # fails aborts the process with some SYCL runtimes
         assert not log
-        # host memory is shared by all devices
-        with pytest.raises(dpm.USMAllocationError):
-            dpm.MemoryUSMHost(1 << 46, queue=queue)
-        assert log
     finally:
         _start_deferred_release_watcher()
 
