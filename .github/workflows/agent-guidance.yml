@@ -1,9 +1,10 @@
 name: Check agent guidance (dokimi)
 
 # Checks the commands, paths and targets named in the agent instruction files that
-# .github/dokimi/repo.yaml matches (AGENTS.md files only, so far) against the tree, with no
-# model and no secrets. `repo validate` fails the job on a broken manifest; the `repo scan`
-# report goes to the job summary and does not fail it.
+# .github/dokimi/repo.yaml matches (none yet), and in the docs it lists to scan as well, against
+# the tree, with no model and no secrets. `repo validate` fails the job on a broken manifest,
+# and `repo scan` on a failed claim or an incomplete scan; an unresolved claim is only listed in
+# the job summary.
 
 on:
   push:
@@ -29,3 +30,4 @@ jobs:
     uses: intel/dokimi/.github/workflows/repo-eval.yml@c2064213d448e6ffaa2bf78bf053b0633475674d # main, 2026-12-07
     with:
       manifest: .github/dokimi/repo.yaml
+      scan-fail-on: fail
