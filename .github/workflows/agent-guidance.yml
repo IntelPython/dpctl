@@ -1,7 +1,8 @@
 name: Check agent guidance (dokimi)
 
-# Checks the commands, paths and targets named in every AGENTS.md against the tree, with
-# no model and no secrets. `repo validate` fails the job on a broken manifest; the `repo scan`
+# Checks the commands, paths and targets named in the agent instruction files that
+# .github/dokimi/repo.yaml matches (AGENTS.md files only, so far) against the tree, with no
+# model and no secrets. `repo validate` fails the job on a broken manifest; the `repo scan`
 # report goes to the job summary and does not fail it.
 
 on:
