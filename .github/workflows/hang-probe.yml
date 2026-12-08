@@ -62,6 +62,8 @@ jobs:
           command -v gdb || sudo apt-get install -y -q gdb
 
       - name: Show the device
+        # Outside the checkout, whose dpctl/ would shadow the installed one
+        working-directory: ${{ runner.temp }}
         run: |
           conda activate "$RUNNER_TEMP/probe"
           grep -m1 "model name" /proc/cpuinfo
