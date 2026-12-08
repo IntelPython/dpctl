@@ -1531,7 +1531,7 @@ cdef class SyclQueue(_SyclQueue):
                     # this queue orders any reuse after the work on it
                     n_owned += 1
                 else:
-                    pooled.append((obj, owner))
+                    pooled.append(owner)
 
         if depends is not None:
             # a copy, so that its length is that of what it iterates over
@@ -1564,6 +1564,7 @@ cdef class SyclQueue(_SyclQueue):
             # leaked deliberately: the work in depends, and whatever this
             # queue has already been given, may still be using args
             Py_INCREF(args)
+            Py_INCREF(pooled)
             raise RuntimeError("Could not schedule keep_args_alive")
         # deletes ERef
         marker = SyclEvent._create(ERef)
@@ -1577,9 +1578,9 @@ cdef class SyclQueue(_SyclQueue):
 
         # pooled allocations are not reused before the marker completes, so
         # the objects owning them need not be held
-        for obj, owner in pooled:
+        for owner in pooled:
             if not _record_use(_owner_opaque(owner), ERef):
-                not_recorded.append(obj)
+                not_recorded.append(owner)
         if not_recorded:
             _hold_until(tuple(not_recorded), QRef, ERef)
 
