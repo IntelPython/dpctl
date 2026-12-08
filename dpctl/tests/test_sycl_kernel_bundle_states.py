@@ -19,6 +19,7 @@ images in dpctl.compiler"""
 
 import ctypes
 import os
+import re
 import sys
 
 import pytest
@@ -384,18 +385,41 @@ def test_kernel_info_for_foreign_device():
                 getattr(krn, "get_" + name)(d)
 
 
+def test_kernel_info_for_sub_device():
+    q = _get_queue_or_skip()
+    kb = _get_interop_bundle_or_skip(q)
+    krn = kb.get_sycl_kernel("add")
+    try:
+        sub = dpctl.SyclDevice("opencl:cpu").create_sub_devices(partition=2)[0]
+    except (dpctl.SyclDeviceCreationError, dpctl.SyclSubDeviceCreationError):
+        pytest.skip("Could not create an OpenCL CPU sub-device")
+    with pytest.raises(ValueError, match=re.escape(sub.name)):
+        krn.get_work_group_size(sub)
+
+
 def test_join_different_interop_bundles():
     q = _get_queue_or_skip()
     kb1 = _get_interop_bundle_or_skip(q)
     kb2 = _get_interop_bundle_or_skip(
         q, "local_accessor_kernel_inttys_fp32.spv"
     )
-    if q.sycl_device.backend == dpctl.backend_type.level_zero:
-        with pytest.raises(ValueError):
-            dpc.join([kb1, kb2])
-        return
     joined = dpc.join([kb1, kb2])
+    assert joined.has_sycl_kernel("add")
+    if q.sycl_device.backend == dpctl.backend_type.level_zero:
+        with pytest.raises(ValueError, match="more than one device image"):
+            joined.get_sycl_kernel("add")
+        return
     assert isinstance(joined.get_sycl_kernel("add"), dpc.SyclKernel)
+
+
+def test_join_interop_bundle_with_application_bundle():
+    q = _get_queue_or_skip()
+    app = dpc.get_kernel_bundle(q)
+    kids = app.get_kernel_ids()
+    if not kids:
+        pytest.skip("No kernel ids in the application kernel bundle")
+    joined = dpc.join([_get_interop_bundle_or_skip(q), app])
+    assert isinstance(joined.get_kernel(kids[0]), dpc.SyclKernel)
 
 
 def test_join_sycl_source_with_interop_bundle():
@@ -418,6 +442,36 @@ def test_kernel_id_without_ref():
         dpc.get_kernel_bundle(q, kernel_ids=[kid])
     with pytest.raises(ValueError):
         dpc.get_kernel_bundle(q).has_kernel(kid)
+
+
+@pytest.mark.parametrize("state", _STATES)
+def test_kernel_bundle_without_ref(state):
+    q = _get_queue_or_skip()
+    kb = _BUNDLE_TYPES[state]()
+    for query in ["backend", "sycl_context", "is_empty"]:
+        with pytest.raises(ValueError, match="wraps no kernel bundle"):
+            getattr(kb, query)
+    with pytest.raises(ValueError, match="wraps no kernel bundle"):
+        kb.get_kernel_ids()
+    with pytest.raises(ValueError, match="wraps no kernel bundle"):
+        kb.get_device_images()
+    with pytest.raises(ValueError, match="wraps no kernel bundle"):
+        dpc.join([kb])
+    valid = dpc.get_kernel_bundle(q, state=state)
+    with pytest.raises(ValueError, match="wraps no kernel bundle"):
+        dpc.join([valid, kb])
+    if state == "input":
+        for fn in [dpc.compile, dpc.build]:
+            with pytest.raises(ValueError, match="wraps no kernel bundle"):
+                fn(kb)
+    elif state == "object":
+        with pytest.raises(ValueError, match="wraps no kernel bundle"):
+            dpc.link(kb)
+    else:
+        kids = valid.get_kernel_ids()
+        if kids:
+            with pytest.raises(ValueError, match="wraps no kernel bundle"):
+                kb.get_kernel(kids[0])
 
 
 @pytest.mark.parametrize("state", ["input", "object"])

@@ -461,6 +461,18 @@ void *open_library(const char *Path, std::string &Error)
         Error = "the path is not valid UTF-8";
         return nullptr;
     }
+    // a bare name is looked up in the default directories, as ctypes does,
+    // then on PATH, as LoadLibrary does
+    if (WPath.find_first_of(L"\\/:") == std::wstring::npos) {
+        void *Handle = LoadLibraryExW(WPath.c_str(), nullptr,
+                                      LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        if (!Handle)
+            Handle = LoadLibraryExW(WPath.c_str(), nullptr, 0);
+        if (!Handle)
+            Error = "LoadLibraryExW failed with error code " +
+                    std::to_string(GetLastError());
+        return Handle;
+    }
     // the search flags require an absolute path with backslashes
     DWORD N = GetFullPathNameW(WPath.c_str(), 0, nullptr, nullptr);
     if (N == 0) {

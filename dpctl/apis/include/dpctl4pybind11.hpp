@@ -609,9 +609,8 @@ public:
                 api.SyclKernelBundle_GetKernelBundleRef_(
                     reinterpret_cast<PySyclKernelBundleObject *>(source));
             if (!KBRef) {
-                throw py::type_error("Input is not in 'executable' state, "
-                                     "expected dpctl.compiler.SyclKernelBundle "
-                                     "in 'executable' state");
+                throw py::value_error("dpctl.compiler.SyclKernelBundle object "
+                                      "wraps no kernel bundle");
             }
             value = std::make_unique<
                 sycl::kernel_bundle<sycl::bundle_state::executable>>(
@@ -656,6 +655,10 @@ public:
             DPCTLSyclInputKernelBundleRef KBRef =
                 api.SyclInputKernelBundle_GetKernelBundleRef_(
                     reinterpret_cast<PySyclInputKernelBundleObject *>(source));
+            if (!KBRef) {
+                throw py::value_error("dpctl.compiler.SyclInputKernelBundle "
+                                      "object wraps no kernel bundle");
+            }
             value = std::make_unique<
                 sycl::kernel_bundle<sycl::bundle_state::input>>(
                 *(reinterpret_cast<
@@ -698,6 +701,10 @@ public:
             DPCTLSyclObjectKernelBundleRef KBRef =
                 api.SyclObjectKernelBundle_GetKernelBundleRef_(
                     reinterpret_cast<PySyclObjectKernelBundleObject *>(source));
+            if (!KBRef) {
+                throw py::value_error("dpctl.compiler.SyclObjectKernelBundle "
+                                      "object wraps no kernel bundle");
+            }
             value = std::make_unique<
                 sycl::kernel_bundle<sycl::bundle_state::object>>(
                 *(reinterpret_cast<
@@ -738,6 +745,10 @@ public:
         if (api.PySyclKernelId_Check_(source)) {
             DPCTLSyclKernelIdRef KIdRef = api.SyclKernelId_GetKernelIdRef_(
                 reinterpret_cast<PySyclKernelIdObject *>(source));
+            if (!KIdRef) {
+                throw py::value_error(
+                    "dpctl.compiler.SyclKernelId object wraps no kernel id");
+            }
             value = std::make_unique<sycl::kernel_id>(
                 *(reinterpret_cast<sycl::kernel_id *>(KIdRef)));
             return true;

@@ -717,9 +717,21 @@ cdef _check_kernel_device(SyclKernel krn, SyclDevice device):
     DPCTLDeviceVector_Delete(DVRef)
     if not found:
         raise ValueError(
-            f"Device '{device.filter_string}' is not a device of the kernel "
-            "bundle of the kernel"
+            f"Device '{_device_description(device)}' is not a device of the "
+            "kernel bundle of the kernel"
         )
+
+
+cdef str _device_description(SyclDevice device):
+    """ Returns the filter string of a root device, or the name and backend
+    of another device.
+    """
+    if device.parent_device is None:
+        try:
+            return device.filter_string
+        except ValueError:
+            pass
+    return f"{device.name} ({device.backend.name})"
 
 
 cdef api DPCTLSyclKernelRef SyclKernel_GetKernelRef(SyclKernel ker):
@@ -982,18 +994,43 @@ cdef int _bundle_state(_SyclKernelBundleBase kb) except -1:
     raise TypeError(f"Unexpected kernel bundle type {type(kb)}")
 
 
-cdef inline DPCTLSyclInputKernelBundleRef _input_ref(_SyclKernelBundleBase kb):
-    return (<SyclInputKernelBundle>kb)._kernel_bundle_ref
+cdef _raise_no_ref(_SyclKernelBundleBase kb):
+    raise ValueError(
+        f"The {type(kb).__name__} object wraps no kernel bundle"
+    )
 
 
-cdef inline DPCTLSyclObjectKernelBundleRef _object_ref(
+cdef DPCTLSyclInputKernelBundleRef _input_ref(
     _SyclKernelBundleBase kb
-):
-    return (<SyclObjectKernelBundle>kb)._kernel_bundle_ref
+) except NULL:
+    cdef DPCTLSyclInputKernelBundleRef KBRef = (
+        (<SyclInputKernelBundle>kb)._kernel_bundle_ref
+    )
+    if KBRef is NULL:
+        _raise_no_ref(kb)
+    return KBRef
 
 
-cdef inline DPCTLSyclKernelBundleRef _executable_ref(_SyclKernelBundleBase kb):
-    return (<SyclKernelBundle>kb)._kernel_bundle_ref
+cdef DPCTLSyclObjectKernelBundleRef _object_ref(
+    _SyclKernelBundleBase kb
+) except NULL:
+    cdef DPCTLSyclObjectKernelBundleRef KBRef = (
+        (<SyclObjectKernelBundle>kb)._kernel_bundle_ref
+    )
+    if KBRef is NULL:
+        _raise_no_ref(kb)
+    return KBRef
+
+
+cdef DPCTLSyclKernelBundleRef _executable_ref(
+    _SyclKernelBundleBase kb
+) except NULL:
+    cdef DPCTLSyclKernelBundleRef KBRef = (
+        (<SyclKernelBundle>kb)._kernel_bundle_ref
+    )
+    if KBRef is NULL:
+        _raise_no_ref(kb)
+    return KBRef
 
 
 cdef size_t _num_device_images(_SyclKernelBundleBase kb) except? 0:
@@ -1148,7 +1185,7 @@ cdef class SyclKernelBundle(_SyclKernelBundleBase):
                 If the kernel bundle does not contain the kernel.
         """
         cdef DPCTLSyclKernelRef KRef = DPCTLKernelBundle_GetKernelById(
-            self._kernel_bundle_ref, _kernel_id_ref(kernel_id)
+            _executable_ref(self), _kernel_id_ref(kernel_id)
         )
         if KRef is NULL:
             raise ValueError(
@@ -1176,17 +1213,30 @@ cdef class SyclKernelBundle(_SyclKernelBundleBase):
 
         Raises:
             ValueError:
-                If the kernel could not be created for any reason.
+                If the kernel could not be created for any reason, e.g. on
+                Level Zero for a kernel bundle with more than one device
+                image, such as one made by :func:`.join`, whose kernels are
+                obtained with :meth:`get_kernel` instead.
         """
         cdef bytes name = kernel_name.encode("utf8")
+        cdef DPCTLSyclKernelBundleRef KBRef = _executable_ref(self)
         cdef DPCTLSyclKernelRef KRef = NULL
 
-        if self._is_sycl_source:
-            KRef = DPCTLKernelBundle_GetSyclKernel(
-                self._kernel_bundle_ref, name
+        # Level Zero creates an interoperability kernel only from a kernel
+        # bundle with a single device image
+        if (
+            not self._is_sycl_source
+            and DPCTLKernelBundle_GetBackend(KBRef) == _backend_type._LEVEL_ZERO
+            and DPCTLKernelBundle_GetNumDeviceImages(KBRef) > 1
+        ):
+            raise ValueError(
+                f"Kernel '{kernel_name}' can not be created by name from a "
+                "Level Zero kernel bundle with more than one device image"
             )
+        if self._is_sycl_source:
+            KRef = DPCTLKernelBundle_GetSyclKernel(KBRef, name)
         else:
-            KRef = DPCTLKernelBundle_GetKernel(self._kernel_bundle_ref, name)
+            KRef = DPCTLKernelBundle_GetKernel(KBRef, name)
         if KRef is NULL:
             # returning a SyclKernel with a NULL reference would defer the
             # failure to the submission of the kernel
@@ -2146,7 +2196,7 @@ def compile(SyclInputKernelBundle kernel_bundle not None, devices=None):
     cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
     try:
         ObjRef = DPCTLInputKernelBundle_Compile(
-            kernel_bundle.get_kernel_bundle_ref(), DVRef
+            _input_ref(kernel_bundle), DVRef
         )
     finally:
         DPCTLDeviceVector_Delete(DVRef)
@@ -2181,7 +2231,7 @@ def build(SyclInputKernelBundle kernel_bundle not None, devices=None):
     cdef DPCTLSyclKernelBundleRef ExeRef = NULL
     try:
         ExeRef = DPCTLInputKernelBundle_Build(
-            kernel_bundle.get_kernel_bundle_ref(), DVRef
+            _input_ref(kernel_bundle), DVRef
         )
     finally:
         DPCTLDeviceVector_Delete(DVRef)
@@ -2236,9 +2286,7 @@ def link(kernel_bundles, devices=None):
         raise MemoryError()
     try:
         for i in range(<size_t>len(kernel_bundles)):
-            ObjRefs[i] = (
-                <SyclObjectKernelBundle>kernel_bundles[i]
-            ).get_kernel_bundle_ref()
+            ObjRefs[i] = _object_ref(kernel_bundles[i])
         DVRef = _device_vector(devices)
         ExeRef = DPCTLObjectKernelBundle_Link(
             len(kernel_bundles), ObjRefs, DVRef
@@ -2253,31 +2301,13 @@ def link(kernel_bundles, devices=None):
     return SyclKernelBundle._create(ExeRef, False)
 
 
-cdef bint _is_interop_bundle(SyclKernelBundle kb) except -1:
-    """ Returns True for a kernel bundle with device images but no kernel ids,
-    as created from OpenCL source or SPIR-V.
-    """
-    cdef DPCTLSyclKernelBundleRef KBRef = kb.get_kernel_bundle_ref()
-    cdef DPCTLKernelIdVectorRef KIdVRef
-    cdef size_t n
-    if DPCTLKernelBundle_GetNumDeviceImages(KBRef) == 0:
-        return False
-    KIdVRef = DPCTLKernelBundle_GetKernelIds(KBRef)
-    if KIdVRef is NULL:
-        raise ValueError("Internal error: NULL kernel id vector encountered")
-    n = DPCTLKernelIdVector_Size(KIdVRef)
-    DPCTLKernelIdVector_Delete(KIdVRef)
-    return n == 0
-
-
-cdef _check_executable_join(tuple kernel_bundles, SyclKernelBundle joined):
+cdef _check_executable_join(tuple kernel_bundles):
     """ Raises ValueError for joins of executable kernel bundles whose kernels
     :meth:`.SyclKernelBundle.get_sycl_kernel` could not create.
     """
     cdef SyclKernelBundle kb
     cdef bint any_sycl_source = False
     cdef bint all_sycl_source = True
-    cdef bint any_interop = False
     for b in kernel_bundles:
         kb = <SyclKernelBundle>b
         any_sycl_source = any_sycl_source or kb._is_sycl_source
@@ -2287,22 +2317,6 @@ cdef _check_executable_join(tuple kernel_bundles, SyclKernelBundle joined):
             "Kernel bundles created from SYCL source can not be joined with "
             "other kernel bundles"
         )
-    # Level Zero creates an interoperability kernel only from a kernel bundle
-    # with a single device image
-    if any_sycl_source or (
-        DPCTLKernelBundle_GetBackend(joined.get_kernel_bundle_ref())
-        != _backend_type._LEVEL_ZERO
-    ):
-        return
-    if _num_device_images(joined) < 2:
-        return
-    for b in kernel_bundles:
-        any_interop = any_interop or _is_interop_bundle(<SyclKernelBundle>b)
-    if any_interop:
-        raise ValueError(
-            "Kernel bundles created from SPIR-V or OpenCL source can not be "
-            "joined with other kernel bundles on Level Zero"
-        )
 
 
 def join(kernel_bundles):
@@ -2311,10 +2325,8 @@ def join(kernel_bundles):
     Joins the device images of kernel bundles in the same state.
 
     Kernel bundles created from SYCL source can only be joined with each
-    other, and kernel bundles created from SPIR-V can not be joined with
-    other kernel bundles on Level Zero, as
-    :meth:`.SyclKernelBundle.get_sycl_kernel` could not create their kernels
-    from the joined kernel bundle.
+    other, as :meth:`.SyclKernelBundle.get_sycl_kernel` could not create
+    their kernels from the joined kernel bundle.
 
     Args:
         kernel_bundles (Sequence):
@@ -2338,7 +2350,6 @@ def join(kernel_bundles):
     cdef DPCTLSyclInputKernelBundleRef InRef = NULL
     cdef DPCTLSyclObjectKernelBundleRef ObjRef = NULL
     cdef DPCTLSyclKernelBundleRef ExeRef = NULL
-    cdef SyclKernelBundle joined
     cdef int st
     cdef size_t i
     cdef size_t n
@@ -2357,6 +2368,8 @@ def join(kernel_bundles):
                 f"join expects {kb_type.__name__} objects, got {type(b)}"
             )
     st = _bundle_state(kernel_bundles[0])
+    if st == _KB_STATE_EXECUTABLE:
+        _check_executable_join(kernel_bundles)
     n = len(kernel_bundles)
     Refs = <void **>malloc(n * sizeof(void *))
     if Refs is NULL:
@@ -2388,9 +2401,7 @@ def join(kernel_bundles):
     elif ObjRef is not NULL:
         return SyclObjectKernelBundle._create(ObjRef)
     elif ExeRef is not NULL:
-        joined = SyclKernelBundle._create(
+        return SyclKernelBundle._create(
             ExeRef, (<SyclKernelBundle>kernel_bundles[0])._is_sycl_source
         )
-        _check_executable_join(kernel_bundles, joined)
-        return joined
     raise SyclKernelBundleCompilationError("Could not join the kernel bundles")

@@ -106,3 +106,20 @@ def test_wrong_state_raises():
         ukb.object_bundle_has_kernel(kb, ukb.scale_kernel_id())
     with pytest.raises(TypeError):
         ukb.object_bundle_has_kernel(dpc.compile(kb), "kernel")
+
+
+def test_objects_without_ref_raise():
+    q = _get_queue_or_skip()
+    obj = dpc.compile(_input_bundle(q))
+    mem = dpm.MemoryUSMDevice(64, queue=q)
+    kid = dpc.SyclKernelId.__new__(dpc.SyclKernelId)
+    with pytest.raises(ValueError):
+        ukb.compile_bundle(dpc.SyclInputKernelBundle())
+    with pytest.raises(ValueError):
+        ukb.object_bundle_has_kernel(
+            dpc.SyclObjectKernelBundle(), ukb.scale_kernel_id()
+        )
+    with pytest.raises(ValueError):
+        ukb.object_bundle_has_kernel(obj, kid)
+    with pytest.raises(ValueError):
+        ukb.scale(q, dpc.SyclKernelBundle(), mem)
