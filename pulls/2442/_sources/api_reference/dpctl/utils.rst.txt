@@ -16,6 +16,11 @@
     Thread-local object mapping each :class:`dpctl.SyclQueue` to an order
     manager, used to ensure sequential ordering of offloaded tasks.
 
+    Queues are held by weak reference, so the map does not keep them alive.
+    Equal queues share an order manager. Once a queue is gone, its order
+    manager is dropped when the work recorded in it is complete and nothing
+    else holds it.
+
     Record submitted tasks with ``add_event`` and use ``submitted_events``
     as the dependency list of subsequent submissions. To keep Python objects
     referenced by a task alive until it completes, use
