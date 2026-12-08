@@ -938,7 +938,10 @@ void MemoryPool::split(Block *block, std::size_t size)
 {
     const std::size_t rem = block->size - size;
     const bool worth_it =
-        block->small ? rem >= block_granularity : rem > small_block_limit;
+        block->small
+            ? rem >= block_granularity
+            : rem > small_block_limit &&
+                  block->size < MemoryPoolRegistry::get_max_split_size();
     if (!worth_it) {
         return;
     }

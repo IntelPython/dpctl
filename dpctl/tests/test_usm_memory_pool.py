@@ -284,6 +284,14 @@ def test_max_split_size(queue, caching, max_split_size):
     assert m._pointer == ptr
     del m
 
+    # a new allocation of at least the limit is not split either
+    dpm.empty_cache()
+    # remainders of blocks still in use stay cached
+    cached = dpm.get_pool_stats(queue, "device")["cached_bytes"]
+    m = dpm.MemoryUSMDevice(8 * MiB + 17, queue=queue)
+    assert dpm.get_pool_stats(queue, "device")["cached_bytes"] == cached
+    del m
+
     dpm.set_max_split_size(None)
     assert dpm.get_max_split_size() is None
     dpm.empty_cache()
