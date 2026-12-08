@@ -841,17 +841,12 @@ pip<span class="w"> </span>install<span class="w"> </span>--no-cache-dir<span cl
 <section id="building-for-custom-sycl-targets">
 <h3>Building for custom SYCL targets<a class="headerlink" href="#building-for-custom-sycl-targets" title="Permalink to this heading">¶</a></h3>
 <p>Project <a class="reference internal" href="../api_reference/dpctl/index.html#module-dpctl" title="dpctl"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dpctl</span></code></a> is written using generic SYCL and supports building for
-multiple SYCL targets, subject to limitations of <a class="reference external" href="https://codeplay.com/">CodePlay</a>
-plugins implementing  SYCL programming model for classes of devices.</p>
-<p>Building <code class="docutils literal notranslate"><span class="pre">dpctl</span></code> for these targets requires that these CodePlay plugins be
-installed into DPC++ installation layout of compatible version.
-The following plugins from CodePlay are supported:</p>
-<blockquote>
-<div><ul class="simple">
-<li><p><a class="reference external" href="https://developer.codeplay.com/products/oneapi/nvidia/">oneAPI for NVIDIA(R) GPUs</a></p></li>
-<li><p><a class="reference external" href="https://developer.codeplay.com/products/oneapi/amd/">oneAPI for AMD GPUs</a></p></li>
-</ul>
-</div></blockquote>
+multiple SYCL targets, subject to the backends available in the DPC++ toolchain.</p>
+<p>Building <code class="docutils literal notranslate"><span class="pre">dpctl</span></code> for CUDA and AMD devices requires the open source
+<a class="reference external" href="https://github.com/intel/llvm">Intel LLVM</a> compiler. Its
+<a class="reference external" href="https://github.com/intel/llvm/releases">nightly builds</a> include the CUDA backend.
+The HIP backend requires building the compiler from source (see the
+<a class="reference external" href="https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md">Get Started Guide</a>).</p>
 <p>Builds for CUDA and AMD devices internally use SYCL alias targets that are passed to the compiler.
 A full list of available SYCL alias targets is available in the
 <a class="reference external" href="https://intel.github.io/llvm/UsersManual.html">DPC++ Compiler User Manual</a>.</p>

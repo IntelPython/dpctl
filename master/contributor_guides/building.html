@@ -740,9 +740,10 @@ instead of DPC++, see <a class="reference internal" href="#building-using-adapti
 <li><p>To target Intel GPUs, see the <a class="reference external" href="https://dgpu-docs.intel.com/driver/installation.html">Installation Page</a>
 of the Intel(R) software for general purpose GPU capabilities document for
 driver information.</p></li>
-<li><p>To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, as well
-as <a class="reference external" href="https://codeplay.com/solutions/oneapi/plugins/">CodePlay plugins</a> to
-enable hardware targeting.</p></li>
+<li><p>To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, and
+build with the open source DPC++ toolchain (see <a class="reference internal" href="#building-using-custom-dpc">Building Using Custom DPC++</a>).
+Its nightly builds include the CUDA backend; the HIP backend requires building
+the toolchain from source.</p></li>
 <li><p>To target a CPU, the OpenCL* CPU driver is included as a part of the
 oneAPI DPC++ Compiler installation. The CPU
 driver is also packaged in conda, and is automatically made available using
