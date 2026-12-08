@@ -24,9 +24,10 @@ Install oneAPI and graphics drivers according to your targeted hardware:
 - To target Intel GPUs, see the `Installation Page <https://dgpu-docs.intel.com/driver/installation.html>`_
   of the Intel(R) software for general purpose GPU capabilities document for
   driver information.
-- To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, as well
-  as `CodePlay plugins <https://codeplay.com/solutions/oneapi/plugins/>`_ to
-  enable hardware targeting.
+- To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, and
+  build with the open source DPC++ toolchain (see `Building Using Custom DPC++`_).
+  Its nightly builds include the CUDA backend; the HIP backend requires building
+  the toolchain from source.
 - To target a CPU, the OpenCL* CPU driver is included as a part of the
   oneAPI DPC++ Compiler installation. The CPU
   driver is also packaged in conda, and is automatically made available using
