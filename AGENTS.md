@@ -1,7 +1,8 @@
 # AGENTS.md
 
 dpctl is a Python/Cython wrapper over a subset of SYCL, built on a C API
-library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icpx`).
+library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icpx`),
+or on Linux with AdaptiveCpp (see Commands).
 
 ## Environment
 
@@ -11,7 +12,9 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
   `source /opt/intel/oneapi/setvars.sh && python -m pytest dpctl/tests/...`.
 - Check visible devices: `sycl-ls`. Tests skip on missing devices/aspects; a CPU
   OpenCL device is enough for most of the suite.
-- Python build deps: `pip install numpy cython scikit-build cmake ninja setuptools pybind11 pytest "versioneer[toml]==0.29"`.
+- Python build and test deps: `pip install numpy cython "scikit-build<1.0" cmake ninja setuptools pybind11 pytest "versioneer[toml]==0.29"`
+  (NumPy is needed at run time, not to build). Optional: `ml_dtypes` (>=0.6 for
+  `complex32`); tests that need it skip without it.
 
 ## Commands
 
@@ -24,12 +27,23 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
   - the first configure clones the Level Zero headers and downloads pybind11;
     offline, pass `--no-level-zero` (or
     `--cmake-opts="-DDPCTL_LEVEL_ZERO_INCLUDE_DIR=<dir>"`) and install `pybind11`
+  - `--sycl-provider=AdaptiveCpp` (Linux) builds with AdaptiveCpp: compilers
+    default to `clang`/`acpp`, Level Zero is off, `--oneapi` is rejected. Needs
+    the `clang` of the LLVM AdaptiveCpp was built with; packages in
+    `docs/doc_sources/contributor_guides/building.rst`, CI in
+    `.github/workflows/adaptivecpp-build.yml`. Select the device with
+    `ACPP_VISIBILITY_MASK=omp` or `=ocl`; `dpctl._diagnostics.sycl_provider()`
+    reports the provider. Extension examples take `-DDPCTL_SYCL_PROVIDER=AdaptiveCpp`,
+    except `pybind11/onemkl_gemv` and `pybind11/use_dpctl_sycl_kernel`.
 - Python tests: `python -m pytest dpctl/tests`
   - one file: `python -m pytest dpctl/tests/test_sycl_queue.py`
   - one test: `python -m pytest dpctl/tests/test_sycl_queue_memset.py::test_memset_partial_count`
   - without a C compiler/Cython: add `-k "not test_cython_api and not test_c_headers"`
 - C API tests (Linux; GoogleTest must be findable by CMake, e.g. via `GTEST_ROOT`):
   `(cd libsyclinterface && bash dbg_build.sh)`
+  - or from the in-place build: `python scripts/build_locally.py --cmake-opts="-DDPCTL_BUILD_CAPI_TESTS=ON"`,
+    `cmake --build _skbuild/*/cmake-build --target dpctl_c_api_tests`, then run
+    `./dpctl_c_api_tests` in `_skbuild/*/cmake-build/libsyclinterface/tests`
 - Coverage (Linux; C + Python, rebuilds in place with `-DDPCTL_BUILD_CAPI_TESTS=ON`,
   then runs the full pytest suite unless `--skip-pytest`): `python scripts/gen_coverage.py`,
   then `python scripts/build_locally.py --clean` for a normal build
@@ -54,6 +68,8 @@ library (`libsyclinterface`). It is compiled with Intel oneAPI DPC++ (`icx`/`icp
 - `dpctl/` — Python package
   - `_backend.pxd` — Cython `extern` declarations of the C API
   - `_sycl_*.pyx`, `_sycl_*.pxd` — `SyclDevice`, `SyclQueue`, `SyclContext`, `SyclEvent`, ...
+  - `_dtype_utils.py` — data type argument handling shared by `copy`, `fill`,
+    `LocalAccessor`, kernel arguments, ...
   - `memory/` — USM memory objects (`MemoryUSMDevice`, ...), IPC memory
   - `compiler/` — `SyclKernelBundle` creation (SPIR-V, SYCL source)
   - `utils/` — order manager, device queries, Intel device info
@@ -102,11 +118,18 @@ Reference PRs to copy from:
 - Null-check every incoming ref and report via `error_handler`.
 - Errors are silent unless `DPCTL_VERBOSITY` is set; use `warning` when debugging
   a `nullptr` return (`error` hides the null-ref messages).
+- Guard DPC++-only APIs and extensions with `#ifndef __ADAPTIVECPP__`; the C
+  function still exists in an AdaptiveCpp build and returns `nullptr`/`false`/a default.
 
 ### Cython / Python
 - Release the GIL (`with nogil:`) around calls that may block on the device.
 - Python-visible errors: raise specific exceptions (`TypeError`, `ValueError`,
   `SyclQueueCreationError`, ...) when the C API returns `NULL`.
+- Data type arguments go through `dpctl/_dtype_utils.py`: accept anything
+  `numpy.dtype` accepts whose values are plain bytes, not a fixed list of type strings.
+- Keep Python objects and USM used by asynchronous work alive with
+  `SyclQueue.keep_args_alive` (`dpctl::utils::keep_args_alive` in pybind11),
+  called on the queue running the work; do not add a `host_task` for lifetimes.
 - Free-threaded CPython (3.14t) is supported; do not rely on the GIL for
   thread safety of shared state. New `.pyx` files need
   `# cython: freethreading_compatible = True`, like the existing ones.
@@ -115,7 +138,10 @@ Reference PRs to copy from:
 ### Tests
 - Create queues with `get_queue_or_skip()` (`dpctl/tests/helper`) or
   `try: dpctl.SyclQueue()` / `except dpctl.SyclQueueCreationError: pytest.skip(...)`;
-  skip on missing aspects, never assume a GPU or fp64 support.
+  skip on missing aspects, never assume a GPU, fp64, or USM shared/host support
+  (`skip_if_usm_unsupported(mem_cls, syclobj)`; `get_sub_device_or_skip()` for sub-devices).
+- Mark tests of features AdaptiveCpp lacks with `@pytest.mark.unsupported_on_acpp`
+  (skipped by `conftest.py`); `is_adaptivecpp()` is in `dpctl/tests/helper`.
 - Test both sync and `*_async` variants when adding queue operations.
 
 ### Files
@@ -145,10 +171,13 @@ Reference PRs to copy from:
   trusting test results after checking out another branch.
 - Changing an existing C API signature or enum value is a breaking change:
   call it out in the PR and in a `**NOTE**: This release contains breaking changes:`
-  list at the top of the `[dev]` section (as under 0.23.0).
+  list at the top of the `[dev]` section (as under 0.23.0). Inserting an
+  enumerator before a sentinel such as `DPCTL_UNSUPPORTED_KERNEL_ARG` changes
+  its value and counts.
 - `.github/workflows/` actions are pinned to commit SHAs (checked by zizmor);
   keep that when adding steps.
 - Don't change `conda-recipe/`, `ci/`, `[tool.cibuildwheel]`, release versions,
   or `docs/doc_versions.txt` unless asked; call such changes out in the PR.
-- Supported Python versions are listed in `conda-recipe/conda_build_config.yaml`
-  and the `pyproject.toml` classifiers; change both together.
+- Supported Python versions are listed in `conda-recipe/conda_build_config.yaml`,
+  the `pyproject.toml` classifiers and `requires-python`, and the workflow
+  matrices in `.github/workflows/`; change them together.
