@@ -24,8 +24,10 @@
 ///
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -106,6 +108,7 @@ struct RegistryState
     std::atomic<std::size_t> allocations{0};
     std::atomic<std::size_t> frees{0};
     std::atomic<std::size_t> failed_allocations{0};
+    std::atomic<std::uint64_t> free_age{0};
     std::atomic<bool> shut_down{false};
 };
 
@@ -247,20 +250,45 @@ void MemoryPoolRegistry::collect_garbage(MemoryPool &pool,
     }
     std::size_t held = nbytes;
     for (const auto &p : pools) {
+        p->reuse_completed();
         held += p->reserved_bytes();
     }
     const double limit = threshold * static_cast<double>(pool.device_memory());
     if (static_cast<double>(held) <= limit) {
         return;
     }
-    std::size_t excess = held - static_cast<std::size_t>(limit);
-    for (const auto &p : pools) {
-        const std::size_t freed = p->release_cached(excess);
-        if (freed >= excess) {
-            break;
+    const std::size_t excess = held - static_cast<std::size_t>(limit);
+    // the newest free age to free, so that the pools free oldest first
+    // across them
+    std::uint64_t max_age = 0;
+    try {
+        std::vector<std::pair<std::uint64_t, std::size_t>> ages;
+        for (const auto &p : pools) {
+            p->cached_ages(ages);
         }
-        excess -= freed;
+        std::sort(ages.begin(), ages.end());
+        std::size_t covered = 0;
+        for (const auto &[age, size] : ages) {
+            if (covered >= excess) {
+                break;
+            }
+            max_age = age;
+            covered += size;
+        }
+    } catch (...) {
+        return;
     }
+    if (max_age == 0) {
+        return;
+    }
+    for (const auto &p : pools) {
+        p->release_cached(max_age);
+    }
+}
+
+std::uint64_t MemoryPoolRegistry::next_free_age() noexcept
+{
+    return get_state().free_age.fetch_add(1) + 1;
 }
 
 std::size_t MemoryPoolRegistry::pool_count() noexcept

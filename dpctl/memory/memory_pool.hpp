@@ -92,7 +92,7 @@ public:
         std::vector<sycl::queue> queues{};
         // the owner of the block while it is in use
         std::weak_ptr<void> self{};
-        // when the block became free, by the pool's count of frees
+        // when the block became free, see MemoryPoolRegistry::next_free_age
         std::uint64_t freed_at = 0;
     };
 
@@ -166,11 +166,22 @@ public:
     Block *allocate_after_released(std::size_t nbytes,
                                    const sycl::queue *q) noexcept;
 
-    /*! @brief Frees whole cached USM allocations, oldest first, until about
-     * `nbytes` are freed. Those owned by a queue are fenced instead, and freed
-     * by a later call. Returns the bytes freed.
+    /*! @brief Makes the released blocks whose uses have completed free,
+     * oldest first, stopping at the first still in use
      */
-    std::size_t release_cached(std::size_t nbytes) noexcept;
+    void reuse_completed() noexcept;
+
+    /*! @brief Appends the free age of each whole cached USM allocation, see
+     * `MemoryPoolRegistry::next_free_age`, and the bytes `release_cached`
+     * would free: its size, or 0 if it is owned by a queue
+     */
+    void cached_ages(std::vector<std::pair<std::uint64_t, std::size_t>> &ages);
+
+    /*! @brief Frees the whole cached USM allocations with a free age of at
+     * most `max_age`. Those owned by a queue are fenced instead, and freed by
+     * a later call.
+     */
+    void release_cached(std::uint64_t max_age) noexcept;
 
     /*! @brief Bytes in the USM allocations the pool holds */
     std::size_t reserved_bytes() noexcept;
@@ -250,7 +261,6 @@ private:
     FreeLists free_;
     // free blocks of each owning queue, dropped once empty
     std::list<OwnedFreeLists> owned_free_;
-    std::uint64_t free_count_ = 0;
     // released blocks waiting for their uses to complete, oldest first
     std::vector<Block *> released_;
     // the first block of each USM allocation, by its address

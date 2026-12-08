@@ -820,6 +820,42 @@ def test_gc_threshold_frees_oldest_cached(queue, caching, gc_threshold):
     assert m.nbytes == 3 * n
 
 
+def test_gc_threshold_frees_oldest_across_pools(queue, caching, gc_threshold):
+    n = 48 * 1024 * 1024
+    dpm.empty_cache()
+    old = dpm.MemoryUSMShared(n, queue=queue)
+    del old
+    recent = dpm.MemoryUSMDevice(n, queue=queue)
+    del recent
+    device = dpm.get_pool_stats(queue, "device")["reserved_bytes"]
+    shared = dpm.get_pool_stats(queue, "shared")["reserved_bytes"]
+    # the next allocation exceeds the threshold by half of either cached one
+    gc_threshold(
+        (device + shared + 1.5 * n) / queue.sycl_device.global_mem_size
+    )
+    m = dpm.MemoryUSMDevice(2 * n, queue=queue)
+    assert dpm.get_pool_stats(queue, "shared")["reserved_bytes"] == shared - n
+    assert (
+        dpm.get_pool_stats(queue, "device")["reserved_bytes"] == device + 2 * n
+    )
+    del m
+
+
+def test_gc_threshold_frees_completed_released(queue, caching, gc_threshold):
+    n = 48 * 1024 * 1024
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=queue)
+    gate = queue.keep_args_alive((m,), [_fill(queue, m, 1)])
+    del m
+    gate.wait()
+    reserved = dpm.get_pool_stats(queue, "device")["reserved_bytes"]
+    gc_threshold(1e-9)
+    # from another pool, so that only the collection reuses the released block
+    s = dpm.MemoryUSMShared(n, queue=queue)
+    assert dpm.get_pool_stats(queue, "device")["reserved_bytes"] == reserved - n
+    del s
+
+
 def test_pooled_memory_is_not_held(queue, caching):
     # the view checks that the pointer is reported as USM-device
     skip_if_usm_types_not_reported(queue)
