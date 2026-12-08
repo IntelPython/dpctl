@@ -103,7 +103,7 @@ To build with ``scikit-build-core``, install the following Python packages:
 A build from source uses the SYCL runtime of the compiler it was built with,
 and so does not require one from PyPI. To install the DPC++ runtime from PyPI
 along with ``dpctl``, request the ``dpcpp_rt`` extra, e.g.
-``python -m pip install --no-build-isolation .[dpcpp_rt]``.
+``python -m pip install --no-build-isolation ".[dpcpp_rt]"``.
 
 To build and install, run:
 

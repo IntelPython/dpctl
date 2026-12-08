@@ -68,7 +68,7 @@ docs = [
   "sphinxcontrib-programoutput",
   "sphinxcontrib-spelling"
 ]
-dpcpp_rt = ["intel-cmplr-lib-rt", "intel-sycl-rt"]
+dpcpp_rt = ["intel-cmplr-lib-rt>=2026.0", "intel-sycl-rt>=2026.0"]
 
 [project.urls]
 Changelog = "https://github.com/IntelPython/dpctl/blob/master/CHANGELOG.md"
