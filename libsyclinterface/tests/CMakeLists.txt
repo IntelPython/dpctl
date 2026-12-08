@@ -29,6 +29,29 @@ file(GLOB_RECURSE
     sources ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 )
 
+# Shared library with SYCL kernels loaded by the DPCTLKernelId_LoadLibrary tests
+set(_kernel_library_source ${CMAKE_CURRENT_SOURCE_DIR}/test_kernel_library.cpp)
+list(REMOVE_ITEM sources ${_kernel_library_source})
+add_library(dpctl_test_kernel_library SHARED EXCLUDE_FROM_ALL
+    ${_kernel_library_source}
+)
+add_sycl_to_target(
+    TARGET dpctl_test_kernel_library
+    SOURCES ${_kernel_library_source}
+)
+if(_dpctl_sycl_targets)
+    target_compile_options(
+        dpctl_test_kernel_library
+        PRIVATE
+        ${_dpctl_sycl_target_compile_options}
+    )
+    target_link_options(
+        dpctl_test_kernel_library
+        PRIVATE
+        ${_dpctl_sycl_target_link_options}
+    )
+endif()
+
 # Add all dpctl sources into a single executable so that we can run coverage
 # analysis and generate a report.
 add_executable(dpctl_c_api_tests
@@ -51,6 +74,8 @@ add_sycl_to_target(
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_interface.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_state_interface.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_library_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_invalid_filters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_manager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit.cpp
@@ -79,6 +104,11 @@ target_link_libraries(dpctl_c_api_tests
     GTest::gtest_main
     GTest::GTest
     DPCTLSyclInterface
+)
+add_dependencies(dpctl_c_api_tests dpctl_test_kernel_library)
+target_compile_definitions(dpctl_c_api_tests
+    PRIVATE
+    DPCTL_TEST_KERNEL_LIBRARY="$<TARGET_FILE:dpctl_test_kernel_library>"
 )
 target_include_directories(dpctl_c_api_tests
     PRIVATE

@@ -183,6 +183,10 @@ cdef extern from "syclinterface/dpctl_sycl_types.h":
     cdef struct DPCTLOpaqueSyclKernel
     cdef struct DPCTLOpaqueSyclPlatform
     cdef struct DPCTLOpaqueSyclKernelBundle
+    cdef struct DPCTLOpaqueSyclInputKernelBundle
+    cdef struct DPCTLOpaqueSyclObjectKernelBundle
+    cdef struct DPCTLOpaqueSyclKernelId
+    cdef struct DPCTLOpaqueSyclDeviceImage
     cdef struct DPCTLOpaqueSyclQueue
     cdef struct DPCTLOpaqueSyclUSM
 
@@ -193,6 +197,10 @@ cdef extern from "syclinterface/dpctl_sycl_types.h":
     ctypedef DPCTLOpaqueSyclKernel *DPCTLSyclKernelRef
     ctypedef DPCTLOpaqueSyclPlatform *DPCTLSyclPlatformRef
     ctypedef DPCTLOpaqueSyclKernelBundle *DPCTLSyclKernelBundleRef
+    ctypedef DPCTLOpaqueSyclInputKernelBundle *DPCTLSyclInputKernelBundleRef
+    ctypedef DPCTLOpaqueSyclObjectKernelBundle *DPCTLSyclObjectKernelBundleRef
+    ctypedef DPCTLOpaqueSyclKernelId *DPCTLSyclKernelIdRef
+    ctypedef DPCTLOpaqueSyclDeviceImage *DPCTLSyclDeviceImageRef
     ctypedef DPCTLOpaqueSyclQueue *DPCTLSyclQueueRef
     ctypedef DPCTLOpaqueSyclUSM *DPCTLSyclUSMRef
 
@@ -441,19 +449,39 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_interface.h":
     cdef size_t DPCTLKernel_GetNumArgs(const DPCTLSyclKernelRef KRef)
     cdef void DPCTLKernel_Delete(DPCTLSyclKernelRef KRef)
     cdef DPCTLSyclKernelRef DPCTLKernel_Copy(const DPCTLSyclKernelRef KRef)
+    cdef DPCTLDeviceVectorRef DPCTLKernel_GetDevices(
+        const DPCTLSyclKernelRef KRef)
     cdef size_t DPCTLKernel_GetWorkGroupSize(const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetWorkGroupSizeForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef size_t DPCTLKernel_GetPreferredWorkGroupSizeMultiple(
-        const DPCTLSyclKernelRef KRef
-    )
+        const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef size_t DPCTLKernel_GetPrivateMemSize(const DPCTLSyclKernelRef KRef)
+    cdef size_t DPCTLKernel_GetPrivateMemSizeForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetMaxNumSubGroups(const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetMaxNumSubGroupsForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetMaxSubGroupSize(const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetMaxSubGroupSizeForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileNumSubGroups(
-        const DPCTLSyclKernelRef KRef
-    )
+        const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetCompileNumSubGroupsForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
     cdef uint32_t DPCTLKernel_GetCompileSubGroupSize(
-        const DPCTLSyclKernelRef KRef
-    )
+        const DPCTLSyclKernelRef KRef)
+    cdef uint32_t DPCTLKernel_GetCompileSubGroupSizeForDevice(
+        const DPCTLSyclKernelRef KRef,
+        const DPCTLSyclDeviceRef DRef)
 
 
 cdef extern from "syclinterface/dpctl_sycl_platform_manager.h":
@@ -560,6 +588,185 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_bundle_interface.h":
     cdef DPCTLSyclKernelBundleRef DPCTLKernelBundle_Copy(
         const DPCTLSyclKernelBundleRef KBRef)
 
+    cdef struct DPCTLKernelIdVector
+    ctypedef DPCTLKernelIdVector *DPCTLKernelIdVectorRef
+    cdef DPCTLKernelIdVectorRef DPCTLKernelIdVector_Create()
+    cdef DPCTLKernelIdVectorRef DPCTLKernelIdVector_CreateFromArray(
+        size_t nelems,
+        DPCTLSyclKernelIdRef *elems)
+    cdef void DPCTLKernelIdVector_Delete(DPCTLKernelIdVectorRef KIdVRef)
+
+    ctypedef bool (*DPCTLDeviceImageSelectorFn)(
+        DPCTLSyclDeviceImageRef ImgRef, void *UserData) noexcept
+    cdef bool DPCTLDeviceImage_HasKernel(
+        const DPCTLSyclDeviceImageRef ImgRef,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
+    cdef DPCTLSyclInputKernelBundleRef \
+        DPCTLInputKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
+    cdef DPCTLSyclObjectKernelBundleRef \
+        DPCTLObjectKernelBundle_CreateFromContextWithSelector(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            DPCTLDeviceImageSelectorFn Selector,
+            void *UserData)
+    cdef size_t DPCTLKernelIdVector_Size(DPCTLKernelIdVectorRef KIdVRef)
+    cdef DPCTLSyclKernelIdRef DPCTLKernelIdVector_GetAt(
+        DPCTLKernelIdVectorRef KIdVRef,
+        size_t index)
+
+    cdef const char *DPCTLKernelId_GetName(const DPCTLSyclKernelIdRef KIdRef)
+    cdef bool DPCTLKernelId_AreEq(
+        const DPCTLSyclKernelIdRef KIdRef1,
+        const DPCTLSyclKernelIdRef KIdRef2)
+    cdef size_t DPCTLKernelId_Hash(const DPCTLSyclKernelIdRef KIdRef)
+    cdef DPCTLSyclKernelIdRef DPCTLKernelId_Copy(
+        const DPCTLSyclKernelIdRef KIdRef)
+    cdef void DPCTLKernelId_Delete(DPCTLSyclKernelIdRef KIdRef)
+    cdef DPCTLKernelIdVectorRef DPCTLKernelId_GetAll()
+    cdef DPCTLKernelIdVectorRef DPCTLKernelId_LoadLibrary(const char *Path)
+    cdef bool DPCTLKernelId_IsCompatible(
+        const DPCTLKernelIdVectorRef KIdVRef,
+        const DPCTLSyclDeviceRef DRef)
+
+    cdef DPCTLSyclContextRef DPCTLKernelBundle_GetContext(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef DPCTLDeviceVectorRef DPCTLKernelBundle_GetDevices(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef _backend_type DPCTLKernelBundle_GetBackend(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef bool DPCTLKernelBundle_IsEmpty(const DPCTLSyclKernelBundleRef KBRef)
+    cdef DPCTLKernelIdVectorRef DPCTLKernelBundle_GetKernelIds(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef bool DPCTLKernelBundle_HasKernelId(
+        const DPCTLSyclKernelBundleRef KBRef,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef bool DPCTLKernelBundle_ContainsSpecializationConstants(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef bool DPCTLKernelBundle_NativeSpecializationConstant(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef size_t DPCTLKernelBundle_GetNumDeviceImages(
+        const DPCTLSyclKernelBundleRef KBRef)
+    cdef bool DPCTLKernelBundle_DeviceImageHasKernel(
+        const DPCTLSyclKernelBundleRef KBRef,
+        size_t Index,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef DPCTLSyclKernelBundleRef DPCTLKernelBundle_Join(
+        size_t NumKBRefs, const DPCTLSyclKernelBundleRef *KBRefs)
+    cdef DPCTLSyclKernelBundleRef DPCTLKernelBundle_CreateFromContext(
+        const DPCTLSyclContextRef CRef,
+        const DPCTLDeviceVectorRef DVRef,
+        const DPCTLKernelIdVectorRef KIdVRef)
+    cdef bool DPCTLKernelBundle_CanCreateFromContext(
+        const DPCTLSyclContextRef CRef,
+        const DPCTLDeviceVectorRef DVRef,
+        const DPCTLKernelIdVectorRef KIdVRef)
+    cdef DPCTLSyclKernelRef DPCTLKernelBundle_GetKernelById(
+        const DPCTLSyclKernelBundleRef KBRef,
+        const DPCTLSyclKernelIdRef KIdRef)
+
+    cdef DPCTLSyclContextRef DPCTLInputKernelBundle_GetContext(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef DPCTLDeviceVectorRef DPCTLInputKernelBundle_GetDevices(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef _backend_type DPCTLInputKernelBundle_GetBackend(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef bool DPCTLInputKernelBundle_IsEmpty(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef DPCTLKernelIdVectorRef DPCTLInputKernelBundle_GetKernelIds(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef bool DPCTLInputKernelBundle_HasKernelId(
+        const DPCTLSyclInputKernelBundleRef KBRef,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef bool DPCTLInputKernelBundle_ContainsSpecializationConstants(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef bool DPCTLInputKernelBundle_NativeSpecializationConstant(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef size_t DPCTLInputKernelBundle_GetNumDeviceImages(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef bool DPCTLInputKernelBundle_DeviceImageHasKernel(
+        const DPCTLSyclInputKernelBundleRef KBRef,
+        size_t Index,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Join(
+        size_t NumKBRefs, const DPCTLSyclInputKernelBundleRef *KBRefs)
+    cdef DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_CreateFromContext(
+        const DPCTLSyclContextRef CRef,
+        const DPCTLDeviceVectorRef DVRef,
+        const DPCTLKernelIdVectorRef KIdVRef)
+    cdef bool DPCTLInputKernelBundle_CanCreateFromContext(
+        const DPCTLSyclContextRef CRef,
+        const DPCTLDeviceVectorRef DVRef,
+        const DPCTLKernelIdVectorRef KIdVRef)
+    cdef DPCTLSyclInputKernelBundleRef DPCTLInputKernelBundle_Copy(
+        const DPCTLSyclInputKernelBundleRef KBRef)
+    cdef void DPCTLInputKernelBundle_Delete(DPCTLSyclInputKernelBundleRef KBRef)
+    cdef DPCTLSyclObjectKernelBundleRef DPCTLInputKernelBundle_Compile(
+        const DPCTLSyclInputKernelBundleRef KBRef,
+        const DPCTLDeviceVectorRef DVRef)
+    cdef DPCTLSyclKernelBundleRef DPCTLInputKernelBundle_Build(
+        const DPCTLSyclInputKernelBundleRef KBRef,
+        const DPCTLDeviceVectorRef DVRef)
+
+    cdef DPCTLSyclContextRef DPCTLObjectKernelBundle_GetContext(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef DPCTLDeviceVectorRef DPCTLObjectKernelBundle_GetDevices(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef _backend_type DPCTLObjectKernelBundle_GetBackend(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef bool DPCTLObjectKernelBundle_IsEmpty(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef DPCTLKernelIdVectorRef DPCTLObjectKernelBundle_GetKernelIds(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef bool DPCTLObjectKernelBundle_HasKernelId(
+        const DPCTLSyclObjectKernelBundleRef KBRef,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef bool DPCTLObjectKernelBundle_ContainsSpecializationConstants(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef bool DPCTLObjectKernelBundle_NativeSpecializationConstant(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef size_t DPCTLObjectKernelBundle_GetNumDeviceImages(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef bool DPCTLObjectKernelBundle_DeviceImageHasKernel(
+        const DPCTLSyclObjectKernelBundleRef KBRef,
+        size_t Index,
+        const DPCTLSyclKernelIdRef KIdRef,
+        const DPCTLSyclDeviceRef DRef)
+    cdef DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Join(
+        size_t NumKBRefs, const DPCTLSyclObjectKernelBundleRef *KBRefs)
+    cdef DPCTLSyclObjectKernelBundleRef \
+        DPCTLObjectKernelBundle_CreateFromContext(
+            const DPCTLSyclContextRef CRef,
+            const DPCTLDeviceVectorRef DVRef,
+            const DPCTLKernelIdVectorRef KIdVRef)
+    cdef bool DPCTLObjectKernelBundle_CanCreateFromContext(
+        const DPCTLSyclContextRef CRef,
+        const DPCTLDeviceVectorRef DVRef,
+        const DPCTLKernelIdVectorRef KIdVRef)
+    cdef DPCTLSyclObjectKernelBundleRef DPCTLObjectKernelBundle_Copy(
+        const DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef void DPCTLObjectKernelBundle_Delete(
+        DPCTLSyclObjectKernelBundleRef KBRef)
+    cdef DPCTLSyclKernelBundleRef DPCTLObjectKernelBundle_Link(
+        size_t NumKBRefs,
+        const DPCTLSyclObjectKernelBundleRef *KBRefs,
+        const DPCTLDeviceVectorRef DVRef)
+
     cdef struct DPCTLBuildOptionList
     cdef struct DPCTLKernelNameList
     cdef struct DPCTLVirtualHeaderList
@@ -588,6 +795,24 @@ cdef extern from "syclinterface/dpctl_sycl_kernel_bundle_interface.h":
     cdef DPCTLKernelBuildLogRef DPCTLKernelBuildLog_Create()
     cdef void DPCTLKernelBuildLog_Delete(DPCTLKernelBuildLogRef Ref)
     cdef const char *DPCTLKernelBuildLog_Get(DPCTLKernelBuildLogRef)
+
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+            const DPCTLSyclContextRef Ctx,
+            const DPCTLSyclDeviceRef Dev,
+            const void *IL,
+            size_t Length,
+            const char *CompileOpts,
+            size_t NumSpecConsts,
+            const _spec_const *SpecConsts,
+            DPCTLKernelBuildLogRef BuildLog)
+    cdef DPCTLSyclKernelBundleRef \
+        DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+            const DPCTLSyclContextRef Ctx,
+            const DPCTLSyclDeviceRef Dev,
+            const char *Source,
+            const char *CompileOpts,
+            DPCTLKernelBuildLogRef BuildLog)
 
     cdef bool DPCTLKernelBundle_CreateFromSYCLSource_Available()
 

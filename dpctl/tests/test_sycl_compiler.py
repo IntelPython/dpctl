@@ -166,12 +166,12 @@ def _check_cpython_api_SyclKernel_Make(krn):
     )
     assert krn.get_function_name() == k2.get_function_name()
     assert krn.get_num_args() == k2.get_num_args()
-    assert krn.work_group_size == k2.work_group_size
+    assert krn.get_work_group_size() == k2.get_work_group_size()
 
     k3 = make_kernel_fn(krn.addressof_ref(), ctypes.c_void_p(None))
     assert k3.get_function_name() == "default_name"
     assert krn.get_num_args() == k3.get_num_args()
-    assert krn.work_group_size == k3.work_group_size
+    assert krn.get_work_group_size() == k3.get_work_group_size()
 
 
 def _check_multi_kernel_bundle(kb):
@@ -197,19 +197,19 @@ def _check_multi_kernel_bundle(kb):
 
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.get_work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.get_preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.get_private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.get_max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.get_max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.get_compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.get_compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(kb)
@@ -292,6 +292,28 @@ def test_create_kernel_bundle_from_invalid_src_ocl():
     }"
     with pytest.raises(dpc.SyclKernelBundleCompilationError):
         dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
+
+
+@pytest.mark.unsupported_on_acpp
+def test_invalid_src_ocl_reports_build_log():
+    q = _get_opencl_queue_or_skip()
+    invalid_oclSrc = "kernel void add(global int* a) { a[0] = b; }"
+    with pytest.raises(dpc.SyclKernelBundleCompilationError) as e:
+        dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
+    assert "Build log:" in str(e.value)
+
+
+def test_create_kernel_bundle_from_non_contiguous_spirv():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+    spirv_file = get_spirv_abspath("multi_kernel.spv")
+    with open(spirv_file, "rb") as fin:
+        spirv = fin.read()
+    strided = np.frombuffer(spirv * 2, dtype=np.uint8)[::2]
+    with pytest.raises(ValueError):
+        dpc.create_kernel_bundle_from_spirv(q, strided)
 
 
 @pytest.mark.unsupported_on_acpp
@@ -627,19 +649,19 @@ def test_create_kernel_bundle_from_sycl_source(queue_selector):
         assert 3 == krn.get_num_args()
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.get_work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.get_preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.get_private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.get_max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.get_max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.get_compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.get_compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(prog)
