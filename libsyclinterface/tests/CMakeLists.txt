@@ -1,3 +1,36 @@
+# Configured on its own, the tests build against an installed dpctl, found
+# with -DDpctl_DIR=$(python -m dpctl --cmakedir)
+if(NOT TARGET DPCTLSyclInterface)
+    cmake_minimum_required(VERSION 3.21...3.27 FATAL_ERROR)
+    project(dpctl_c_api_tests LANGUAGES C CXX)
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED True)
+    find_package(IntelSYCL REQUIRED
+        PATHS ${CMAKE_CURRENT_SOURCE_DIR}/../../cmake NO_DEFAULT_PATH
+    )
+    find_package(Dpctl REQUIRED)
+    get_filename_component(_dpctl_dir "${Dpctl_INCLUDE_DIR}" DIRECTORY)
+    add_library(DPCTLSyclInterface SHARED IMPORTED)
+    if(WIN32)
+        set_target_properties(DPCTLSyclInterface PROPERTIES
+            IMPORTED_LOCATION "${_dpctl_dir}/DPCTLSyclInterface.dll"
+            IMPORTED_IMPLIB "${_dpctl_dir}/DPCTLSyclInterface.lib"
+        )
+    else()
+        set_target_properties(DPCTLSyclInterface PROPERTIES
+            IMPORTED_LOCATION "${_dpctl_dir}/libDPCTLSyclInterface.so"
+        )
+    endif()
+    set(_dpctl_capi_include_dir "${Dpctl_INCLUDE_DIR}/syclinterface")
+    # the SYCL runtime may not be loadable at build time, so list the tests
+    # when ctest runs
+    set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
+else()
+    set(_dpctl_capi_include_dir
+        "${CMAKE_CURRENT_SOURCE_DIR}/../include/syclinterface"
+    )
+endif()
+
 find_package(GTest REQUIRED)
 
 # We need thread support for gtest
@@ -83,7 +116,7 @@ target_link_libraries(dpctl_c_api_tests
 target_include_directories(dpctl_c_api_tests
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../helper/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../include/syclinterface"
+    "${_dpctl_capi_include_dir}"
 )
 target_include_directories(dpctl_c_api_tests
     SYSTEM PRIVATE
@@ -180,11 +213,13 @@ endif()
 
 if(WIN32)
     # Windows has no rpath, and test discovery runs the executable after the
-    # link, so put DPCTLSyclInterface.dll next to it
+    # link, so put DPCTLSyclInterface.dll, and GTest's DLLs if it has any,
+    # next to it
     add_custom_command(TARGET dpctl_c_api_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:DPCTLSyclInterface>
+            $<TARGET_RUNTIME_DLLS:dpctl_c_api_tests>
             $<TARGET_FILE_DIR:dpctl_c_api_tests>
+        COMMAND_EXPAND_LISTS
     )
 endif()
 

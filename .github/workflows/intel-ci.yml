@@ -200,6 +200,257 @@ jobs:
           python ci/hooks.py --kind wheel --python "$PYTHON_VERSION" --artifacts "$RUNNER_TEMP/artifacts"
           --work "$RUNNER_TEMP/hooks" --event "$EVENT" --commit "$COMMIT"
 
+  # libDPCTLSyclInterface does not depend on Python, so the C API tests run against the newest regular Python's
+  # conda package and wheel, built with the compiler version the package was built with.
+  c-api-linux:
+    name: Test C API Linux ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ fromJSON(needs.matrix.outputs.examples-linux).include[0].python }}
+    needs: [matrix, build, build-wheel]
+    runs-on: ${{ vars.GH_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [conda, wheel]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      PYTHON_VER: ${{ fromJSON(needs.matrix.outputs.examples-linux).include[0].python }}
+      # keep in sync with conda-recipe/conda_build_config.yaml
+      GCC_CMPLR_VERSION: '15'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dpctl Linux ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ env.PYTHON_VER }}
+          path: ${{ runner.temp }}/${{ matrix.kind == 'wheel' && 'wheels' || 'channel/linux-64' }}
+
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
+          activate-environment: ""
+          conda-remove-defaults: "true"
+
+      - name: Index the package and name its exact build
+        if: matrix.kind == 'conda'
+        run: |
+          conda env update -q -n base --file environments/conda_index.yml
+          conda index "$RUNNER_TEMP/channel"
+          python ci/package_spec.py "$RUNNER_TEMP/channel" "$PYTHON_VER" >> "$GITHUB_ENV"
+
+      - name: Create the package's environment
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" = conda ]; then
+            conda create -y -p "$RUNNER_TEMP/runtime" "$DPCTL_SPEC" "$PYTHON_SPEC" intel-opencl-rt \
+              -c "$RUNNER_TEMP/channel" -c conda-forge --override-channels
+          else
+            conda create -y -p "$RUNNER_TEMP/runtime" "python ${PYTHON_VER}.* *_cp${PYTHON_VER/./}" pip \
+              -c conda-forge --override-channels
+            "$RUNNER_TEMP/runtime/bin/python" -m pip install --no-input "$RUNNER_TEMP"/wheels/*.whl intel-opencl-rt
+          fi
+          conda list -p "$RUNNER_TEMP/runtime"
+
+      - name: Read the compiler version the package was built with
+        # Not from the checkout root, where the dpctl sources would shadow the package
+        working-directory: ${{ runner.temp }}
+        run: |
+          conda activate "$RUNNER_TEMP/runtime"
+          config="$(python -m dpctl --include-dir)/syclinterface/Config/dpctl_config.h"
+          version=$(sed -n 's/^#define DPCTL_DPCPP_VERSION "\(.*\)"$/\1/p' "$config")
+          if [ -z "$version" ]; then
+            echo "::error::no DPCTL_DPCPP_VERSION in $config"
+            exit 1
+          fi
+          echo "DPCPP_VERSION=$version" | tee -a "$GITHUB_ENV"
+
+      - name: Create the compiler's environment
+        if: matrix.kind == 'conda'
+        run: |
+          conda create -y -p "$RUNNER_TEMP/build_env" "dpcpp_linux-64=$DPCPP_VERSION" \
+            "gxx_linux-64=$GCC_CMPLR_VERSION" "sysroot_linux-64>=2.28" gtest cmake ninja \
+            -c conda-forge --override-channels
+          conda list -p "$RUNNER_TEMP/build_env"
+
+      - name: Install icx from Intel's repository
+        # The wheel builds with icx from Intel's yum repository, see ci/install_icx.py
+        if: matrix.kind == 'wheel'
+        run: |
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneAPI.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q "intel-oneapi-compiler-dpcpp-cpp-${DPCPP_VERSION%.*}" libgtest-dev ninja-build
+          icx_root="/opt/intel/oneapi/compiler/${DPCPP_VERSION%.*}"
+          if ! "$icx_root/bin/icpx" --version | grep -qF "$DPCPP_VERSION"; then
+            "$icx_root/bin/icpx" --version
+            echo "::error::the wheel was built with icx $DPCPP_VERSION, which Intel's apt repository does not have"
+            exit 1
+          fi
+          echo "ICX_ROOT=$icx_root" >> "$GITHUB_ENV"
+
+      - name: Build the C API tests against the package
+        working-directory: ${{ runner.temp }}
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          conda activate "$RUNNER_TEMP/runtime"
+          dpctl_cmake_dir=$(python -m dpctl --cmakedir)
+          python_exe=$(command -v python)
+          if [ "$KIND" = conda ]; then
+            conda activate --stack "$RUNNER_TEMP/build_env"
+            # RUNPATH rather than RPATH, so LD_LIBRARY_PATH picks the package's SYCL runtime
+            export LDFLAGS="$LDFLAGS -Wl,--enable-new-dtags"
+            cc=icx
+            cxx=icpx
+          else
+            cc="$ICX_ROOT/bin/icx"
+            cxx="$ICX_ROOT/bin/icpx"
+          fi
+          cmake -S "$GITHUB_WORKSPACE/libsyclinterface/tests" -B capi -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" \
+            -DDpctl_DIR="$dpctl_cmake_dir" -DPython_EXECUTABLE="$python_exe"
+          cmake --build capi --target dpctl_c_api_tests
+
+      - name: Run the C API tests
+        working-directory: ${{ runner.temp }}/capi
+        env:
+          DPCTL_VERBOSITY: warning
+        run: |
+          conda activate "$RUNNER_TEMP/runtime"
+          # intel-opencl-rt's CPU runtime, in lib/intel-ocl-cpu/ for the conda package
+          OCL_ICD_FILENAMES=$(find "$CONDA_PREFIX/lib" -name libintelocl.so -print -quit)
+          export OCL_ICD_FILENAMES
+          export LD_LIBRARY_PATH="$CONDA_PREFIX/lib"
+          python -m dpctl -f
+          python -c "import dpctl, sys; sys.exit(not dpctl.get_devices())" || {
+            echo "::error::no SYCL device, so the tests would skip everything"
+            exit 1
+          }
+          ldd ./dpctl_c_api_tests | grep -E "DPCTLSyclInterface|libsycl|gtest"
+          ./dpctl_c_api_tests
+
+  c-api-windows:
+    name: Test C API Windows ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ fromJSON(needs.matrix.outputs.examples-windows).include[0].python }}
+    needs: [matrix, build, build-wheel]
+    runs-on: ${{ vars.GH_CI_WINDOWS_RUNNER || 'windows-2022' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [conda, wheel]
+    defaults:
+      run:
+        shell: cmd /C CALL {0}
+    env:
+      PYTHON_VER: ${{ fromJSON(needs.matrix.outputs.examples-windows).include[0].python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dpctl Windows ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ env.PYTHON_VER }}
+          path: ${{ runner.temp }}/${{ matrix.kind == 'wheel' && 'wheels' || 'channel/win-64' }}
+
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
+          activate-environment: ""
+          conda-remove-defaults: "true"
+
+      - name: Index the package and name its exact build
+        if: matrix.kind == 'conda'
+        shell: bash -el {0}
+        run: |
+          conda env update -q -n base --file environments/conda_index.yml
+          conda index "$RUNNER_TEMP/channel"
+          python ci/package_spec.py "$RUNNER_TEMP/channel" "$PYTHON_VER" >> "$GITHUB_ENV"
+
+      - name: Create the package's environment
+        shell: bash -el {0}
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" = conda ]; then
+            conda create -y -p "$RUNNER_TEMP/runtime" "$DPCTL_SPEC" "$PYTHON_SPEC" intel-opencl-rt \
+              -c "$RUNNER_TEMP/channel" -c conda-forge --override-channels
+          else
+            conda create -y -p "$RUNNER_TEMP/runtime" "python ${PYTHON_VER}.* *_cp${PYTHON_VER/./}" pip \
+              -c conda-forge --override-channels
+            "$RUNNER_TEMP/runtime/python.exe" -m pip install --no-input "$RUNNER_TEMP"/wheels/*.whl intel-opencl-rt
+          fi
+          conda list -p "$RUNNER_TEMP/runtime"
+
+      - name: Read the compiler version the package was built with
+        # Not from the checkout root, where the dpctl sources would shadow the package
+        working-directory: ${{ runner.temp }}
+        shell: bash -el {0}
+        run: |
+          conda activate "$RUNNER_TEMP/runtime"
+          config="$(python -m dpctl --include-dir)/syclinterface/Config/dpctl_config.h"
+          version=$(sed -n 's/^#define DPCTL_DPCPP_VERSION "\(.*\)"\r*$/\1/p' "$config")
+          if [ -z "$version" ]; then
+            echo "::error::no DPCTL_DPCPP_VERSION in $config"
+            exit 1
+          fi
+          echo "DPCPP_VERSION=$version" | tee -a "$GITHUB_ENV"
+
+      - name: Create the compiler's environment
+        # conda-forge's icx, which the conda package and the wheel both build with
+        shell: bash -el {0}
+        run: |
+          conda create -y -p "$RUNNER_TEMP/build_env" "dpcpp_win-64=$DPCPP_VERSION" vs2022_win-64 \
+            gtest cmake ninja -c conda-forge --override-channels
+          conda list -p "$RUNNER_TEMP/build_env"
+
+      - name: Register the OpenCL CPU driver with the ICD loader
+        shell: pwsh
+        run: |
+          $vendors = "HKLM:\SOFTWARE\Khronos\OpenCL\Vendors"
+          $prefix = Join-Path $env:RUNNER_TEMP runtime
+          $drivers = @(Get-ChildItem -Recurse -ErrorAction SilentlyContinue -Filter intelocl64.dll -Path "$prefix\Library\bin")
+          if ($drivers.Count -eq 0) { throw "intel-opencl-rt installed no OpenCL CPU driver under $prefix" }
+          if (-not (Test-Path $vendors)) { New-Item -Path $vendors -Force | Out-Null }
+          foreach ($driver in $drivers) {
+            New-ItemProperty -Path $vendors -Name $driver.FullName -Value 0 -PropertyType DWord -Force | Out-Null
+          }
+          Get-ItemProperty -Path $vendors
+
+      - name: Build the C API tests against the package
+        working-directory: ${{ runner.temp }}
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\runtime" || exit /b 1
+          for /f "delims=" %%i in ('python -m dpctl --cmakedir') do set "DPCTL_CMAKE_DIR=%%i"
+          for /f "delims=" %%i in ('python -c "import sys; print(sys.executable)"') do set "PYTHON_EXE=%%i"
+          call conda activate --stack "%RUNNER_TEMP%\build_env" || exit /b 1
+          cmake -S "%GITHUB_WORKSPACE%\libsyclinterface\tests" -B capi -G Ninja ^
+              -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=icx -DCMAKE_CXX_COMPILER=icx ^
+              "-DDpctl_DIR=%DPCTL_CMAKE_DIR:\=/%" "-DPython_EXECUTABLE=%PYTHON_EXE:\=/%" || exit /b 1
+          cmake --build capi --target dpctl_c_api_tests || exit /b 1
+
+      - name: Run the C API tests
+        # DPCTLSyclInterface.dll and GTest's DLLs are next to the tests, the SYCL runtime is the package's
+        working-directory: ${{ runner.temp }}/capi
+        env:
+          DPCTL_VERBOSITY: warning
+        run: |
+          @echo on
+          call conda activate "%RUNNER_TEMP%\runtime" || exit /b 1
+          python -m dpctl -f || exit /b 1
+          python -c "import dpctl, sys; sys.exit(not dpctl.get_devices())" || (
+            echo ::error::no SYCL device, so the tests would skip everything
+            exit /b 1
+          )
+          dpctl_c_api_tests.exe || exit /b 1
+
   # The examples build against the newest regular and free-threaded packages; they wait for the builds, not the tests.
   examples-linux:
     name: Test examples ${{ matrix.name }} Python ${{ matrix.python }}
@@ -446,7 +697,7 @@ jobs:
   # The dev channel on anaconda.org, which docs and the nightly run-tests-from-dppy-bits.yaml read.
   upload:
     name: Upload to anaconda.org
-    needs: [test, test-wheel]
+    needs: [test, test-wheel, c-api-linux, c-api-windows]
     if: |
       github.repository == 'IntelPython/dpctl' &&
       github.event_name == 'push' &&
