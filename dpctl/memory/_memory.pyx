@@ -1497,7 +1497,7 @@ def _configure_pool_from_environment():
             continue
         try:
             setter(value)
-        except ValueError as e:
+        except (ValueError, OverflowError) as e:
             warnings.warn(
                 f"Ignoring {name}={value!r}: {e}", RuntimeWarning, stacklevel=2
             )
