@@ -78,14 +78,16 @@ def resolve_compilers(
     return c_compiler, cxx_compiler
 
 
-def run(cmd: list[str], env: dict[str, str] = None, cwd: str = None):
+def run(
+    cmd: list[str], env: dict[str, str] | None = None, cwd: str | None = None
+):
     print("+", " ".join(cmd))
     subprocess.check_call(
         cmd, env=env or os.environ.copy(), cwd=cwd or os.getcwd()
     )
 
 
-def capture_cmd_output(cmd: list[str], cwd: str = None):
+def capture_cmd_output(cmd: list[str], cwd: str | None = None):
     print("+", " ".join(cmd))
     return (
         subprocess.check_output(cmd, cwd=cwd or os.getcwd())

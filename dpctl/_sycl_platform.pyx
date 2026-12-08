@@ -720,7 +720,7 @@ cdef class SyclPlatform(_SyclPlatform):
                 Default: ``dpctl.device_type.all``.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 A tuple of :class:`dpctl.SyclDevice` objects
                 that belong to this platform.
 
@@ -792,7 +792,7 @@ cdef class SyclPlatform(_SyclPlatform):
         associated with :class:`dpctl.SyclPlatform` instance.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 A tuple of composite :class:`dpctl.SyclDevice` objects
                 that belong to this platform.
 
@@ -927,7 +927,7 @@ cpdef tuple get_platforms():
     Returns a tuple of all available SYCL platforms on the system.
 
     Returns:
-        Tuple[:class:`.SyclPlatform`]:
+        tuple[:class:`.SyclPlatform`]:
             A tuple of SYCL platforms on the system.
     """
     cdef list platforms = []

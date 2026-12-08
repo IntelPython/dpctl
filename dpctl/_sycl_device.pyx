@@ -380,7 +380,7 @@ cdef inline void _raise_invalid_peer_access(
     return
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _cached_filter_string(d : SyclDevice):
     """
     Internal utility to compute filter_string of input SyclDevice
@@ -1180,7 +1180,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A one-tuple with the maximum allowed value for a 1D range
                 used to enqueue a kernel on the device.
         """
@@ -1203,7 +1203,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A two-tuple with the maximum allowed value for each
                 dimension of a 2D range used to enqueue a kernel on the device.
         """
@@ -1228,7 +1228,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A three-tuple with the maximum allowed value for
                 each dimension of a 3D range used to enqueue a kernel on
                 the device.
@@ -1247,7 +1247,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A three-tuple whose length depends on the number of
                 work-group dimensions supported by the device.
 
@@ -1323,7 +1323,7 @@ cdef class SyclDevice(_SyclDevice):
                 (4, 8, 16, 32, 64)
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 Tuple of supported sub-group sizes.
         """
         cdef size_t *sg_sizes = NULL
@@ -1751,7 +1751,7 @@ cdef class SyclDevice(_SyclDevice):
                 Number of sub-devices to partition into.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1777,7 +1777,7 @@ cdef class SyclDevice(_SyclDevice):
         with ``M`` compute units is created.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1823,7 +1823,7 @@ cdef class SyclDevice(_SyclDevice):
         affinity domain based on the ``domain`` parameter.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1867,7 +1867,7 @@ cdef class SyclDevice(_SyclDevice):
                     print("Device partitioning by affinity was not successful.")
 
         Args:
-            partition (Union[int, str, List[int]]):
+            partition (int | str | list[int]):
                 Specification to partition the device as follows:
 
                 - Specifying an int (``count``)
@@ -1888,7 +1888,7 @@ cdef class SyclDevice(_SyclDevice):
                     sub-device with ``M`` compute units is created.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1983,7 +1983,7 @@ cdef class SyclDevice(_SyclDevice):
         device, i.e., if `is_composite` is ``False``.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Tuple of component devices.
 
         Raises:
@@ -2473,7 +2473,7 @@ cdef class SyclDevice(_SyclDevice):
         describing half-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2495,7 +2495,7 @@ cdef class SyclDevice(_SyclDevice):
         describing single-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2517,7 +2517,7 @@ cdef class SyclDevice(_SyclDevice):
         describing double-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2539,7 +2539,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic memory order capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported memory orders.
 
         Raises:
@@ -2560,7 +2560,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic fence order capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported fence orders.
 
         Raises:
@@ -2581,7 +2581,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic memory scope capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported memory scopes.
 
         Raises:
@@ -2602,7 +2602,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic fence scope capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported fence scopes.
 
         Raises:
@@ -2623,7 +2623,7 @@ cdef class SyclDevice(_SyclDevice):
         describing supported partition properties of the device.
 
         Returns:
-            Tuple[:class:`dpctl.partition_property`]:
+            tuple[:class:`dpctl.partition_property`]:
                 Tuple of supported partition properties.
 
         Raises:
@@ -2646,7 +2646,7 @@ cdef class SyclDevice(_SyclDevice):
         affinity domains of the device.
 
         Returns:
-            Tuple[str]:
+            tuple[str]:
                 Tuple of supported affinity domain names.
 
         Raises:

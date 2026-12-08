@@ -467,7 +467,7 @@ cdef class SyclContext(_SyclContext):
         :class:`dpctl.SyclContext` instance.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 A tuple of :class:`dpctl.SyclDevice` objects
                 that belong to this context.
 
@@ -542,7 +542,7 @@ cdef class SyclContext(_SyclContext):
         memory order capabilities of the context.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported memory orders.
 
         Raises:
@@ -563,7 +563,7 @@ cdef class SyclContext(_SyclContext):
         fence order capabilities of the context.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported fence orders.
 
         Raises:
@@ -584,7 +584,7 @@ cdef class SyclContext(_SyclContext):
         memory scope capabilities of the context.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported memory scopes.
 
         Raises:
@@ -605,7 +605,7 @@ cdef class SyclContext(_SyclContext):
         fence scope capabilities of the context.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported fence scopes.
 
         Raises:

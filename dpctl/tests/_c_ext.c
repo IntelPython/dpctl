@@ -32,7 +32,6 @@
 PyObject *py_is_sycl_queue(PyObject *self_unused, PyObject *args)
 {
     PyObject *arg = NULL;
-    PyObject *res = NULL;
     int status = -1;
     int check = -1;
 
@@ -49,16 +48,12 @@ PyObject *py_is_sycl_queue(PyObject *self_unused, PyObject *args)
         return NULL;
     }
 
-    res = (check) ? Py_True : Py_False;
-    Py_INCREF(res);
-
-    return res;
+    return Py_NewRef(check ? Py_True : Py_False);
 }
 
 PyObject *py_check_queue_ref(PyObject *self_unused, PyObject *args)
 {
     PyObject *arg = NULL;
-    PyObject *res = NULL;
     int status = -1;
     struct PySyclQueueObject *q_obj = NULL;
     DPCTLSyclQueueRef qref = NULL;
@@ -74,10 +69,7 @@ PyObject *py_check_queue_ref(PyObject *self_unused, PyObject *args)
     q_obj = (struct PySyclQueueObject *)arg;
     qref = SyclQueue_GetQueueRef((struct PySyclQueueObject *)arg);
 
-    res = (qref != NULL) ? Py_True : Py_False;
-    Py_INCREF(res);
-
-    return res;
+    return Py_NewRef((qref != NULL) ? Py_True : Py_False);
 }
 
 static PyMethodDef CExtMethods[] = {
