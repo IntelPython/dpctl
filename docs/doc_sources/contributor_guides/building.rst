@@ -117,6 +117,9 @@ To build and install, run:
         .. code-block:: bat
 
             set CMAKE_GENERATOR=Ninja
+            :: set by the VS activation in conda, but not supported by Ninja
+            set CMAKE_GENERATOR_PLATFORM=
+            set CMAKE_GENERATOR_TOOLSET=
             set CC=icx
             set CXX=icx
             python -m pip install --no-build-isolation .
