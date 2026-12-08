@@ -945,14 +945,10 @@ expose Python buffer interface.</p>
 <li><p>OpenCL* backend</p></li>
 <li><p>Level-Zero backend</p></li>
 </ol>
-<p>Additional backends can be added to the compiler by installing CodePlay’s plugins:</p>
-<ol class="arabic simple">
-<li><p>CUDA backend: provided by <a class="reference external" href="https://developer.codeplay.com/products/oneapi/nvidia/">oneAPI for NVIDIA(R) GPUs</a> from <a class="reference external" href="https://codeplay.com/">CodePlay</a></p></li>
-<li><p>HIP backend: provided by <a class="reference external" href="https://developer.codeplay.com/products/oneapi/amd/">oneAPI for AMD GPUs</a> from <a class="reference external" href="https://codeplay.com/">CodePlay</a></p></li>
-</ol>
-<p>When building open source <a class="reference external" href="https://github.com/intel/llvm">Intel LLVM</a> compiler from source the project can be
-configured to enable different backends (see <a class="reference external" href="https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md">Get Started Guide</a> for
-further details).</p>
+<p>Other backends require the open source <a class="reference external" href="https://github.com/intel/llvm">Intel LLVM</a> compiler. Its
+<a class="reference external" href="https://github.com/intel/llvm/releases">nightly builds</a> include the CUDA backend. When building the compiler
+from source, the project can be configured to enable different backends, such as HIP
+(see <a class="reference external" href="https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md">Get Started Guide</a> for further details).</p>
 </section>
 </section>
 
