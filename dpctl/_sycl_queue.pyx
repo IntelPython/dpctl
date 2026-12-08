@@ -1570,19 +1570,25 @@ cdef class SyclQueue(_SyclQueue):
         marker = SyclEvent._create(ERef)
         ERef = marker.get_event_ref()
 
-        if not pooled and n_owned == 0:
-            _hold_until(args, QRef, ERef)
-            return marker
-        if held:
-            _hold_until(tuple(held), QRef, ERef)
+        try:
+            if not pooled and n_owned == 0:
+                _hold_until(args, QRef, ERef)
+                return marker
+            if held:
+                _hold_until(tuple(held), QRef, ERef)
 
-        # pooled allocations are not reused before the marker completes, so
-        # the objects owning them need not be held
-        for owner in pooled:
-            if not _record_use(_owner_opaque(owner), ERef):
-                not_recorded.append(owner)
-        if not_recorded:
-            _hold_until(tuple(not_recorded), QRef, ERef)
+            # pooled allocations are not reused before the marker completes,
+            # so the objects owning them need not be held
+            for owner in pooled:
+                if not _record_use(_owner_opaque(owner), ERef):
+                    not_recorded.append(owner)
+            if not_recorded:
+                _hold_until(tuple(not_recorded), QRef, ERef)
+        except BaseException:
+            # leaked deliberately, as when the marker cannot be submitted
+            Py_INCREF(args)
+            Py_INCREF(pooled)
+            raise
 
         return marker
 
