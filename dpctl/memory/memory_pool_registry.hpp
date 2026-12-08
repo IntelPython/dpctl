@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <sycl/sycl.hpp>
 
@@ -62,13 +63,16 @@ public:
                                           const void *ptr) noexcept;
 
     /*! @brief Before `pool` allocates `nbytes` more, frees cached memory of
-     * its device, oldest first, if its pools would then hold more than the
-     * garbage collection threshold times the device memory. A threshold not
-     * in (0, 1) disables this.
+     * its device, oldest first across its pools, if they would then hold more
+     * than the garbage collection threshold times the device memory. A
+     * threshold not in (0, 1) disables this.
      */
     static void collect_garbage(MemoryPool &pool, std::size_t nbytes) noexcept;
     static double get_gc_threshold() noexcept;
     static void set_gc_threshold(double fraction) noexcept;
+
+    /*! @brief A count, shared by all pools, of blocks becoming free */
+    static std::uint64_t next_free_age() noexcept;
 
     /*! @brief Number of pools */
     static std::size_t pool_count() noexcept;

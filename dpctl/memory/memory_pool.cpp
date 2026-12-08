@@ -577,19 +577,52 @@ std::size_t MemoryPool::reserved_bytes() noexcept
     return stats_.reserved_bytes;
 }
 
-std::size_t MemoryPool::release_cached(std::size_t nbytes) noexcept
+void MemoryPool::reuse_completed() noexcept
 {
     std::vector<void *> to_free;
-    std::size_t freed = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        reuse_released(false, to_free);
+    }
+    for (void *ptr : to_free) {
+        sycl_free(ptr);
+    }
+}
+
+void MemoryPool::cached_ages(
+    std::vector<std::pair<std::uint64_t, std::size_t>> &ages)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto collect = [&ages](const FreeLists &lists) {
+        for (bool is_small : {true, false}) {
+            for (const Block *block : lists.of(is_small)) {
+                if (!block->prev && !block->next) {
+                    ages.emplace_back(block->freed_at,
+                                      block->owner ? 0 : block->size);
+                }
+            }
+        }
+    };
+    collect(free_);
+    for (const OwnedFreeLists &owned : owned_free_) {
+        collect(owned.lists);
+    }
+}
+
+void MemoryPool::release_cached(std::uint64_t max_age) noexcept
+{
+    std::vector<void *> to_free;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         try {
-            std::vector<Block *> whole;
-            auto collect = [&whole](const FreeLists &lists) {
+            std::vector<Block *> old;
+            auto collect = [&old, max_age](const FreeLists &lists) {
                 for (bool is_small : {true, false}) {
                     for (Block *block : lists.of(is_small)) {
-                        if (!block->prev && !block->next) {
-                            whole.push_back(block);
+                        if (!block->prev && !block->next &&
+                            block->freed_at <= max_age)
+                        {
+                            old.push_back(block);
                         }
                     }
                 }
@@ -598,14 +631,7 @@ std::size_t MemoryPool::release_cached(std::size_t nbytes) noexcept
             for (const OwnedFreeLists &owned : owned_free_) {
                 collect(owned.lists);
             }
-            std::sort(whole.begin(), whole.end(),
-                      [](const Block *a, const Block *b) {
-                          return a->freed_at < b->freed_at;
-                      });
-            for (Block *block : whole) {
-                if (freed >= nbytes) {
-                    break;
-                }
+            for (Block *block : old) {
                 if (block->owner) {
                     // work on its owner may still use it
                     std::vector<Block *> one{block};
@@ -616,7 +642,6 @@ std::size_t MemoryPool::release_cached(std::size_t nbytes) noexcept
                 remove_cached(block->size);
                 remove_reserved(block->size);
                 allocations_.erase(block->ptr);
-                freed += block->size;
                 add_to_free(to_free, block->ptr, ctx_);
                 delete block;
             }
@@ -627,7 +652,6 @@ std::size_t MemoryPool::release_cached(std::size_t nbytes) noexcept
     for (void *ptr : to_free) {
         sycl_free(ptr);
     }
-    return freed;
 }
 
 bool MemoryPool::unused() noexcept
@@ -693,7 +717,7 @@ void *MemoryPool::make_free(Block *block)
             // stays cached
         }
     }
-    block->freed_at = ++free_count_;
+    block->freed_at = MemoryPoolRegistry::next_free_age();
     try {
         insert_free(block);
     } catch (...) {
@@ -921,7 +945,7 @@ void MemoryPool::split(Block *block, std::size_t size)
     }
     try {
         rest->owner = block->owner;
-        rest->freed_at = ++free_count_;
+        rest->freed_at = MemoryPoolRegistry::next_free_age();
         insert_free(rest);
     } catch (...) {
         delete rest;
