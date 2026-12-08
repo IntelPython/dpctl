@@ -200,9 +200,13 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
 
     const std::size_t alloc_size =
         small ? small_allocation_size : round_up(size, large_allocation_step);
-    // frees cached memory of the device first if it holds too much
-    MemoryPoolRegistry::collect_garbage(*this, alloc_size);
-    char *ptr = sycl_malloc(alloc_size);
+    char *ptr = nullptr;
+    // zero if rounding up overflowed
+    if (alloc_size != 0) {
+        // frees cached memory of the device first if it holds too much
+        MemoryPoolRegistry::collect_garbage(*this, alloc_size);
+        ptr = sycl_malloc(alloc_size);
+    }
     if (ptr) {
         block = new (std::nothrow)
             Block{ptr, alloc_size, false, small, nullptr, nullptr};

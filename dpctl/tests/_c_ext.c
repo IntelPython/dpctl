@@ -27,6 +27,7 @@
 // clang-format off
 #include "Python.h"
 #include "dpctl_capi.h"
+#include <stdint.h>
 // clang-format on
 
 PyObject *py_is_sycl_queue(PyObject *self_unused, PyObject *args)
@@ -92,6 +93,11 @@ PyObject *py_pool_roundtrip(PyObject *self_unused, PyObject *args)
 
     if (Memory_PoolAllocate(0, DPCTL_USM_DEVICE, qref) != NULL) {
         PyErr_SetString(PyExc_RuntimeError, "Allocated zero bytes");
+        return NULL;
+    }
+    // the size overflows when rounded up to whole allocations
+    if (Memory_PoolAllocate(SIZE_MAX - 511, DPCTL_USM_DEVICE, qref) != NULL) {
+        PyErr_SetString(PyExc_RuntimeError, "Allocated an overflowing size");
         return NULL;
     }
 
