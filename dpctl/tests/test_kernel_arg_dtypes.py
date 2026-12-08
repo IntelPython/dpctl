@@ -432,3 +432,12 @@ def test_unsupported_scalar_args(arg):
     a_usm = dpm.MemoryUSMDevice(4 * 8, queue=q)
     with pytest.raises(TypeError):
         q.submit(krn, [a_usm, arg], [8])
+
+
+def test_import_keeps_finfo_of_float64():
+    # np.finfo caches float64 and a long double of the same size as one type
+    code = (
+        "import numpy as np, dpctl; "
+        "assert type(np.finfo(np.float64).eps) is np.float64"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

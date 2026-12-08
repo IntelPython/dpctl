@@ -23,11 +23,15 @@ import numpy as np
 # kinds of NumPy data types whose values are not plain bytes
 _NON_POD_KINDS = frozenset("OSUMmT")
 
-# extended precision types, which devices do not support
+# extended precision types, which devices do not support; compared by size,
+# as np.finfo(np.longdouble) would change np.finfo(np.float64) on Windows
 _EXTENDED_PRECISION_NUMS = frozenset(
     np.dtype(t).num
-    for t in (np.longdouble, np.clongdouble)
-    if np.finfo(t).nmant > np.finfo(np.float64).nmant
+    for t, base in (
+        (np.longdouble, np.float64),
+        (np.clongdouble, np.complex128),
+    )
+    if np.dtype(t).itemsize > np.dtype(base).itemsize
 )
 
 # struct formats of the data types whose values are range checked when packed
