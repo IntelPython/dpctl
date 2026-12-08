@@ -34,6 +34,7 @@
 #include <mutex>
 #include <sycl/sycl.hpp>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "memory_pool.hpp"
@@ -162,10 +163,12 @@ MemoryPoolRegistry::get_pool(const sycl::context &ctx,
     PoolKey key{ctx, dev, kind};
 
     std::lock_guard<std::mutex> lock(state.mutex);
-    auto &pool = state.pools[key];
-    if (!pool) {
-        pool = std::make_shared<MemoryPool>(ctx, dev, kind);
+    auto it = state.pools.find(key);
+    if (it != state.pools.end()) {
+        return it->second;
     }
+    auto pool = std::make_shared<MemoryPool>(ctx, dev, kind);
+    state.pools.emplace(std::move(key), pool);
     return pool;
 }
 

@@ -684,9 +684,13 @@ void *MemoryPool::make_free(Block *block)
             return ptr;
         }
         // freed once the work on its owner that may use it has completed
-        std::vector<Block *> blocks{block};
-        if (fence(*block->owner, blocks, nullptr)) {
-            return nullptr;
+        try {
+            std::vector<Block *> blocks{block};
+            if (fence(*block->owner, blocks, nullptr)) {
+                return nullptr;
+            }
+        } catch (...) {
+            // stays cached
         }
     }
     block->freed_at = ++free_count_;
