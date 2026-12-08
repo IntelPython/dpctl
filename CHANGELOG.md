@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `DPCTLService_GetSyclProvider` C-API function and `dpctl._diagnostics.sycl_provider`, which report the SYCL implementation `dpctl` was built with [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
 * Added support for weak references to `dpctl.SyclQueue` [gh-2426](https://github.com/IntelPython/dpctl/pull/2426)
 * Added `custom` device type to filter selector strings [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
-* Added the `dpcpp_rt` optional dependency, which installs `intel-sycl-rt` and `intel-cmplr-lib-rt` with `dpctl` when built from source [gh-XXXX](https://github.com/IntelPython/dpctl/pull/XXXX)
+* Added the `dpcpp_rt` optional dependency, which installs `intel-sycl-rt` and `intel-cmplr-lib-rt` with `dpctl` when built from source [gh-2450](https://github.com/IntelPython/dpctl/pull/2450)
 * `dpctl.SyclQueue.submit` and `dpctl.SyclQueue.submit_async` accept NumPy scalars of any data type whose values are plain bytes, including structured data types and those of `ml_dtypes` such as `bfloat16` and `complex32` [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
 * Added `DPCTL_BYTES16_T` enumerator to `DPCTLKernelArgType` for 16-byte scalar and local accessor kernel arguments [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
 * Added a `sycl::ext::oneapi::bfloat16` type caster to `dpctl4pybind11.hpp`, defined when the compiler provides the `sycl_ext_oneapi_bfloat16` extension [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
