@@ -62,6 +62,19 @@ def get_queue_or_skip(args=()):
     return q
 
 
+def get_spirv_queue_or_skip():
+    """Returns a default queue that accepts SPIR-V kernel bundles, or skips
+    the test.
+    """
+    q = get_queue_or_skip()
+    if q.backend not in (
+        dpctl.backend_type.opencl,
+        dpctl.backend_type.level_zero,
+    ):
+        pytest.skip(f"SPIR-V kernel bundles are not supported on {q.backend}")
+    return q
+
+
 def get_sub_device_or_skip():
     for dev in dpctl.get_devices():
         for partition in ("next_partitionable", [1, 1]):

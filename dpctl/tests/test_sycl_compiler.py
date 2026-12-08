@@ -26,6 +26,8 @@ import dpctl.compiler as dpc
 import dpctl.memory as dpm
 from dpctl.compiler.utils import parse_spirv_specializations
 
+from .helper import get_spirv_queue_or_skip
+
 
 def _get_opencl_queue_or_skip():
     try:
@@ -234,10 +236,7 @@ def test_create_kernel_bundle_from_source_ocl():
 
 @pytest.mark.unsupported_on_acpp
 def test_get_sycl_kernel_undefined_name():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
     spirv_file = get_spirv_abspath("multi_kernel.spv")
     with open(spirv_file, "rb") as fin:
         spirv = fin.read()
@@ -297,10 +296,7 @@ def test_create_kernel_bundle_from_invalid_src_ocl():
 
 @pytest.mark.unsupported_on_acpp
 def test_create_kernel_bundle_with_spec_const():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
 
     spec_id = 0
     sp = dpc.SpecializationConstant(spec_id, "i4", 42)
@@ -332,10 +328,7 @@ def test_create_kernel_bundle_with_spec_const():
 
 @pytest.mark.unsupported_on_acpp
 def test_create_kernel_bundle_with_composite_spec_const():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
 
     # composite specialization constants are separated into individual
     # specialization constants with unique spec_ids
