@@ -87,6 +87,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetBackend)
             return true;
         case DPCTLSyclBackendType::DPCTL_OPENCL:
             return true;
+#ifdef __ADAPTIVECPP__
+        case DPCTLSyclBackendType::DPCTL_OPENMP:
+            return true;
+#endif
         default:
             return false;
         }
@@ -301,7 +305,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetPreferredVectorWidthHalf)
         EXPECT_TRUE(vector_width_half != 0 || DPCTLDevice_IsCPU(DRef));
     }
     else {
+#ifndef __ADAPTIVECPP__
+        // AdaptiveCpp reports nonzero widths without aspect::fp16
         EXPECT_TRUE(vector_width_half == 0);
+#endif
     }
 }
 
@@ -376,7 +383,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetNativeVectorWidthHalf)
         EXPECT_TRUE(vector_width_half != 0 || DPCTLDevice_IsCPU(DRef));
     }
     else {
+#ifndef __ADAPTIVECPP__
+        // AdaptiveCpp reports nonzero widths without aspect::fp16
         EXPECT_TRUE(vector_width_half == 0);
+#endif
     }
 }
 
@@ -602,6 +612,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetVersion)
 
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetBackendVersion)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Backend version of a device is not queryable in AdaptiveCpp";
+#endif
     const char *ver = nullptr;
     EXPECT_NO_FATAL_FAILURE(ver = DPCTLDevice_GetBackendVersion(DRef));
     EXPECT_TRUE(ver != nullptr);
@@ -678,6 +692,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetDoubleFPConfig)
 
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryOrderCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+#endif
     int *arr = nullptr;
     size_t len = 0;
     EXPECT_NO_FATAL_FAILURE(
@@ -693,6 +711,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryOrderCapabilities)
 
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceOrderCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+#endif
     int *arr = nullptr;
     size_t len = 0;
     EXPECT_NO_FATAL_FAILURE(
@@ -708,6 +730,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceOrderCapabilities)
 
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryScopeCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+#endif
     int *arr = nullptr;
     size_t len = 0;
     EXPECT_NO_FATAL_FAILURE(
@@ -723,6 +749,10 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryScopeCapabilities)
 
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceScopeCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+#endif
     int *arr = nullptr;
     size_t len = 0;
     EXPECT_NO_FATAL_FAILURE(

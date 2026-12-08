@@ -52,6 +52,11 @@ void common_test_body(size_t nbytes,
     auto Ctx = DPCTLQueue_GetContext(Q);
 
     auto kind = DPCTLUSM_GetPointerType(Ptr, Ctx);
+#ifdef __ADAPTIVECPP__
+    // the OpenMP backend allocates host memory for every USM kind
+    if (DPCTLQueue_GetBackend(Q) == DPCTL_OPENMP)
+        expected = DPCTL_USM_HOST;
+#endif
     EXPECT_TRUE(kind == expected);
 
     auto Dev = DPCTLUSM_GetPointerDevice(Ptr, Ctx);
@@ -62,12 +67,19 @@ void common_test_body(size_t nbytes,
     EXPECT_NO_FATAL_FAILURE(E1Ref = DPCTLQueue_Prefetch(Q, Ptr, nbytes));
     EXPECT_TRUE(E1Ref != nullptr);
     EXPECT_NO_FATAL_FAILURE(E2Ref = DPCTLQueue_MemAdvise(Q, Ptr, nbytes, 0));
+#ifdef __ADAPTIVECPP__
+    // AdaptiveCpp has no mem_advise
+    EXPECT_TRUE(E2Ref == nullptr);
+#else
     EXPECT_TRUE(E2Ref != nullptr);
+#endif
 
     EXPECT_NO_FATAL_FAILURE(DPCTLEvent_Wait(E1Ref));
     DPCTLEvent_Delete(E1Ref);
-    EXPECT_NO_FATAL_FAILURE(DPCTLEvent_Wait(E2Ref));
-    DPCTLEvent_Delete(E2Ref);
+    if (E2Ref) {
+        EXPECT_NO_FATAL_FAILURE(DPCTLEvent_Wait(E2Ref));
+        DPCTLEvent_Delete(E2Ref);
+    }
     try {
         unsigned short *host_ptr = new unsigned short[nbytes];
         EXPECT_NO_FATAL_FAILURE(

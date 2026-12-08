@@ -200,6 +200,10 @@ TEST_P(TestDPCTLContextInterface, ChkGetPlatform)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryOrderCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
+#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
@@ -220,6 +224,10 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryOrderCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceOrderCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
+#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
@@ -240,6 +248,10 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceOrderCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryScopeCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
+#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
@@ -260,6 +272,10 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryScopeCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceScopeCapabilities)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP()
+        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
+#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
