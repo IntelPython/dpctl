@@ -383,8 +383,12 @@ bool MemoryPoolRegistry::pool_stats(const sycl::context &ctx,
 void MemoryPoolRegistry::reset_peak_stats() noexcept
 {
     auto &state = get_state();
+    // raised again, as an allocation between the load and the store may have
+    // raised the peak only for the store to lower it
     state.peak_used.store(state.used.load());
+    raise_peak(state.peak_used, state.used.load());
     state.peak_reserved.store(state.reserved.load());
+    raise_peak(state.peak_reserved, state.reserved.load());
     try {
         for (const auto &pool : all_pools()) {
             pool->reset_peak_stats();
