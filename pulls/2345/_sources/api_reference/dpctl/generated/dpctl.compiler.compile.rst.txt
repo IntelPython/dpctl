@@ -1,0 +1,6 @@
+﻿dpctl.compiler.compile
+======================
+
+.. currentmodule:: dpctl.compiler
+
+.. autofunction:: compile

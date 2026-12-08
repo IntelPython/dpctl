@@ -596,8 +596,21 @@
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.create_kernel_bundle_from_spirv.html">dpctl.compiler.create_kernel_bundle_from_spirv</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.create_kernel_bundle_from_sycl_source.html">dpctl.compiler.create_kernel_bundle_from_sycl_source</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.is_sycl_source_compilation_available.html">dpctl.compiler.is_sycl_source_compilation_available</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.get_kernel_bundle.html">dpctl.compiler.get_kernel_bundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.has_kernel_bundle.html">dpctl.compiler.has_kernel_bundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.get_kernel_ids.html">dpctl.compiler.get_kernel_ids</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.load_kernel_library.html">dpctl.compiler.load_kernel_library</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.is_compatible.html">dpctl.compiler.is_compatible</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.compile.html">dpctl.compiler.compile</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.link.html">dpctl.compiler.link</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.build.html">dpctl.compiler.build</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.join.html">dpctl.compiler.join</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundle.html">dpctl.compiler.SyclKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclInputKernelBundle.html">dpctl.compiler.SyclInputKernelBundle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclObjectKernelBundle.html">dpctl.compiler.SyclObjectKernelBundle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernel.html">dpctl.compiler.SyclKernel</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelId.html">dpctl.compiler.SyclKernelId</a></li>
+<li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclDeviceImage.html">dpctl.compiler.SyclDeviceImage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SpecializationConstant.html">dpctl.compiler.SpecializationConstant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundleCompilationError.html">dpctl.compiler.SyclKernelBundleCompilationError</a></li>
 </ul>
@@ -717,7 +730,7 @@
           
 <section class="genindex-section">
   <h1 id="index">Index</h1>
-  <div class="genindex-jumpbox"><a href="#_"><strong>_</strong></a> | <a href="#A"><strong>A</strong></a> | <a href="#B"><strong>B</strong></a> | <a href="#C"><strong>C</strong></a> | <a href="#D"><strong>D</strong></a> | <a href="#E"><strong>E</strong></a> | <a href="#F"><strong>F</strong></a> | <a href="#G"><strong>G</strong></a> | <a href="#H"><strong>H</strong></a> | <a href="#I"><strong>I</strong></a> | <a href="#K"><strong>K</strong></a> | <a href="#L"><strong>L</strong></a> | <a href="#M"><strong>M</strong></a> | <a href="#N"><strong>N</strong></a> | <a href="#O"><strong>O</strong></a> | <a href="#P"><strong>P</strong></a> | <a href="#R"><strong>R</strong></a> | <a href="#S"><strong>S</strong></a> | <a href="#T"><strong>T</strong></a> | <a href="#U"><strong>U</strong></a> | <a href="#V"><strong>V</strong></a> | <a href="#W"><strong>W</strong></a></div>
+  <div class="genindex-jumpbox"><a href="#_"><strong>_</strong></a> | <a href="#A"><strong>A</strong></a> | <a href="#B"><strong>B</strong></a> | <a href="#C"><strong>C</strong></a> | <a href="#D"><strong>D</strong></a> | <a href="#E"><strong>E</strong></a> | <a href="#F"><strong>F</strong></a> | <a href="#G"><strong>G</strong></a> | <a href="#H"><strong>H</strong></a> | <a href="#I"><strong>I</strong></a> | <a href="#J"><strong>J</strong></a> | <a href="#K"><strong>K</strong></a> | <a href="#L"><strong>L</strong></a> | <a href="#M"><strong>M</strong></a> | <a href="#N"><strong>N</strong></a> | <a href="#O"><strong>O</strong></a> | <a href="#P"><strong>P</strong></a> | <a href="#R"><strong>R</strong></a> | <a href="#S"><strong>S</strong></a> | <a href="#T"><strong>T</strong></a> | <a href="#U"><strong>U</strong></a> | <a href="#V"><strong>V</strong></a> | <a href="#W"><strong>W</strong></a></div>
 </section>
 <section id="_" class="genindex-section">
   <h2>_</h2>
@@ -807,6 +820,8 @@
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.backend_version.html#dpctl.SyclDevice.backend_version">backend_version (dpctl.SyclDevice attribute)</a>
 </li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.build.html#dpctl.compiler.build">build() (in module dpctl.compiler)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -839,6 +854,8 @@
         <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.IPCMemoryHandle.close.html#dpctl.memory.IPCMemoryHandle.close">close() (dpctl.memory.IPCMemoryHandle method)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.IPCMemoryHandle.close_mapping.html#dpctl.memory.IPCMemoryHandle.close_mapping">close_mapping() (dpctl.memory.IPCMemoryHandle static method)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.compile.html#dpctl.compiler.compile">compile() (in module dpctl.compiler)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.component_devices.html#dpctl.SyclDevice.component_devices">component_devices() (dpctl.SyclDevice method)</a>
 </li>
@@ -904,15 +921,15 @@
     define
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-37">DPCTL_DECLARE_VECTOR_TYPE</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-41">DPCTL_DECLARE_VECTOR_TYPE</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-38">HUGE_VALF</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-42">HUGE_VALF</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-39">INT64_MAX</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-43">INT64_MAX</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-40">INT64_MIN</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-44">INT64_MIN</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-41">UINT64_MAX</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-45">UINT64_MAX</a>
 </li>
         </ul></li>
         <li>
@@ -1031,142 +1048,142 @@
     DPCTL_DECLARE_VECTOR_TYPE
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-37">define</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-41">define</a>
 </li>
         </ul></li>
         <li>
     DPCTLBuildOptionList_Append
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-29">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-33">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLCString_Delete
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-34">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-38">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetCompositeDevice
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-12">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-16">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetGlobalMemCacheLineSize
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-13">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-17">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetGlobalMemCacheSize
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-14">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-18">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetGlobalMemCacheType
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-15">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-19">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetImage2dMaxHeight
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-16">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-20">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetImage2dMaxWidth
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-17">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-21">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetImage3dMaxDepth
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-18">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-22">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetImage3dMaxHeight
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-19">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-23">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetImage3dMaxWidth
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-20">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-24">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetMaxClockFrequency
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-21">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-25">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetMaxMemAllocSize
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-22">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-26">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetMaxReadImageArgs
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-23">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-27">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetMaxWriteImageArgs
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-24">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-28">function</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     DPCTLDevice_GetParentDevice
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-25">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-29">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_GetPartitionMaxSubDevices
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-26">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-30">function</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     DPCTLDevice_GetProfilingTimerResolution
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-27">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-31">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLDevice_Hash
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-28">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-32">function</a>
 </li>
         </ul></li>
         <li>
@@ -1187,7 +1204,7 @@
     DPCTLInt_Array_Delete
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-35">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-39">function</a>
 </li>
         </ul></li>
         <li>
@@ -1201,7 +1218,7 @@
     DPCTLKernelNameList_Append
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-30">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-34">function</a>
 </li>
         </ul></li>
         <li>
@@ -1250,14 +1267,14 @@
     DPCTLQueue_SubmitBarrier
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-32">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-36">function</a>
 </li>
         </ul></li>
         <li>
     DPCTLQueue_SubmitBarrierForEvents
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-33">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-37">function</a>
 </li>
         </ul></li>
         <li>
@@ -1271,7 +1288,7 @@
     DPCTLSize_t_Array_Delete
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-36">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-40">function</a>
 </li>
         </ul></li>
         <li>
@@ -1303,17 +1320,24 @@
 </li>
         </ul></li>
         <li>
-    DPCTLSyclDeviceRef
+    DPCTLSyclDeviceImageRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-4">typedef</a>
 </li>
         </ul></li>
         <li>
-    DPCTLSyclDeviceSelectorRef
+    DPCTLSyclDeviceRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-5">typedef</a>
+</li>
+        </ul></li>
+        <li>
+    DPCTLSyclDeviceSelectorRef
+
+        <ul>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-6">typedef</a>
 </li>
         </ul></li>
         <li>
@@ -1327,7 +1351,7 @@
     DPCTLSyclEventRef
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-6">typedef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-7">typedef</a>
 </li>
         </ul></li>
         <li>
@@ -1338,38 +1362,59 @@
 </li>
         </ul></li>
         <li>
-    DPCTLSyclKernelBundleRef
-
-        <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-7">typedef</a>
-</li>
-        </ul></li>
-        <li>
-    DPCTLSyclKernelRef
+    DPCTLSyclInputKernelBundleRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-8">typedef</a>
 </li>
         </ul></li>
         <li>
-    DPCTLSyclPlatformRef
+    DPCTLSyclKernelBundleRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-9">typedef</a>
 </li>
         </ul></li>
         <li>
-    DPCTLSyclQueueRef
+    DPCTLSyclKernelIdRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-10">typedef</a>
 </li>
         </ul></li>
         <li>
-    DPCTLSyclUSMRef
+    DPCTLSyclKernelRef
 
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-11">typedef</a>
+</li>
+        </ul></li>
+        <li>
+    DPCTLSyclObjectKernelBundleRef
+
+        <ul>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-12">typedef</a>
+</li>
+        </ul></li>
+        <li>
+    DPCTLSyclPlatformRef
+
+        <ul>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-13">typedef</a>
+</li>
+        </ul></li>
+        <li>
+    DPCTLSyclQueueRef
+
+        <ul>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-14">typedef</a>
+</li>
+        </ul></li>
+        <li>
+    DPCTLSyclUSMRef
+
+        <ul>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-15">typedef</a>
 </li>
         </ul></li>
         <li>
@@ -1383,7 +1428,7 @@
     DPCTLVirtualHeaderList_Append
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-31">function</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-35">function</a>
 </li>
         </ul></li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.driver_version.html#dpctl.SyclDevice.driver_version">driver_version (dpctl.SyclDevice attribute)</a>
@@ -1474,55 +1519,55 @@
     function
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-29">DPCTLBuildOptionList_Append</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-33">DPCTLBuildOptionList_Append</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-34">DPCTLCString_Delete</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-38">DPCTLCString_Delete</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-12">DPCTLDevice_GetCompositeDevice</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-16">DPCTLDevice_GetCompositeDevice</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-13">DPCTLDevice_GetGlobalMemCacheLineSize</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-17">DPCTLDevice_GetGlobalMemCacheLineSize</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-14">DPCTLDevice_GetGlobalMemCacheSize</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-18">DPCTLDevice_GetGlobalMemCacheSize</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-15">DPCTLDevice_GetGlobalMemCacheType</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-19">DPCTLDevice_GetGlobalMemCacheType</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-16">DPCTLDevice_GetImage2dMaxHeight</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-20">DPCTLDevice_GetImage2dMaxHeight</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-17">DPCTLDevice_GetImage2dMaxWidth</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-21">DPCTLDevice_GetImage2dMaxWidth</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-18">DPCTLDevice_GetImage3dMaxDepth</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-22">DPCTLDevice_GetImage3dMaxDepth</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-19">DPCTLDevice_GetImage3dMaxHeight</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-23">DPCTLDevice_GetImage3dMaxHeight</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-20">DPCTLDevice_GetImage3dMaxWidth</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-24">DPCTLDevice_GetImage3dMaxWidth</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-21">DPCTLDevice_GetMaxClockFrequency</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-25">DPCTLDevice_GetMaxClockFrequency</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-22">DPCTLDevice_GetMaxMemAllocSize</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-26">DPCTLDevice_GetMaxMemAllocSize</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-23">DPCTLDevice_GetMaxReadImageArgs</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-27">DPCTLDevice_GetMaxReadImageArgs</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-24">DPCTLDevice_GetMaxWriteImageArgs</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-28">DPCTLDevice_GetMaxWriteImageArgs</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-25">DPCTLDevice_GetParentDevice</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-29">DPCTLDevice_GetParentDevice</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-26">DPCTLDevice_GetPartitionMaxSubDevices</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-30">DPCTLDevice_GetPartitionMaxSubDevices</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-27">DPCTLDevice_GetProfilingTimerResolution</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-31">DPCTLDevice_GetProfilingTimerResolution</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-28">DPCTLDevice_Hash</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-32">DPCTLDevice_Hash</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-35">DPCTLInt_Array_Delete</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-39">DPCTLInt_Array_Delete</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-30">DPCTLKernelNameList_Append</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-34">DPCTLKernelNameList_Append</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-32">DPCTLQueue_SubmitBarrier</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-36">DPCTLQueue_SubmitBarrier</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-33">DPCTLQueue_SubmitBarrierForEvents</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-37">DPCTLQueue_SubmitBarrierForEvents</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-36">DPCTLSize_t_Array_Delete</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-40">DPCTLSize_t_Array_Delete</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-31">DPCTLVirtualHeaderList_Append</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-35">DPCTLVirtualHeaderList_Append</a>
 </li>
         </ul></li>
     </ul></td>
@@ -1552,6 +1597,10 @@
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.get_filter_string.html#dpctl.SyclDevice.get_filter_string">get_filter_string() (dpctl.SyclDevice method)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.get_include.html#dpctl.get_include">get_include() (in module dpctl)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.get_kernel_bundle.html#dpctl.compiler.get_kernel_bundle">get_kernel_bundle() (in module dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.get_kernel_ids.html#dpctl.compiler.get_kernel_ids">get_kernel_ids() (in module dpctl.compiler)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclQueue.get_last_event.html#dpctl.SyclQueue.get_last_event">get_last_event() (dpctl.SyclQueue method)</a>
 </li>
@@ -1767,11 +1816,13 @@
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.has_gpu_devices.html#dpctl.has_gpu_devices">has_gpu_devices() (in module dpctl)</a>
 </li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.has_kernel_bundle.html#dpctl.compiler.has_kernel_bundle">has_kernel_bundle() (in module dpctl.compiler)</a>
+</li>
         <li>
     HUGE_VALF
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-38">define</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-42">define</a>
 </li>
         </ul></li>
     </ul></td>
@@ -1798,20 +1849,20 @@
     INT64_MAX
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-39">define</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-43">define</a>
 </li>
         </ul></li>
         <li>
     INT64_MIN
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-40">define</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-44">define</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/utils.html#dpctl.utils.intel_device_info">intel_device_info() (in module dpctl.utils)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/dpctl.memory.IPCMemoryHandle.html#dpctl.memory.IPCMemoryHandle">IPCMemoryHandle (class in dpctl.memory)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.is_accelerator.html#dpctl.SyclDevice.is_accelerator">is_accelerator (dpctl.SyclDevice attribute)</a>
@@ -1822,6 +1873,8 @@
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.MemoryIPCDevice.is_closed.html#dpctl.memory.MemoryIPCDevice.is_closed">is_closed (dpctl.memory.MemoryIPCDevice attribute)</a>
 </li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.is_compatible.html#dpctl.compiler.is_compatible">is_compatible() (in module dpctl.compiler)</a>
+</li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.is_cpu.html#dpctl.SyclDevice.is_cpu">is_cpu (dpctl.SyclDevice attribute)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclQueue.is_get_last_event_available.html#dpctl.SyclQueue.is_get_last_event_available">is_get_last_event_available() (dpctl.SyclQueue static method)</a>
@@ -1831,6 +1884,16 @@
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclQueue.is_in_order.html#dpctl.SyclQueue.is_in_order">is_in_order (dpctl.SyclQueue attribute)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.compiler.is_sycl_source_compilation_available.html#dpctl.compiler.is_sycl_source_compilation_available">is_sycl_source_compilation_available() (in module dpctl.compiler)</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="J" class="genindex-section">
+  <h2>J</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.join.html#dpctl.compiler.join">join() (in module dpctl.compiler)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -1850,16 +1913,20 @@
   <h2>L</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.link.html#dpctl.compiler.link">link() (in module dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.load_kernel_library.html#dpctl.compiler.load_kernel_library">load_kernel_library() (in module dpctl.compiler)</a>
+</li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.local_mem_size.html#dpctl.SyclDevice.local_mem_size">local_mem_size (dpctl.SyclDevice attribute)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.local_mem_type.html#dpctl.SyclDevice.local_mem_type">local_mem_type (dpctl.SyclDevice attribute)</a>
 
         <ul>
           <li><a href="api_reference/dpctl/constants.html#dpctl.local_mem_type">(in module dpctl)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/dpctl.lsplatform.html#dpctl.lsplatform">lsplatform() (in module dpctl)</a>
 </li>
     </ul></td>
@@ -2096,8 +2163,6 @@
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclQueue.prefetch.html#dpctl.SyclQueue.prefetch">prefetch() (dpctl.SyclQueue method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.print_device_info.html#dpctl.SyclDevice.print_device_info">print_device_info() (dpctl.SyclDevice method)</a>
 
         <ul>
@@ -2106,6 +2171,8 @@
         </ul></li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclPlatform.print_platform_info.html#dpctl.SyclPlatform.print_platform_info">print_platform_info() (dpctl.SyclPlatform method)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclEvent.profiling_info_end.html#dpctl.SyclEvent.profiling_info_end">profiling_info_end (dpctl.SyclEvent attribute)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclEvent.profiling_info_start.html#dpctl.SyclEvent.profiling_info_start">profiling_info_start (dpctl.SyclEvent attribute)</a>
@@ -2130,13 +2197,25 @@
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclEventType">PySyclEventType (C struct)</a>
 </li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclInputKernelBundleObject">PySyclInputKernelBundleObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclInputKernelBundleType">PySyclInputKernelBundleType (C struct)</a>
+</li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelBundleObject">PySyclKernelBundleObject (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelBundleType">PySyclKernelBundleType (C struct)</a>
 </li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelIdObject">PySyclKernelIdObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelIdType">PySyclKernelIdType (C struct)</a>
+</li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelObject">PySyclKernelObject (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclKernelType">PySyclKernelType (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclObjectKernelBundleObject">PySyclObjectKernelBundleObject (C struct)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.PySyclObjectKernelBundleType">PySyclObjectKernelBundleType (C struct)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.PySyclQueueObject">PySyclQueueObject (C struct)</a>
 </li>
@@ -2254,8 +2333,6 @@
           <li><a href="api_reference/dpctl/generated/generated/dpctl.SyclDevice.sycl_platform.html#dpctl.SyclDevice.sycl_platform">(dpctl.SyclDevice attribute)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.MemoryIPCDevice.sycl_queue.html#dpctl.memory.MemoryIPCDevice.sycl_queue">sycl_queue (dpctl.memory.MemoryIPCDevice attribute)</a>
 
         <ul>
@@ -2266,6 +2343,8 @@
           <li><a href="api_reference/dpctl/generated/generated/dpctl.memory.MemoryUSMShared.sycl_queue.html#dpctl.memory.MemoryUSMShared.sycl_queue">(dpctl.memory.MemoryUSMShared attribute)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclContext.html#dpctl.SyclContext">SyclContext (class in dpctl)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.SyclContext_GetContextRef">SyclContext_GetContextRef (C function)</a>
@@ -2282,11 +2361,19 @@
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclDeviceCreationError.html#dpctl.SyclDeviceCreationError">SyclDeviceCreationError</a>
 </li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclDeviceImage.html#dpctl.compiler.SyclDeviceImage">SyclDeviceImage (class in dpctl.compiler)</a>
+</li>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclEvent.html#dpctl.SyclEvent">SyclEvent (class in dpctl)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.SyclEvent_GetEventRef">SyclEvent_GetEventRef (C function)</a>
 </li>
         <li><a href="api_reference/dpctl_capi.html#c.SyclEvent_Make">SyclEvent_Make (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclInputKernelBundle.html#dpctl.compiler.SyclInputKernelBundle">SyclInputKernelBundle (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclInputKernelBundle_GetKernelBundleRef">SyclInputKernelBundle_GetKernelBundleRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclInputKernelBundle_Make">SyclInputKernelBundle_Make (C function)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.memory.SyclIPCCloseMemHandle.html#dpctl.memory.SyclIPCCloseMemHandle">SyclIPCCloseMemHandle() (in module dpctl.memory)</a>
 </li>
@@ -2307,6 +2394,18 @@
         <li><a href="api_reference/dpctl_capi.html#c.SyclKernelBundle_Make">SyclKernelBundle_Make (C function)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelBundleCompilationError.html#dpctl.compiler.SyclKernelBundleCompilationError">SyclKernelBundleCompilationError</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclKernelId.html#dpctl.compiler.SyclKernelId">SyclKernelId (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclKernelId_GetKernelIdRef">SyclKernelId_GetKernelIdRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclKernelId_Make">SyclKernelId_Make (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl/generated/dpctl.compiler.SyclObjectKernelBundle.html#dpctl.compiler.SyclObjectKernelBundle">SyclObjectKernelBundle (class in dpctl.compiler)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclObjectKernelBundle_GetKernelBundleRef">SyclObjectKernelBundle_GetKernelBundleRef (C function)</a>
+</li>
+        <li><a href="api_reference/dpctl_capi.html#c.SyclObjectKernelBundle_Make">SyclObjectKernelBundle_Make (C function)</a>
 </li>
         <li><a href="api_reference/dpctl/generated/dpctl.SyclPlatform.html#dpctl.SyclPlatform">SyclPlatform (class in dpctl)</a>
 </li>
@@ -2357,21 +2456,29 @@
         <ul>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-3">DPCTLSyclContextRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-4">DPCTLSyclDeviceRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-4">DPCTLSyclDeviceImageRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-5">DPCTLSyclDeviceSelectorRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-5">DPCTLSyclDeviceRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-6">DPCTLSyclEventRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-6">DPCTLSyclDeviceSelectorRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-7">DPCTLSyclKernelBundleRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-7">DPCTLSyclEventRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-8">DPCTLSyclKernelRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-8">DPCTLSyclInputKernelBundleRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-9">DPCTLSyclPlatformRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-9">DPCTLSyclKernelBundleRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-10">DPCTLSyclQueueRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-10">DPCTLSyclKernelIdRef</a>
 </li>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-11">DPCTLSyclUSMRef</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-11">DPCTLSyclKernelRef</a>
+</li>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-12">DPCTLSyclObjectKernelBundleRef</a>
+</li>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-13">DPCTLSyclPlatformRef</a>
+</li>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-14">DPCTLSyclQueueRef</a>
+</li>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-15">DPCTLSyclUSMRef</a>
 </li>
           <li><a href="api_reference/libsyclinterface/generated/global.html#index-1">error_handler_callback</a>
 </li>
@@ -2390,7 +2497,7 @@
     UINT64_MAX
 
         <ul>
-          <li><a href="api_reference/libsyclinterface/generated/global.html#index-41">define</a>
+          <li><a href="api_reference/libsyclinterface/generated/global.html#index-45">define</a>
 </li>
         </ul></li>
     </ul></td>
