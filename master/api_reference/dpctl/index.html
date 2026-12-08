@@ -842,6 +842,32 @@
 </tbody>
 </table>
 </div>
+<p class="rubric">Data types of kernel arguments</p>
+<p id="dpctl-data-types">Every <a class="reference internal" href="#module-dpctl" title="dpctl"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dpctl</span></code></a> function or class taking a data type, such as
+<a class="reference internal" href="generated/generated/dpctl.SyclQueue.copy.html#dpctl.SyclQueue.copy" title="dpctl.SyclQueue.copy"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.copy()</span></code></a>, <a class="reference internal" href="generated/generated/dpctl.SyclQueue.fill.html#dpctl.SyclQueue.fill" title="dpctl.SyclQueue.fill"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.fill()</span></code></a>,
+<code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.LocalAccessor</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.WorkGroupMemory</span></code> and
+<a class="reference internal" href="generated/dpctl.compiler.SpecializationConstant.html#dpctl.compiler.SpecializationConstant" title="dpctl.compiler.SpecializationConstant"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.compiler.SpecializationConstant</span></code></a>, accepts it in any form
+<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><code class="xref py py-class docutils literal notranslate"><span class="pre">numpy.dtype</span></code></a> accepts, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;f4&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;float32&quot;</span></code>,
+<code class="xref py py-class docutils literal notranslate"><span class="pre">numpy.float32</span></code> or a <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><code class="xref py py-class docutils literal notranslate"><span class="pre">numpy.dtype</span></code></a>. Any data type whose
+values are plain bytes is supported, including structured data types and data
+types registered with <a class="reference external" href="https://numpy.org/doc/stable/reference/index.html#module-numpy" title="(in NumPy v2.5)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">numpy</span></code></a> by other packages, such as those of
+<code class="docutils literal notranslate"><span class="pre">ml_dtypes</span></code>. Extended precision <code class="docutils literal notranslate"><span class="pre">numpy.longdouble</span></code> is not supported.</p>
+<p>A NumPy scalar kernel argument is passed as its bytes, so the kernel determines
+how they are interpreted.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">ml_dtypes</span>
+
+<span class="n">bf16</span> <span class="o">=</span> <span class="n">ml_dtypes</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">(</span><span class="mf">1.5</span><span class="p">)</span>   <span class="c1"># sycl::ext::oneapi::bfloat16</span>
+<span class="n">c</span> <span class="o">=</span> <span class="n">ml_dtypes</span><span class="o">.</span><span class="n">complex32</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mi">2</span><span class="n">j</span><span class="p">)</span>  <span class="c1"># std::complex&lt;sycl::half&gt;</span>
+
+<span class="n">q</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">kernel</span><span class="p">,</span> <span class="p">[</span><span class="n">x_usm</span><span class="p">,</span> <span class="n">bf16</span><span class="p">,</span> <span class="n">c</span><span class="p">],</span> <span class="p">[</span><span class="n">n</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Scalars of 1, 2, 4, 8 or 16 bytes are always supported. Scalars of other sizes,
+such as a structured scalar matching a C++ <code class="docutils literal notranslate"><span class="pre">struct</span></code>, require the
+<code class="docutils literal notranslate"><span class="pre">raw_kernel_arg</span></code> DPC++ extension.</p>
+<p>Python scalars are not supported as kernel arguments, as the kernel parameter
+types are not known. Pass a NumPy scalar of the parameter type instead, e.g.
+<code class="docutils literal notranslate"><span class="pre">numpy.float32(1.5)</span></code> for a <code class="docutils literal notranslate"><span class="pre">float</span></code> parameter.</p>
 <p class="rubric">Exceptions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">

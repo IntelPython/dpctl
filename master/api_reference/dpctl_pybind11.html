@@ -185,7 +185,7 @@
           <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
         </button>
       </div>
-      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
         <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
       </label>
     </div>
@@ -717,7 +717,7 @@
               <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
             </button>
           </div>
-          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
             <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
           </label>
         </div>
@@ -761,6 +761,26 @@
 <span class="nb">print</span><span class="p">(</span><span class="n">dev</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
 </pre></div>
 </div>
+<section id="type-caster-for-bfloat16">
+<h2>Type caster for <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code><a class="headerlink" href="#type-caster-for-bfloat16" title="Permalink to this heading">¶</a></h2>
+<p>When the DPC++ compiler used to compile an extension provides the
+<code class="docutils literal notranslate"><span class="pre">sycl_ext_oneapi_bfloat16</span></code> extension, <code class="docutils literal notranslate"><span class="pre">dpctl4pybind11.hpp</span></code> defines the macro
+<code class="docutils literal notranslate"><span class="pre">DPCTL_HAS_BFLOAT16</span></code> and a type caster connecting
+<code class="docutils literal notranslate"><span class="pre">sycl::ext::oneapi::bfloat16</span></code> to Python. A function taking such an argument
+accepts any Python object convertible to a <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>, such as an
+<code class="docutils literal notranslate"><span class="pre">ml_dtypes.bfloat16</span></code> scalar. Its value is rounded to C++ <code class="docutils literal notranslate"><span class="pre">float</span></code> and then
+to <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code>, so it is not always the nearest <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code>. A returned
+<code class="docutils literal notranslate"><span class="pre">bfloat16</span></code> becomes a Python <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>.</p>
+<p>Since the caster is only defined when the extension is available, code that has
+to build with compilers that do not provide it should guard its use:</p>
+<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="cp">#ifdef DPCTL_HAS_BFLOAT16</span>
+<span class="n">sycl</span><span class="o">::</span><span class="n">ext</span><span class="o">::</span><span class="n">oneapi</span><span class="o">::</span><span class="n">bfloat16</span> <span class="n">round_trip</span><span class="p">(</span><span class="n">sycl</span><span class="o">::</span><span class="n">ext</span><span class="o">::</span><span class="n">oneapi</span><span class="o">::</span><span class="n">bfloat16</span> <span class="n">value</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="n">value</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="cp">#endif</span>
+</pre></div>
+</div>
+</section>
 </section>
 
         </article>
@@ -806,8 +826,27 @@
         
       </footer>
     </div>
-    <aside class="toc-drawer no-toc">
+    <aside class="toc-drawer">
       
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">pybind11 API</a><ul>
+<li><a class="reference internal" href="#type-caster-for-bfloat16">Type caster for <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code></a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
       
       
     </aside>
