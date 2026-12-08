@@ -1042,8 +1042,12 @@ def test_memory_is_held_when_not_caching():
             "None None ['DPCTL_USM_POOL_MAX_SPLIT_SIZE', "
             "'DPCTL_USM_POOL_CACHE_LIMIT']",
         ),
+        (
+            {"DPCTL_USM_POOL_CACHE_LIMIT": str(1 << 64)},
+            "None None ['DPCTL_USM_POOL_CACHE_LIMIT']",
+        ),
     ],
-    ids=["valid", "pool-disabled", "invalid"],
+    ids=["valid", "pool-disabled", "invalid", "overflow"],
 )
 def test_pool_environment_variables(env, expected):
     env = dict(os.environ, **env)
