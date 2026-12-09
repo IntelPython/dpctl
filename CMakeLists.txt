@@ -200,10 +200,12 @@ if(NOT DEFINED DPCTL_FULL_VERSION)
         set(DPCTL_FULL_VERSION ${PROJECT_VERSION})
     endif()
 endif()
-configure_file(
-    ${CMAKE_SOURCE_DIR}/cmake/dpctl-config-version.cmake.in
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
     ${CMAKE_BINARY_DIR}/dpctl-config-version.cmake
-    @ONLY
+    VERSION ${DPCTL_FULL_VERSION}
+    COMPATIBILITY AnyNewerVersion
+    ARCH_INDEPENDENT
 )
 
 # <site-packages>/dpctl/cmake is found by scikit-build-core, which adds
