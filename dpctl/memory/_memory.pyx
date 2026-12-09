@@ -1487,7 +1487,9 @@ def _configure_pool_from_environment():
         ("DPCTL_USM_POOL_GC_THRESHOLD",
          lambda v: _set_gc_threshold(float(v))),
     ]
-    if os.environ.get("DPCTL_USM_POOL") != "0":
+    if os.environ.get("DPCTL_USM_POOL") == "0":
+        set_cache_limit(0)
+    else:
         settings.append(
             ("DPCTL_USM_POOL_CACHE_LIMIT", lambda v: set_cache_limit(int(v)))
         )
