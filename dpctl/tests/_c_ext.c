@@ -67,7 +67,7 @@ PyObject *py_check_queue_ref(PyObject *self_unused, PyObject *args)
     }
 
     q_obj = (struct PySyclQueueObject *)arg;
-    qref = SyclQueue_GetQueueRef((struct PySyclQueueObject *)arg);
+    qref = SyclQueue_GetQueueRef(q_obj);
 
     return Py_NewRef((qref != NULL) ? Py_True : Py_False);
 }
