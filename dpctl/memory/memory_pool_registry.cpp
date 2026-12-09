@@ -89,6 +89,7 @@ struct RegistryState
         std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_headroom{0.5};
     std::atomic<double> gc_threshold{0.9};
+    std::atomic<bool> fail_fast{true};
     std::atomic<std::size_t> cached{0};
     std::atomic<std::size_t> used{0};
     std::atomic<std::size_t> pending{0};
@@ -212,6 +213,16 @@ double MemoryPoolRegistry::get_gc_threshold() noexcept
 void MemoryPoolRegistry::set_gc_threshold(double fraction) noexcept
 {
     get_state().gc_threshold.store(fraction);
+}
+
+bool MemoryPoolRegistry::get_fail_fast() noexcept
+{
+    return get_state().fail_fast.load();
+}
+
+void MemoryPoolRegistry::set_fail_fast(bool fail_fast) noexcept
+{
+    get_state().fail_fast.store(fail_fast);
 }
 
 void MemoryPoolRegistry::collect_garbage(MemoryPool &pool,

@@ -31,9 +31,11 @@ from dpctl._sycl_queue import (
     _stop_deferred_release_watcher,
 )
 from dpctl.memory._memory import (
+    _get_fail_fast,
     _get_pending_limit,
     _is_owned_by,
     _is_pooled,
+    _set_fail_fast,
     _set_pending_limit,
 )
 
@@ -931,7 +933,17 @@ class _Released:
         self.log.append(True)
 
 
-def test_failed_allocation_releases_held_objects(queue):
+@pytest.fixture
+def no_fail_fast():
+    """Lets allocations larger than the device memory wait, so that they can
+    stand for allocations that fail for want of memory."""
+    flag = _get_fail_fast()
+    _set_fail_fast(False)
+    yield
+    _set_fail_fast(flag)
+
+
+def test_failed_allocation_releases_held_objects(queue, no_fail_fast):
     _stop_deferred_release_watcher()
     try:
         # compiles the marker kernel, so that the work below outlasts it
@@ -952,7 +964,9 @@ def test_failed_allocation_releases_held_objects(queue):
         _start_deferred_release_watcher()
 
 
-def test_failed_allocation_waits_for_released_blocks(queue, caching):
+def test_failed_allocation_waits_for_released_blocks(
+    queue, caching, no_fail_fast
+):
     n = 40 * 1024 * 1024 + 17
     dpm.empty_cache()
     m = dpm.MemoryUSMDevice(n, queue=queue)
@@ -975,7 +989,7 @@ def _queue_on_other_device(queue):
     pytest.skip("No second device")
 
 
-def test_failed_allocation_waits_only_for_its_device(queue):
+def test_failed_allocation_waits_only_for_its_device(queue, no_fail_fast):
     other_q = _queue_on_other_device(queue)
     _stop_deferred_release_watcher()
     try:
@@ -989,6 +1003,23 @@ def test_failed_allocation_waits_only_for_its_device(queue):
         assert not log
     finally:
         _start_deferred_release_watcher()
+
+
+def test_allocation_exceeding_device_memory_fails_fast(queue, caching):
+    assert _get_fail_fast()
+    complete = dpctl.event_status_type.complete
+    # more work each time it completes too soon to tell
+    for count in (64, 512, 4096):
+        n, ptr, gate = _pending_block(queue, count=count)
+        with pytest.raises(dpm.USMAllocationError):
+            dpm.MemoryUSMDevice(
+                2 * queue.sycl_device.global_mem_size, queue=queue
+            )
+        pending = gate.execution_status != complete
+        gate.wait()
+        if pending:
+            return
+    pytest.skip("The work completed too soon to tell whether it was waited for")
 
 
 def test_allocation_of_max_size(queue):

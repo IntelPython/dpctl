@@ -167,7 +167,8 @@ An allocation that fails is attempted again after releasing the objects held for
 that has completed, and after emptying the cache. If it still fails, it waits for the uses of the
 blocks released to its pool while in use, and then for the work on its device that objects are
 held for, on any device for host memory, a growing number at a time and trying again after each
-wait. There is no time limit, so a failing allocation can wait as long as that work runs. The
+wait. There is no time limit, so a failing allocation can wait as long as that work runs. A
+device allocation larger than the global memory of the device fails without these waits. The
 :class:`USMAllocationError` raised in the end gives the bytes the pool has reserved, in use,
 released while in use and cached.
 

@@ -213,6 +213,29 @@ void *OpaqueSmartPtr_AllocateAfterReleased(std::size_t nbytes,
     return detail::allocate_from_pool(nbytes, usm_kind, *q, true, false);
 }
 
+/*! @brief Whether allocating `nbytes` of `kind` for the queue fails without
+ * waiting for queued work: device USM larger than the global memory of the
+ * device, which cannot succeed, see `MemoryPoolRegistry::get_fail_fast`
+ */
+bool OpaqueSmartPtr_FailsFast(std::size_t nbytes,
+                              DPCTLSyclUSMType kind,
+                              DPCTLSyclQueueRef QRef) noexcept
+{
+    const sycl::queue *q = dpctl::syclinterface::unwrap<sycl::queue>(QRef);
+    if (kind != DPCTL_USM_DEVICE || !q ||
+        !dpctl::memory::MemoryPoolRegistry::get_fail_fast())
+    {
+        return false;
+    }
+    try {
+        const std::size_t global_mem =
+            q->get_device().get_info<sycl::info::device::global_mem_size>();
+        return global_mem > 0 && nbytes > global_mem;
+    } catch (...) {
+        return false;
+    }
+}
+
 /*! @brief Whether the allocation owned by `opaque_ptr` comes from a pool */
 bool OpaqueSmartPtr_IsPooled(void *opaque_ptr) noexcept
 {
@@ -385,6 +408,16 @@ double MemoryPool_GetGcThreshold() noexcept
 void MemoryPool_SetGcThreshold(double fraction) noexcept
 {
     dpctl::memory::MemoryPoolRegistry::set_gc_threshold(fraction);
+}
+
+bool MemoryPool_GetFailFast() noexcept
+{
+    return dpctl::memory::MemoryPoolRegistry::get_fail_fast();
+}
+
+void MemoryPool_SetFailFast(bool fail_fast) noexcept
+{
+    dpctl::memory::MemoryPoolRegistry::set_fail_fast(fail_fast);
 }
 
 std::size_t MemoryPool_Count() noexcept

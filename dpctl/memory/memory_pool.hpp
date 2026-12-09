@@ -161,8 +161,8 @@ public:
     /*! @brief Like `allocate`, but first waits for the uses of blocks
      * released while in use to complete, oldest first and a growing number
      * at a time, emptying the cache and trying again after each wait. Returns
-     * nullptr once there is nothing left to wait for. Expects the caller not
-     * to hold the GIL.
+     * nullptr once there is nothing left to wait for, or at once if
+     * `fails_fast`. Expects the caller not to hold the GIL.
      */
     Block *allocate_after_released(std::size_t nbytes,
                                    const sycl::queue *q) noexcept;
@@ -190,6 +190,11 @@ public:
     const sycl::device &device() const noexcept { return dev_; }
     sycl::usm::alloc kind() const noexcept { return kind_; }
     std::size_t device_memory() const noexcept { return device_memory_; }
+
+    /*! @brief Whether allocating `nbytes` fails without waiting for queued
+     * work, see `MemoryPoolRegistry::get_fail_fast`
+     */
+    bool fails_fast(std::size_t nbytes) const noexcept;
 
     /*! @brief Whether the pool holds no USM allocation */
     bool unused() noexcept;
