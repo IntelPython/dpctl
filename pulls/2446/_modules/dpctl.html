@@ -15,7 +15,7 @@
         <link rel="prefetch" href="../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
-        <title>dpctl - Data Parallel Control (dpctl) 0.24.0dev1 documentation</title>
+        <title>dpctl - Data Parallel Control (dpctl) 0.24.0.dev1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -173,7 +173,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0dev1 documentation</div></a>
+      <a href="../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -197,7 +197,7 @@
     <img class="sidebar-logo" src="../_static/dpctl.svg" alt="Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0dev1 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -807,7 +807,7 @@
     <span class="n">get_device_cached_queue</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._sycl_timer</span><span class="w"> </span><span class="kn">import</span> <span class="n">SyclTimer</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._version</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_versions</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._version</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span>  <span class="c1"># noqa: F401</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.enum_types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">backend_type</span><span class="p">,</span>
     <span class="n">device_type</span><span class="p">,</span>
@@ -893,11 +893,12 @@
 <span class="sd">    Extension modules that need to be compiled against dpctl should use</span>
 <span class="sd">    this function to locate the appropriate include directory.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="vm">__file__</span><span class="p">),</span> <span class="s2">"include"</span><span class="p">)</span></div>
+    <span class="c1"># Not __file__: editable installs keep Python files in the source tree</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_sycl_context</span>
+
+    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">_sycl_context</span><span class="o">.</span><span class="vm">__file__</span><span class="p">),</span> <span class="s2">"include"</span><span class="p">)</span></div>
 
 
-<span class="n">__version__</span> <span class="o">=</span> <span class="n">get_versions</span><span class="p">()[</span><span class="s2">"version"</span><span class="p">]</span>
-<span class="k">del</span> <span class="n">get_versions</span>
 <span class="k">del</span> <span class="n">_init_helper</span>
 </pre></div>
         </article>
@@ -931,7 +932,7 @@
       
     </aside>
   </div>
-</div><script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js?v=faadbaf0"></script>
+</div><script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js?v=66290d53"></script>
     <script src="../_static/doctools.js?v=888ff710"></script>
     <script src="../_static/sphinx_highlight.js?v=4825356b"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

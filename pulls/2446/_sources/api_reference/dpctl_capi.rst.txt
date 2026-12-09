@@ -13,6 +13,10 @@ Exported typedefs
 
 .. c:struct:: PySyclDeviceType
 
+.. c:struct:: PySyclPlatformObject
+
+.. c:struct:: PySyclPlatformType
+
 .. c:struct:: PySyclContextObject
 
 .. c:struct:: PySyclContextType
@@ -76,6 +80,22 @@ API for :c:struct:`PySyclDeviceObject`
 
     Note that function does not change the ownership of the ``DRef`` instance and
     the caller remains responsible for freeing ``DRef`` as appropriate.
+
+API for :c:struct:`PySyclPlatformObject`
+----------------------------------------
+
+.. c:function:: DPCTLSyclPlatformRef SyclPlatform_GetPlatformRef(struct PySyclPlatformObject *o)
+
+    :param o: Input object
+    :returns: borrowed instance of :c:struct:`DPCTLSyclPlatformRef`
+
+.. c:function:: struct PySyclPlatformObject * SyclPlatform_Make(DPCTLSyclPlatformRef PRef)
+
+    :param PRef: instance of :c:struct:`DPCTLSyclPlatformRef`
+    :returns: new Python object of type :c:struct:`PySyclPlatformType`
+
+    Note that function does not change the ownership of the ``PRef`` instance and
+    the caller remains responsible for freeing ``PRef`` as appropriate.
 
 API for :c:struct:`PySyclContextObject`
 ---------------------------------------

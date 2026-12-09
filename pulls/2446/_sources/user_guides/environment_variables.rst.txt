@@ -38,7 +38,7 @@ meaning no limit.
 Variables ``DPCTL_USM_POOL_PENDING_RATIO``, ``DPCTL_USM_POOL_PENDING_FLOOR`` and ``DPCTL_USM_POOL_PENDING_HEADROOM``
 ----------------------------------------------------------------------------------------------------------------
 
-An allocation the :ref:`memory pool <dpctl_memory_pool>` cannot reuse in queue order waits for
+An allocation that misses the cache of the :ref:`memory pool <dpctl_memory_pool>` waits for
 released blocks, rather than allocating more, while the bytes released while offloaded work may
 still use them exceed the larger of the floor and the smaller of the ratio times the bytes in use
 and the headroom times the device memory neither in use nor cached. The defaults are a ratio of

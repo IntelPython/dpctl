@@ -16,7 +16,7 @@
         <link rel="prefetch" href="../../_static/dpctl.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/dpctl.svg"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
-        <title>dpctl.memory - Data Parallel Control (dpctl) 0.24.0dev1 documentation</title>
+        <title>dpctl.memory - Data Parallel Control (dpctl) 0.24.0.dev1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -174,7 +174,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0dev1 documentation</div></a>
+      <a href="../../index.html"><div class="brand">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -198,7 +198,7 @@
     <img class="sidebar-logo" src="../../_static/dpctl.svg" alt="Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0dev1 documentation</span>
+  <span class="sidebar-brand-text">Data Parallel Control (dpctl) 0.24.0.dev1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -842,10 +842,10 @@ left to the SYCL runtime.</p></li>
 be set with <code class="docutils literal notranslate"><span class="pre">DPCTL_USM_POOL_CACHE_LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">DPCTL_USM_POOL_MAX_SPLIT_SIZE</span></code>. See
 <a class="reference internal" href="../../user_guides/environment_variables.html#user-guides-env-variables"><span class="std std-ref">Environment variables</span></a>.</p>
 <p class="rubric">Limiting the memory held for offloaded work</p>
-<p>On a queue that does not order its work, a block released while offloaded work may still use it
-is held until that work completes. When the host runs ahead, an allocation that misses the cache
-waits for the oldest such blocks rather than allocating more once they exceed a limit relative to
-the memory in use and to the device memory left. Separately, once the device’s pools hold more
+<p>A block released while offloaded work may still use it is held until that work completes. When
+the host runs ahead, an allocation that misses the cache waits for the oldest such blocks rather
+than allocating more once they exceed a limit relative to the memory in use and to the device
+memory left. Separately, once the device’s pools hold more
 than 90% of its memory, the oldest cached allocations are freed before allocating more. See
 <a class="reference internal" href="../../user_guides/environment_variables.html#user-guides-env-variables"><span class="std std-ref">Environment variables</span></a>.</p>
 <p class="rubric">Allocations owned by an in-order queue</p>
@@ -854,14 +854,31 @@ than 90% of its memory, the oldest cached allocations are freed before allocatin
 the queue reuses them right away, without waiting for the work on them: work submitted to an
 in-order queue runs after the work submitted to it before, so a new use of the memory is ordered
 after the old ones.</p>
-<ul class="simple">
+<ul>
 <li><p>Another queue gets such a block only after a barrier on the owning queue completes. That
 barrier is submitted when a request on another queue could have used the block.
 <a class="reference internal" href="generated/dpctl.memory.empty_cache.html#dpctl.memory.empty_cache" title="dpctl.memory.empty_cache"><code class="xref py py-func docutils literal notranslate"><span class="pre">empty_cache()</span></code></a> waits for the barriers on owning queues before freeing their blocks.</p></li>
 <li><p>Host and shared allocations, and allocations for out-of-order queues, are not owned, because
 the host and those queues do not follow the order of any one queue.</p></li>
-<li><p>A reused block is ready for work on its owning queue. Work on another queue that uses it must
-be ordered after work on the owning queue, or after an event of it.</p></li>
+<li><p>A reused block is ready for work on its owning queue, but work submitted there earlier may
+still be using it. Unlike memory fresh from the SYCL runtime, it must not be used on another
+queue before that work completes, so work on another queue must be ordered after a barrier or
+an event of the owning queue:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">q</span> <span class="o">=</span> <span class="n">dpctl</span><span class="o">.</span><span class="n">SyclQueue</span><span class="p">(</span><span class="nb">property</span><span class="o">=</span><span class="s2">"in_order"</span><span class="p">)</span>
+<span class="n">q2</span> <span class="o">=</span> <span class="n">dpctl</span><span class="o">.</span><span class="n">SyclQueue</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">sycl_context</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">sycl_device</span><span class="p">)</span>
+
+<span class="n">x</span> <span class="o">=</span> <span class="n">dpm</span><span class="o">.</span><span class="n">MemoryUSMDevice</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">queue</span><span class="o">=</span><span class="n">q</span><span class="p">)</span>
+<span class="n">q</span><span class="o">.</span><span class="n">memset_async</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+<span class="k">del</span> <span class="n">x</span>
+
+<span class="c1"># may get the block of x while the memset still runs</span>
+<span class="n">y</span> <span class="o">=</span> <span class="n">dpm</span><span class="o">.</span><span class="n">MemoryUSMDevice</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">queue</span><span class="o">=</span><span class="n">q</span><span class="p">)</span>
+<span class="n">q2</span><span class="o">.</span><span class="n">memset_async</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="p">[</span><span class="n">q</span><span class="o">.</span><span class="n">submit_barrier</span><span class="p">()])</span>
+</pre></div>
+</div>
+<p>Allocating for an out-of-order queue, or with <code class="docutils literal notranslate"><span class="pre">DPCTL_USM_POOL=0</span></code>, gives memory that is not
+owned.</p>
+</li>
 </ul>
 <p>Work on a queue other than the owner, or on any queue for an allocation no queue owns, is covered
 by <a class="reference internal" href="generated/generated/dpctl.SyclQueue.keep_args_alive.html#dpctl.SyclQueue.keep_args_alive" title="dpctl.SyclQueue.keep_args_alive"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.keep_args_alive()</span></code></a> called on that queue, or by <code class="docutils literal notranslate"><span class="pre">record_queue(queue)</span></code> on
@@ -892,7 +909,8 @@ so with the cached in-order queue the call costs little more than checking the a
 that has completed, and after emptying the cache. If it still fails, it waits for the uses of the
 blocks released to its pool while in use, and then for the work on its device that objects are
 held for, on any device for host memory, a growing number at a time and trying again after each
-wait. There is no time limit, so a failing allocation can wait as long as that work runs. The
+wait. There is no time limit, so a failing allocation can wait as long as that work runs. A
+device allocation larger than the global memory of the device fails without these waits. The
 <a class="reference internal" href="generated/dpctl.memory.USMAllocationError.html#dpctl.memory.USMAllocationError" title="dpctl.memory.USMAllocationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">USMAllocationError</span></code></a> raised in the end gives the bytes the pool has reserved, in use,
 released while in use and cached.</p>
 <p class="rubric">Shared allocations</p>
@@ -1009,7 +1027,7 @@ using IPC memory handles.</p>
       
     </aside>
   </div>
-</div><script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js?v=faadbaf0"></script>
+</div><script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js?v=66290d53"></script>
     <script src="../../_static/doctools.js?v=888ff710"></script>
     <script src="../../_static/sphinx_highlight.js?v=4825356b"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
