@@ -91,10 +91,10 @@ be set with ``DPCTL_USM_POOL_CACHE_LIMIT`` and ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``
 
 .. rubric:: Limiting the memory held for offloaded work
 
-On a queue that does not order its work, a block released while offloaded work may still use it
-is held until that work completes. When the host runs ahead, an allocation that misses the cache
-waits for the oldest such blocks rather than allocating more once they exceed a limit relative to
-the memory in use and to the device memory left. Separately, once the device's pools hold more
+A block released while offloaded work may still use it is held until that work completes. When
+the host runs ahead, an allocation that misses the cache waits for the oldest such blocks rather
+than allocating more once they exceed a limit relative to the memory in use and to the device
+memory left. Separately, once the device's pools hold more
 than 90% of its memory, the oldest cached allocations are freed before allocating more. See
 :ref:`Environment variables <user_guides_env_variables>`.
 

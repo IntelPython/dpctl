@@ -112,10 +112,11 @@ public:
      *
      * Device USM for an in-order `q` is owned by `q`: once released, it is
      * reused for `q` without waiting, as the queue orders the new work after
-     * the old. Any other allocation, with `may_wait`, first waits for the
-     * oldest released blocks while the bytes released while in use exceed the
-     * pending limit, see `MemoryPoolRegistry::get_pending_ratio`. Expects the
-     * caller not to hold the GIL if `may_wait`.
+     * the old. With `may_wait`, an allocation that misses the cache first
+     * waits for the oldest released blocks while the bytes released while in
+     * use exceed the pending limit, see
+     * `MemoryPoolRegistry::get_pending_ratio`. Expects the caller not to hold
+     * the GIL if `may_wait`.
      */
     Block *
     allocate(std::size_t nbytes, const sycl::queue *q, bool may_wait) noexcept;

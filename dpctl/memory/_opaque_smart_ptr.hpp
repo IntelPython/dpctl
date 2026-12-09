@@ -148,8 +148,8 @@ void *OpaqueSmartPtr_Make(void *usm_ptr, DPCTLSyclQueueRef QRef)
 /*! @brief Allocates `nbytes` of USM of `kind` through the pool for the
  * queue's context and device. Returns the opaque pointer, or nullptr if the
  * memory could not be allocated. With `may_wait`, which expects the caller
- * not to hold the GIL, an allocation the pool cannot reuse in queue order
- * waits for released blocks while too many are pending.
+ * not to hold the GIL, an allocation that misses the cache waits for
+ * released blocks while too many are pending.
  */
 void *OpaqueSmartPtr_Allocate(std::size_t nbytes,
                               DPCTLSyclUSMType kind,
