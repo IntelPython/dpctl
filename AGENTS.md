@@ -12,18 +12,25 @@ or on Linux with AdaptiveCpp (see Commands).
   `source /opt/intel/oneapi/setvars.sh && python -m pytest dpctl/tests/...`.
 - Check visible devices: `sycl-ls`. Tests skip on missing devices/aspects; a CPU
   OpenCL device is enough for most of the suite.
-- Python build and test deps: `pip install numpy cython "scikit-build<1.0" cmake ninja setuptools pybind11 pytest "versioneer[toml]==0.29"`
+- Python build and test deps: `pip install numpy cython cython-cmake scikit-build-core setuptools-scm cmake ninja pybind11 pytest`
   (NumPy is needed at run time, not to build). Optional: `ml_dtypes` (>=0.6 for
   `complex32`); tests that need it skip without it.
 
 ## Commands
 
-- Build in place + editable install: `python scripts/build_locally.py --verbose`
+- Build + editable install: `python scripts/build_locally.py --verbose`
+  - runs `pip install --no-build-isolation -e .` (scikit-build-core); the CMake
+    build dir is `build/<wheel tag>`, e.g. `build/cp314-cp314-linux_x86_64`
+  - the editable install puts compiled modules and `dpctl/include/` in
+    site-packages and imports `.py` files from the source tree; rerun the
+    script after changing `.pyx`, `.pxd` or C++ sources
+  - without the script: `CC=icx CXX=icpx pip install --no-build-isolation -e .`,
+    CMake options as `--config-settings=cmake.define.<VAR>=<value>`
   - defaults to `icx`/`icpx` on `PATH`; for other compilers pass absolute
     `--c-compiler`/`--cxx-compiler` paths (`--compiler-root` only checks that
     the names exist there; CMake still looks them up on `PATH`)
-  - `--debug`, `--clean`, `--target-cuda[=sm_XX]`, `--target-hip=<arch>`,
-    `--cmake-opts="-D..."`
+  - `--debug`, `--clean` (removes `build/`), `--target-cuda[=sm_XX]`,
+    `--target-hip=<arch>`, `--cmake-opts="-D..."`, `--skip-editable` (regular install)
   - the first configure clones the Level Zero headers and downloads pybind11;
     offline, pass `--no-level-zero` (or
     `--cmake-opts="-DDPCTL_LEVEL_ZERO_INCLUDE_DIR=<dir>"`) and install `pybind11`
@@ -33,24 +40,31 @@ or on Linux with AdaptiveCpp (see Commands).
     `docs/doc_sources/contributor_guides/building.rst`, CI in
     `.github/workflows/adaptivecpp-build.yml`. Select the device with
     `ACPP_VISIBILITY_MASK=omp` or `=ocl`; `dpctl._diagnostics.sycl_provider()`
-    reports the provider. Extension examples take `-DDPCTL_SYCL_PROVIDER=AdaptiveCpp`,
-    except `pybind11/onemkl_gemv` and `pybind11/use_dpctl_sycl_kernel`.
+    reports the provider. Extension examples take
+    `--config-settings=cmake.define.DPCTL_SYCL_PROVIDER=AdaptiveCpp`, except
+    `pybind11/onemkl_gemv`, `pybind11/use_dpctl_sycl_kernel` and `pybind11/use_kernel_bundle`.
+- Examples: `pip install --no-build-isolation -e .` in the example directory,
+  against the installed (or editable) dpctl; see `examples/README.md`
 - Python tests: `python -m pytest dpctl/tests`
   - one file: `python -m pytest dpctl/tests/test_sycl_queue.py`
   - one test: `python -m pytest dpctl/tests/test_sycl_queue_memset.py::test_memset_partial_count`
   - without a C compiler/Cython: add `-k "not test_cython_api and not test_c_headers"`
 - C API tests (Linux; GoogleTest must be findable by CMake, e.g. via `GTEST_ROOT`):
   `(cd libsyclinterface && bash dbg_build.sh)`
-  - or from the in-place build: `python scripts/build_locally.py --cmake-opts="-DDPCTL_BUILD_CAPI_TESTS=ON"`,
-    `cmake --build _skbuild/*/cmake-build --target dpctl_c_api_tests`, then run
-    `./dpctl_c_api_tests` in `_skbuild/*/cmake-build/libsyclinterface/tests`
-- Coverage (Linux; C + Python, rebuilds in place with `-DDPCTL_BUILD_CAPI_TESTS=ON`,
-  then runs the full pytest suite unless `--skip-pytest`): `python scripts/gen_coverage.py`,
-  then `python scripts/build_locally.py --clean` for a normal build
+  - or from the local build: `python scripts/build_locally.py --cmake-opts="-DDPCTL_BUILD_CAPI_TESTS=ON"`,
+    `cmake --build build/<wheel tag> --target dpctl_c_api_tests`, then run
+    `./dpctl_c_api_tests` in `build/<wheel tag>/libsyclinterface/tests`
+  - or against an installed dpctl, with the compiler it was built with:
+    `cmake -S libsyclinterface/tests -B <dir> -G Ninja -DCMAKE_C_COMPILER=icx -DCMAKE_CXX_COMPILER=icpx -DDpctl_DIR=$(python -m dpctl --cmakedir)`,
+    then `cmake --build <dir> --target dpctl_c_api_tests` (as `intel-ci.yml` does)
+- Coverage (Linux; C + Python, builds in `build/coverage` with `-DDPCTL_BUILD_CAPI_TESTS=ON`
+  and installs it editable, then runs the full pytest suite unless `--skip-pytest`):
+  `python scripts/gen_coverage.py`, then `python scripts/build_locally.py` for a normal build
   - also needs `lcov`, GoogleTest (`--gtest-config`), `llvm-cov`/`llvm-profdata`
     (found next to the compiler, or `--bin-llvm`), and `pytest-cov`
 - Docs (Linux only; needs Doxygen and the `docs` extras from `pyproject.toml`):
-  `python scripts/gen_docs.py`, plus `--doxyrest-root=<path>` for the C API reference
+  `python scripts/gen_docs.py`, plus `--doxyrest-root=<path>` for the C API reference;
+  HTML in `build/docs/docs/docs`
 - Lint/format one file (no build needed): `pre-commit run --files <path>`
 - Lint/format everything: `pre-commit run --all-files`
   (black, isort, flake8, cython-lint, clang-format, codespell, bandit, shellcheck,
@@ -64,23 +78,28 @@ or on Linux with AdaptiveCpp (see Commands).
   - `include/syclinterface/*.h` — public C headers, `DPCTL<Type>_<Op>` functions
   - `source/*.cpp` — implementations
   - `helper/` — error handlers and enum/string conversion utils
-  - `tests/*.cpp` — GoogleTest suite; `*.spv` are prebuilt kernel fixtures
+  - `tests/*.cpp` — GoogleTest suite; `*.spv` are prebuilt kernel fixtures,
+    `test_kernel_library.cpp` builds a shared library of SYCL kernels for them
 - `dpctl/` — Python package
   - `_backend.pxd` — Cython `extern` declarations of the C API
   - `_sycl_*.pyx`, `_sycl_*.pxd` — `SyclDevice`, `SyclQueue`, `SyclContext`, `SyclEvent`, ...
   - `_dtype_utils.py` — data type argument handling shared by `copy`, `fill`,
     `LocalAccessor`, kernel arguments, ...
   - `memory/` — USM memory objects (`MemoryUSMDevice`, ...), IPC memory
-  - `compiler/` — `SyclKernelBundle` creation (SPIR-V, SYCL source)
+  - `compiler/` — kernel bundles: from OpenCL, SPIR-V or SYCL source, and of
+    kernels compiled into the application or a loaded library, in `input`,
+    `object` and `executable` states (`get_kernel_bundle`, `compile`, `link`, `build`)
   - `utils/` — order manager, device queries, Intel device info
-  - `apis/include/` — Python C-API headers for extensions (`dpctl_capi.h`, `dpctl4pybind11.hpp`)
+  - `apis/include/` — Python C-API headers for extensions (`dpctl_capi.h`;
+    `dpctl4pybind11.hpp` has pybind11 type casters for the SYCL classes)
   - `tests/` — pytest suite; `tests/helper/` has `get_queue_or_skip` and friends
 - `examples/` — python, cython, pybind11, c extension examples (each with README)
 - `docs/doc_sources/` — Sphinx sources
 - `conda-recipe/` — conda recipe (conda-forge only); its own tests only import dpctl
 - `ci/` — scripts `.github/workflows/intel-ci.yml` runs to build and test the
   conda packages and wheels (`ci/README.md`)
-- `scripts/` — build, coverage, docs drivers
+- `scripts/` — build, coverage, docs drivers; `_version_provider.py` computes
+  the version from git tags (setuptools-scm)
 - `benchmarks/` — asv benchmarks
 - `cmake/` — CMake config for downstream projects (`dpctl-config.cmake`)
 
@@ -105,6 +124,11 @@ Reference PRs to copy from:
   `dpctl/_sycl_device.pyx`; add a `check_<name>(device)` to `list_of_checks` in
   `dpctl/tests/_device_attributes_checks.py`). New enums go through
   `dpctl_sycl_enum_types.h`, `libsyclinterface/helper/`, and `dpctl/enum_types.py`.
+- Exposing a class to C and pybind11 extensions: gh-2442 (`cdef public api class`
+  in `dpctl/_sycl_platform.pxd`, `cdef api` `SyclPlatform_GetPlatformRef`/`SyclPlatform_Make`,
+  `import_dpctl()` in `dpctl_capi.h`, the caster in `dpctl4pybind11.hpp`,
+  `docs/doc_sources/api_reference/dpctl_capi.rst`, a `__pyx_capi__` test in
+  `dpctl/tests/test_sycl_platform.py`, and `examples/pybind11/use_dpctl_sycl_queue`).
 
 ## Conventions
 
@@ -130,7 +154,7 @@ Reference PRs to copy from:
 - Keep Python objects and USM used by asynchronous work alive with
   `SyclQueue.keep_args_alive` (`dpctl::utils::keep_args_alive` in pybind11),
   called on the queue running the work; do not add a `host_task` for lifetimes.
-- Free-threaded CPython (3.14t) is supported; do not rely on the GIL for
+- Free-threaded CPython (3.14t, 3.15t) is supported; do not rely on the GIL for
   thread safety of shared state. New `.pyx` files need
   `# cython: freethreading_compatible = True`, like the existing ones.
 - Line length 80 (black, isort, cython-lint, clang-format).
@@ -140,6 +164,8 @@ Reference PRs to copy from:
   `try: dpctl.SyclQueue()` / `except dpctl.SyclQueueCreationError: pytest.skip(...)`;
   skip on missing aspects, never assume a GPU, fp64, or USM shared/host support
   (`skip_if_usm_unsupported(mem_cls, syclobj)`; `get_sub_device_or_skip()` for sub-devices).
+- Tests that build OpenCL or SPIR-V kernel bundles take their queue from
+  `get_spirv_queue_or_skip()`; CUDA and HIP devices reject them.
 - Mark tests of features AdaptiveCpp lacks with `@pytest.mark.unsupported_on_acpp`
   (skipped by `conftest.py`); `is_adaptivecpp()` is in `dpctl/tests/helper`.
 - Test both sync and `*_async` variants when adding queue operations.
@@ -161,14 +187,15 @@ Reference PRs to copy from:
 
 ## Boundaries
 
-- Generated, do not edit: `dpctl/*.cxx`, `dpctl/**/*.cxx`, `dpctl/include/`
-  (headers copied/generated at build time), `_skbuild/`, `build/`.
-- `dpctl/_version.py` is a committed, vendored versioneer file; do not edit it by hand.
+- Generated, do not edit: `build/`, `dpctl/**/*.cxx` (Cython output, copied
+  into the tree by `gen_coverage.py`), and the installed `dpctl/include/`.
+- `dpctl/_version.py` is generated from the git tag into the install only; do
+  not add one to the tree.
 - Edit C headers in `libsyclinterface/include/` and Python C-API headers in
-  `dpctl/apis/include/`, not their copies under `dpctl/include/`.
+  `dpctl/apis/include/`, not their installed copies under `dpctl/include/`.
   `Config/dpctl_config.h` is generated from `dpctl_config.h.in`; edit the `.in`.
-- In-place `.so` files survive branch switches; rebuild (`--clean`) before
-  trusting test results after checking out another branch.
+- Compiled modules survive branch switches; rebuild (`--clean` if in doubt)
+  before trusting test results after checking out another branch.
 - Changing an existing C API signature or enum value is a breaking change:
   call it out in the PR and in a `**NOTE**: This release contains breaking changes:`
   list at the top of the `[dev]` section (as under 0.23.0). Inserting an
