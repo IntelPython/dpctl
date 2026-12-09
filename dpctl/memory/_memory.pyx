@@ -1376,14 +1376,14 @@ def reset_peak_pool_stats():
 def _get_pending_limit():
     """_get_pending_limit()
 
-    Returns ``(ratio, floor, headroom)``: an allocation the memory pool cannot
-    reuse in queue order waits for released blocks, rather than allocating
-    more, while the bytes released while in use exceed the larger of
-    ``floor`` and the smaller of ``ratio`` times the bytes in use and
-    ``headroom`` times the device memory not in use or cached by the pool. A
-    negative ``ratio`` means no limit, and a negative ``headroom`` no device
-    memory term. ``floor`` is ``None`` while each device uses its default,
-    128 MiB for CPU devices and 512 MiB for others.
+    Returns ``(ratio, floor, headroom)``: an allocation that misses the memory
+    pool's cache waits for released blocks, rather than allocating more,
+    while the bytes released while in use exceed the larger of ``floor`` and
+    the smaller of ``ratio`` times the bytes in use and ``headroom`` times the
+    device memory not in use or cached by the pool. A negative ``ratio`` means
+    no limit, and a negative ``headroom`` no device memory term. ``floor`` is
+    ``None`` while each device uses its default, 128 MiB for CPU devices and
+    512 MiB for others.
     """
     cdef size_t floor = MemoryPool_GetPendingFloor()
     return (

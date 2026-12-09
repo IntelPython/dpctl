@@ -150,9 +150,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
     }
     const bool small = size <= small_block_limit;
     std::optional<sycl::queue> owner = owner_for(q);
-    // only allocations that the pool cannot reuse in queue order leave blocks
-    // pending while the host runs ahead
-    const bool limit_pending = may_wait && !owner;
+    const bool limit_pending = may_wait;
 
     Block *block = nullptr;
     for (bool waited = false;; waited = true) {

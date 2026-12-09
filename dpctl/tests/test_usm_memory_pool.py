@@ -730,23 +730,38 @@ def test_no_pending_limit_allocates_more(queue, caching, pending_limit):
     gate.wait()
 
 
-def test_pending_limit_spares_owned_allocations(
+def test_pending_limit_covers_owned_allocations(
     queue, in_order_queue, caching, pending_limit
 ):
     _set_pending_limit(ratio=0, floor=0)
-    complete = dpctl.event_status_type.complete
-    # more work each time it completes too soon to tell
-    for count in (64, 512, 4096):
-        n, ptr, gate = _pending_block(queue, count=count)
-        m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
-        pending = gate.execution_status != complete
-        gate.wait()
-        if pending:
-            # waiting would have needed the work to complete
-            assert m._pointer != ptr
-            return
-        del m
-    pytest.skip("The work completed too soon to tell whether it was waited for")
+    n, ptr, gate = _pending_block(queue)
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    assert gate.execution_status == dpctl.event_status_type.complete
+    assert m._pointer == ptr
+
+
+def test_pending_limit_bounds_blocks_fenced_for_other_queues(
+    in_order_queue, caching, pending_limit
+):
+    _set_pending_limit(ratio=0, floor=0)
+    other = dpctl.SyclQueue(
+        in_order_queue.sycl_context,
+        in_order_queue.sycl_device,
+        property="in_order",
+    )
+    dpm.empty_cache()
+    reserved = dpm.get_pool_stats(in_order_queue, "device")["reserved_bytes"]
+    dpm.reset_peak_pool_stats()
+    for _ in range(20):
+        # each queue's request fences the block the other just released
+        for q in (in_order_queue, other):
+            m = dpm.MemoryUSMDevice(_LARGE, queue=q)
+            _fill(q, m, 1, count=4)
+            del m
+    other.wait()
+    peak = dpm.get_pool_stats(in_order_queue, "device")["peak_reserved_bytes"]
+    # a 4 MiB allocation for each queue
+    assert peak - reserved <= 2 * 4 * 1024 * 1024
 
 
 def test_pending_limit_covers_shared_memory_on_in_order_queues(

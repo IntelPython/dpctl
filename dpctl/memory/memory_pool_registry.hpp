@@ -93,13 +93,13 @@ public:
     static std::size_t get_max_split_size() noexcept;
     static void set_max_split_size(std::size_t nbytes) noexcept;
 
-    /*! @brief An allocation that a pool cannot reuse in queue order waits
-     * for released blocks rather than allocate more while the bytes released
-     * while in use exceed the larger of `floor` and the smaller of `ratio`
-     * times the bytes in use and `headroom` times the device memory not in
-     * use or cached by the pool. A negative ratio disables the limit, and a
-     * negative headroom its device memory term. A floor of `SIZE_MAX` means
-     * the default of each device, see `MemoryPool::pending_floor`.
+    /*! @brief An allocation that misses a pool's cache waits for released
+     * blocks rather than allocate more while the bytes released while in use
+     * exceed the larger of `floor` and the smaller of `ratio` times the bytes
+     * in use and `headroom` times the device memory not in use or cached by
+     * the pool. A negative ratio disables the limit, and a negative headroom
+     * its device memory term. A floor of `SIZE_MAX` means the default of each
+     * device, see `MemoryPool::pending_floor`.
      */
     static double get_pending_ratio() noexcept;
     static void set_pending_ratio(double ratio) noexcept;
