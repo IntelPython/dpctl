@@ -982,6 +982,27 @@ def test_failed_allocation_waits_only_for_its_device(queue):
         _start_deferred_release_watcher()
 
 
+def test_allocation_of_max_size(queue):
+    # rounding it up to 2 MiB exceeds the maximal allocation size
+    n = queue.sycl_device.max_mem_alloc_size
+    if n % (2 * 1024 * 1024) == 0:
+        pytest.skip("The maximal allocation size is a multiple of 2 MiB")
+    limit = dpm.get_cache_limit()
+    try:
+        dpm.set_cache_limit(0)
+        try:
+            dpm.MemoryUSMDevice(n, queue=queue)
+        except dpm.USMAllocationError:
+            pytest.skip("The maximal allocation size could not be allocated")
+        dpm.set_cache_limit(None)
+        m = dpm.MemoryUSMDevice(n, queue=queue)
+        assert _is_pooled(m)
+        del m
+    finally:
+        dpm.set_cache_limit(limit)
+        dpm.empty_cache()
+
+
 def _run_python(script, env=None):
     proc = subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],
