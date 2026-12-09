@@ -71,6 +71,12 @@ public:
     static double get_gc_threshold() noexcept;
     static void set_gc_threshold(double fraction) noexcept;
 
+    /*! @brief Whether device allocations larger than the device memory fail
+     * without waiting for queued work, as they cannot succeed. On by default.
+     */
+    static bool get_fail_fast() noexcept;
+    static void set_fail_fast(bool fail_fast) noexcept;
+
     /*! @brief A count, shared by all pools, of blocks becoming free */
     static std::uint64_t next_free_age() noexcept;
 

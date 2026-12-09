@@ -134,6 +134,9 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void * OpaqueSmartPtr_AllocateAfterReleased(
         size_t, _usm_type, DPCTLSyclQueueRef
     ) nogil
+    bint OpaqueSmartPtr_FailsFast(
+        size_t, _usm_type, DPCTLSyclQueueRef
+    ) noexcept nogil
     void * OpaqueSmartPtr_Copy(void *) nogil
     void OpaqueSmartPtr_Delete(void *) nogil
     void * OpaqueSmartPtr_Get(void *) nogil
@@ -159,6 +162,8 @@ cdef extern from "_opaque_smart_ptr.hpp":
     void MemoryPool_SetPendingHeadroom(double) nogil
     double MemoryPool_GetGcThreshold() nogil
     void MemoryPool_SetGcThreshold(double) nogil
+    bint MemoryPool_GetFailFast() nogil
+    void MemoryPool_SetFailFast(bint) nogil
 
 
 class USMAllocationError(Exception):
@@ -325,6 +330,7 @@ cdef class _Memory:
         cdef size_t batch = 1
         cdef size_t waited = 0
         cdef DPCTLSyclQueueRef waitQRef = NULL
+        cdef bint fail_fast = False
 
         self._cinit_empty()
 
@@ -357,11 +363,18 @@ cdef class _Memory:
                         opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
             if opaque is NULL:
+                # cannot succeed, so not worth waiting for queued work
+                fail_fast = OpaqueSmartPtr_FailsFast(<size_t>nbytes, kind, QRef)
+
+            if opaque is NULL and not fail_fast:
                 with nogil:
                     MemoryPool_EmptyCache(True)
                     opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
-            if opaque is NULL and _is_pooled_alignment(alignment):
+            if (
+                opaque is NULL and not fail_fast
+                and _is_pooled_alignment(alignment)
+            ):
                 # the blocks released to the pool while in use
                 with nogil:
                     opaque = _check_alignment(
@@ -377,7 +390,7 @@ cdef class _Memory:
             waitQRef = NULL
             if kind != _usm_type._USM_HOST:
                 waitQRef = QRef
-            while opaque is NULL:
+            while opaque is NULL and not fail_fast:
                 with nogil:
                     waited = wait_for_releases(batch, waitQRef)
                 # what has come due since the last drain too
@@ -1426,6 +1439,23 @@ def _set_gc_threshold(fraction):
     MemoryPool_SetGcThreshold(float(fraction))
 
 
+def _get_fail_fast():
+    """_get_fail_fast()
+
+    Returns whether device allocations larger than the device memory fail
+    without waiting for queued work, as they cannot succeed.
+    """
+    return bool(MemoryPool_GetFailFast())
+
+
+def _set_fail_fast(flag):
+    """_set_fail_fast(flag)
+
+    Sets the behavior described by :func:`_get_fail_fast`.
+    """
+    MemoryPool_SetFailFast(bool(flag))
+
+
 def _pool_count():
     """_pool_count()
 
@@ -1642,6 +1672,8 @@ cdef api void *Memory_PoolAllocate(
     without the GIL, as the work using them may need it."""
     cdef bint may_wait = not PyGILState_Check()
     cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)
+    if opaque is NULL and OpaqueSmartPtr_FailsFast(nbytes, kind, QRef):
+        return NULL
     if opaque is NULL:
         MemoryPool_EmptyCache(may_wait)
         opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)

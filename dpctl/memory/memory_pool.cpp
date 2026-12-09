@@ -150,7 +150,8 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
     }
     const bool small = size <= small_block_limit;
     std::optional<sycl::queue> owner = owner_for(q);
-    const bool limit_pending = may_wait;
+    // not worth waiting for released blocks if it can never succeed
+    const bool limit_pending = may_wait && !fails_fast(size);
 
     Block *block = nullptr;
     for (bool waited = false;; waited = true) {
@@ -298,6 +299,12 @@ bool MemoryPool::record_use(Block *block, const sycl::event &e) noexcept
     } catch (...) {
         return false;
     }
+}
+
+bool MemoryPool::fails_fast(std::size_t nbytes) const noexcept
+{
+    return kind_ == sycl::usm::alloc::device && device_memory_ > 0 &&
+           nbytes > device_memory_ && MemoryPoolRegistry::get_fail_fast();
 }
 
 std::size_t MemoryPool::pending_floor() const noexcept
@@ -466,6 +473,9 @@ MemoryPool::Block *
 MemoryPool::allocate_after_released(std::size_t nbytes,
                                     const sycl::queue *q) noexcept
 {
+    if (fails_fast(nbytes)) {
+        return nullptr;
+    }
     for (std::size_t batch = 1;; batch *= 2) {
         std::vector<sycl::event> uses;
         std::size_t waited = 0;
