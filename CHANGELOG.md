@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `dpctl.SyclQueue.copy`, `dpctl.SyclQueue.copy_async`, `dpctl.SyclQueue.fill`, `dpctl.SyclQueue.fill_async`, `dpctl.LocalAccessor`, `dpctl.WorkGroupMemory`, and `dpctl.compiler.SpecializationConstant` accept a data type in any form `numpy.dtype` accepts, for any data type whose values are plain bytes, rather than a fixed set of type strings [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
 * `dpctl.compiler.SpecializationConstant` accepts NumPy scalars [gh-2335](https://github.com/IntelPython/dpctl/pull/2335)
 * The `dpctl.compiler.SyclKernelBundleCompilationError` raised by `dpctl.compiler.create_kernel_bundle_from_source` and `create_kernel_bundle_from_spirv` contains the build log when the program could not be built [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
+* CMake scripts are installed to `dpctl/cmake` instead of `dpctl/resources/cmake`, where scikit-build-core finds `dpctl-config.cmake` without hints, and `dpctl-config.cmake` locates the package relative to itself instead of running Python [gh-2456](https://github.com/IntelPython/dpctl/pull/2456)
 
 ### Deprecated
 * Deprecated `dpctl.SyclQueue._submit_keep_args_alive` in favor of `dpctl.SyclQueue.keep_args_alive`, which it now calls and which behaves identically [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
@@ -69,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `dpctl.utils.SequentialOrderManager` no longer keeps every queue alive until `clear()`: it holds queues by weak reference and drops the order manager of a queue once the queue is gone and its work is complete, so a program that keeps creating queues no longer runs out of memory [gh-2426](https://github.com/IntelPython/dpctl/pull/2426)
 * `DPCTLDeviceSelector_Score` returns correct scores for filter selectors with device numbers [gh-2420](https://github.com/IntelPython/dpctl/pull/2420)
 * `DPCTLKernel_Get*` device-specific queries return 0 instead of terminating the process when the SYCL runtime throws [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
+* `find_package(Dpctl <version>)` no longer rejects `dpctl` as being of unknown version, as a `dpctl-config-version.cmake` is installed next to `dpctl-config.cmake` [gh-2456](https://github.com/IntelPython/dpctl/pull/2456)
 
 ### Maintenance
 * Removed the `-fno-sycl-id-queries-fit-in-int` compile option, which none of the `dpctl` extensions need since `dpctl.tensor` moved to `dpnp` [gh-2413](https://github.com/IntelPython/dpctl/pull/2413)
