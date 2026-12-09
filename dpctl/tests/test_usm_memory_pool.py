@@ -37,7 +37,7 @@ from dpctl.memory._memory import (
     _set_pending_limit,
 )
 
-from .helper import skip_if_usm_types_not_reported
+from .helper import skip_if_usm_types_not_reported, skip_if_usm_unsupported
 
 _MEMORY_CLASSES = [dpm.MemoryUSMDevice, dpm.MemoryUSMShared, dpm.MemoryUSMHost]
 
@@ -67,6 +67,7 @@ def caching():
 @pytest.mark.parametrize("cls", _MEMORY_CLASSES)
 @pytest.mark.parametrize("nbytes", [_SMALL, _LARGE])
 def test_freed_block_is_reused(cls, nbytes, queue, caching):
+    skip_if_usm_unsupported(cls, queue)
     m = cls(nbytes, queue=queue)
     ptr = m._pointer
     del m
@@ -127,6 +128,7 @@ def test_split_blocks_merge_when_freed(queue, caching):
 
 @pytest.mark.parametrize("cls", _MEMORY_CLASSES)
 def test_small_blocks_share_allocations(cls, queue, caching):
+    skip_if_usm_unsupported(cls, queue)
     reserved = dpm.get_pool_stats()["reserved_bytes"]
     live = [cls(_SMALL, queue=queue) for _ in range(100)]
     assert len({m._pointer for m in live}) == 100
@@ -135,6 +137,7 @@ def test_small_blocks_share_allocations(cls, queue, caching):
 
 
 def test_block_is_not_shared_across_usm_kinds(queue, caching):
+    skip_if_usm_unsupported(dpm.MemoryUSMShared, queue)
     skip_if_usm_types_not_reported(queue)
     m = dpm.MemoryUSMDevice(_SMALL, queue=queue)
     ptr = m._pointer
@@ -374,10 +377,13 @@ def test_in_order_queue_owns_device_blocks(queue, in_order_queue, caching):
     assert not _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=queue), queue)
     assert not _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=other), queue)
     assert _is_owned_by(dpm.MemoryUSMDevice(_SMALL, queue=other), other)
-    for cls in (dpm.MemoryUSMShared, dpm.MemoryUSMHost):
-        assert not _is_owned_by(
-            cls(_SMALL, queue=in_order_queue), in_order_queue
-        )
+
+
+@pytest.mark.parametrize("cls", [dpm.MemoryUSMShared, dpm.MemoryUSMHost])
+def test_in_order_queue_does_not_own_other_blocks(cls, in_order_queue, caching):
+    skip_if_usm_unsupported(cls, in_order_queue)
+    m = cls(_SMALL, queue=in_order_queue)
+    assert not _is_owned_by(m, in_order_queue)
 
 
 def test_owned_block_is_reused_while_in_use(in_order_queue, caching):
@@ -767,6 +773,7 @@ def test_pending_limit_bounds_blocks_fenced_for_other_queues(
 def test_pending_limit_covers_shared_memory_on_in_order_queues(
     in_order_queue, caching, pending_limit
 ):
+    skip_if_usm_unsupported(dpm.MemoryUSMShared, in_order_queue)
     _set_pending_limit(ratio=0, floor=0)
     n, ptr, gate = _pending_block(in_order_queue, cls=dpm.MemoryUSMShared)
     m = dpm.MemoryUSMShared(n, queue=in_order_queue)
@@ -844,6 +851,7 @@ def test_gc_threshold_frees_oldest_cached(queue, caching, gc_threshold):
 
 
 def test_gc_threshold_frees_oldest_across_pools(queue, caching, gc_threshold):
+    skip_if_usm_unsupported(dpm.MemoryUSMShared, queue)
     n = 48 * 1024 * 1024
     dpm.empty_cache()
     old = dpm.MemoryUSMShared(n, queue=queue)
@@ -865,6 +873,7 @@ def test_gc_threshold_frees_oldest_across_pools(queue, caching, gc_threshold):
 
 
 def test_gc_threshold_frees_completed_released(queue, caching, gc_threshold):
+    skip_if_usm_unsupported(dpm.MemoryUSMShared, queue)
     n = 48 * 1024 * 1024
     dpm.empty_cache()
     m = dpm.MemoryUSMDevice(n, queue=queue)
@@ -1039,6 +1048,9 @@ def test_exit_with_cached_and_live_blocks():
         except dpctl.SyclQueueCreationError:
             print("skip: no default queue")
             raise SystemExit(0)
+        if not q.sycl_device.has_aspect_usm_shared_allocations:
+            print("skip: no shared USM")
+            raise SystemExit(0)
         dpm.set_cache_limit(None)
         live = [dpm.MemoryUSMDevice(1024 * i + 1, queue=q) for i in range(8)]
         for i in range(8):
@@ -1057,6 +1069,9 @@ def test_unused_pool_is_dropped():
             q = dpctl.SyclQueue()
         except dpctl.SyclQueueCreationError:
             print("skip: no default queue")
+            raise SystemExit(0)
+        if not q.sycl_device.has_aspect_usm_shared_allocations:
+            print("skip: no shared USM")
             raise SystemExit(0)
         dpm.set_cache_limit(None)
         m = dpm.MemoryUSMShared(1024, queue=q)
