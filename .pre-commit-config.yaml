@@ -101,3 +101,12 @@ repos:
   hooks:
   - id: actionlint
     args: ["-ignore", "SC2317"]
+
+- repo: local
+  hooks:
+  - id: changelog-fragment-names
+    name: changelog fragment names
+    language: fail
+    entry: changelog fragments must be named <PR>.<type>[.<n>].md
+    files: ^changelog\.d/
+    exclude: ^changelog\.d/(\d+\.[a-z]+(\.\d+)?\.md|README\.md|_template\.md)$
