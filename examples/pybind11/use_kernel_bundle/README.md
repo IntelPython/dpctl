@@ -16,7 +16,7 @@ obtained and built in Python.
 To build the extension, run:
 ```
 source /opt/intel/oneapi/compiler/latest/env/vars.sh
-CXX=icpx python setup.py build_ext --inplace
+CXX=icpx python -m pip install --no-build-isolation -e .
 python -m pytest tests
 python example.py
 ```

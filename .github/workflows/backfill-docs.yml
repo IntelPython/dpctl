@@ -133,10 +133,14 @@ jobs:
           pip install packaging
           NUMPY_SPEC=$(python -c "$NUMPY_SPEC_SCRIPT" "$TAG")
           echo "Building against ${NUMPY_SPEC}."
-          pip install "${NUMPY_SPEC}" cython setuptools">=70.1" scikit-build"<1.0" cmake sphinx"<7.2" pydot graphviz furo \
+          if [[ -f setup.py ]]; then
+            BUILD_DEPS=("setuptools>=70.1" "scikit-build<1.0" "versioneer[toml]==0.29")
+          else
+            BUILD_DEPS=(scikit-build-core setuptools-scm cython-cmake ninja)
+          fi
+          pip install "${NUMPY_SPEC}" cython cmake "${BUILD_DEPS[@]}" sphinx"<7.2" pydot graphviz furo \
                       sphinxcontrib-programoutput sphinxcontrib-googleanalytics sphinx-design \
-                      sphinxcontrib-jsmath sphinx-copybutton sphinxcontrib-spelling \
-                      versioneer[toml]==0.29
+                      sphinxcontrib-jsmath sphinx-copybutton sphinxcontrib-spelling
       - name: Inject new docs configuration
         shell: bash -l {0}
         env:
@@ -162,6 +166,14 @@ jobs:
           source /opt/intel/oneapi/setvars.sh
           wget https://github.com/vovkos/doxyrest/releases/download/doxyrest-2.1.2/doxyrest-2.1.2-linux-amd64.tar.xz
           tar xf doxyrest-2.1.2-linux-amd64.tar.xz
+          if [[ ! -f setup.py ]]; then
+            python scripts/gen_docs.py --doxyrest-root="$(pwd)/doxyrest-2.1.2-linux-amd64" --verbose --multiversion --clean || exit 1
+            python -c "import dpctl; print(dpctl.__version__)" || exit 1
+            mv build/docs/docs/docs ~/docs
+            git clean -dfx
+            git reset --hard
+            exit 0
+          fi
           python setup.py build_ext --inplace --generator=Ninja --build-type=Release \
               --                                                                     \
               -DCMAKE_C_COMPILER:PATH="$(which icx)"                                 \
