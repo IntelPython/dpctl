@@ -28,8 +28,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -76,21 +74,13 @@ struct PoolKeyHash
     }
 };
 
-std::size_t initial_cache_limit()
-{
-    const char *env = std::getenv("DPCTL_USM_POOL");
-    if (env && std::strcmp(env, "0") == 0) {
-        return 0;
-    }
-    return std::numeric_limits<std::size_t>::max();
-}
-
 struct RegistryState
 {
     std::mutex mutex;
     std::unordered_map<PoolKey, std::shared_ptr<MemoryPool>, PoolKeyHash> pools;
 
-    std::atomic<std::size_t> cache_limit{initial_cache_limit()};
+    std::atomic<std::size_t> cache_limit{
+        std::numeric_limits<std::size_t>::max()};
     std::atomic<std::size_t> max_split_size{
         std::numeric_limits<std::size_t>::max()};
     std::atomic<double> pending_ratio{2.0};
