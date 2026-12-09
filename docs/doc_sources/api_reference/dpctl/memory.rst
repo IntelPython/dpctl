@@ -111,8 +111,26 @@ after the old ones.
   :func:`empty_cache` waits for the barriers on owning queues before freeing their blocks.
 - Host and shared allocations, and allocations for out-of-order queues, are not owned, because
   the host and those queues do not follow the order of any one queue.
-- A reused block is ready for work on its owning queue. Work on another queue that uses it must
-  be ordered after work on the owning queue, or after an event of it.
+- A reused block is ready for work on its owning queue, but work submitted there earlier may
+  still be using it. Unlike memory fresh from the SYCL runtime, it must not be used on another
+  queue before that work completes, so work on another queue must be ordered after a barrier or
+  an event of the owning queue:
+
+  .. code-block:: python
+
+      q = dpctl.SyclQueue(property="in_order")
+      q2 = dpctl.SyclQueue(q.sycl_context, q.sycl_device)
+
+      x = dpm.MemoryUSMDevice(n, queue=q)
+      q.memset_async(x, 1, n)
+      del x
+
+      # may get the block of x while the memset still runs
+      y = dpm.MemoryUSMDevice(n, queue=q)
+      q2.memset_async(y, 0, n, [q.submit_barrier()])
+
+  Allocating for an out-of-order queue, or with ``DPCTL_USM_POOL=0``, gives memory that is not
+  owned.
 
 Work on a queue other than the owner, or on any queue for an allocation no queue owns, is covered
 by :meth:`dpctl.SyclQueue.keep_args_alive` called on that queue, or by ``record_queue(queue)`` on
