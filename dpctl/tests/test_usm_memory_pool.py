@@ -1025,6 +1025,8 @@ def test_allocation_exceeding_device_memory_fails_fast(queue, caching):
 def test_allocation_of_max_size(queue):
     # rounding it up to 2 MiB exceeds the maximal allocation size
     n = queue.sycl_device.max_mem_alloc_size
+    if n > queue.sycl_device.global_mem_size:
+        pytest.skip("The maximal allocation size exceeds the device memory")
     if n % (2 * 1024 * 1024) == 0:
         pytest.skip("The maximal allocation size is a multiple of 2 MiB")
     limit = dpm.get_cache_limit()
