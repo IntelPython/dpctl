@@ -55,11 +55,15 @@ Overview
 	typedef struct DPCTLVirtualHeaderList* :target:`DPCTLVirtualHeaderListRef<doxid-d2/d9d/dpctl__sycl__kernel__bundle__interface_8h_1aed5a35b5dcddc97d8897ccf136efb9a0>`;
 	typedef struct :ref:`MDLocalAccessorTy<doxid-db/dfd/struct_m_d_local_accessor_ty>` :ref:`MDLocalAccessor<doxid-da/db8/dpctl__sycl__queue__interface_8h_1a7779ae83e3fd4db1174768e1ba62f30b>`;
 	typedef  struct DPCTLOpaqueSyclContext* :ref:`DPCTLSyclContextRef<doxid-df/d57/dpctl__sycl__types_8h_1accf78808322af80b73da617cb2f15f08>`;
+	typedef struct DPCTLOpaqueSyclDeviceImage* :ref:`DPCTLSyclDeviceImageRef<doxid-df/d57/dpctl__sycl__types_8h_1a27229978ee9a2066fdd1d5d2f53b9d66>`;
 	typedef struct DPCTLOpaqueSyclDevice* :ref:`DPCTLSyclDeviceRef<doxid-df/d57/dpctl__sycl__types_8h_1a8dae76b436012ecbdebbd568e77f440d>`;
 	typedef struct DPCTLOpaqueSyclDeviceSelector* :ref:`DPCTLSyclDeviceSelectorRef<doxid-df/d57/dpctl__sycl__types_8h_1a50a1c6c98f4ca4a27a88e53a7f3eeb83>`;
 	typedef struct DPCTLOpaqueSyclEvent* :ref:`DPCTLSyclEventRef<doxid-df/d57/dpctl__sycl__types_8h_1a42590892ae4324c54f6ddef34009ca03>`;
+	typedef struct DPCTLOpaqueSyclInputKernelBundle* :ref:`DPCTLSyclInputKernelBundleRef<doxid-df/d57/dpctl__sycl__types_8h_1a91c9cb92cf5d1b38ee5fea1d91e52ba5>`;
 	typedef struct DPCTLOpaqueSyclKernelBundle* :ref:`DPCTLSyclKernelBundleRef<doxid-df/d57/dpctl__sycl__types_8h_1a6d9c52ea7d2e9394ddf7ba7e7f01bebd>`;
+	typedef struct DPCTLOpaqueSyclKernelId* :ref:`DPCTLSyclKernelIdRef<doxid-df/d57/dpctl__sycl__types_8h_1af66bf425bf862b272aee2a77b4c775cd>`;
 	typedef struct DPCTLOpaqueSyclKernel* :ref:`DPCTLSyclKernelRef<doxid-df/d57/dpctl__sycl__types_8h_1a3f6be07fdf695c015719ce0b0c237844>`;
+	typedef struct DPCTLOpaqueSyclObjectKernelBundle* :ref:`DPCTLSyclObjectKernelBundleRef<doxid-df/d57/dpctl__sycl__types_8h_1a58cdce83bf3b073ad722af9a13296287>`;
 	typedef struct DPCTLOpaqueSyclPlatform* :ref:`DPCTLSyclPlatformRef<doxid-df/d57/dpctl__sycl__types_8h_1aae750289dcff2c3739f4870086ac7ed0>`;
 	typedef struct DPCTLOpaqueSyclQueue* :ref:`DPCTLSyclQueueRef<doxid-df/d57/dpctl__sycl__types_8h_1af23137a8bf20ff63b10db9f7f987799a>`;
 	typedef struct DPCTLOpaqueSyclUSM* :ref:`DPCTLSyclUSMRef<doxid-df/d57/dpctl__sycl__types_8h_1a8c78ad1413045f90e15f5b6a2727d2e6>`;
@@ -274,6 +278,16 @@ Structure to be used to specify dimensionality and type of local_accessor kernel
 
 Opaque pointer to a ``sycl::context``.
 
+.. index:: pair: typedef; DPCTLSyclDeviceImageRef
+.. _doxid-df/d57/dpctl__sycl__types_8h_1a27229978ee9a2066fdd1d5d2f53b9d66:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	typedef struct DPCTLOpaqueSyclDeviceImage* DPCTLSyclDeviceImageRef
+
+Opaque pointer to a ``sycl::device_image`` in any bundle state, passed to a device image selector.
+
 .. index:: pair: typedef; DPCTLSyclDeviceRef
 .. _doxid-df/d57/dpctl__sycl__types_8h_1a8dae76b436012ecbdebbd568e77f440d:
 
@@ -304,6 +318,16 @@ Opaque pointer to a ``sycl::device_selector``.
 
 Opaque pointer to a ``sycl::event``.
 
+.. index:: pair: typedef; DPCTLSyclInputKernelBundleRef
+.. _doxid-df/d57/dpctl__sycl__types_8h_1a91c9cb92cf5d1b38ee5fea1d91e52ba5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	typedef struct DPCTLOpaqueSyclInputKernelBundle* DPCTLSyclInputKernelBundleRef
+
+Opaque pointer to a ``sycl::kernel_bundle<sycl::bundle_state::input>``.
+
 .. index:: pair: typedef; DPCTLSyclKernelBundleRef
 .. _doxid-df/d57/dpctl__sycl__types_8h_1a6d9c52ea7d2e9394ddf7ba7e7f01bebd:
 
@@ -314,6 +338,16 @@ Opaque pointer to a ``sycl::event``.
 
 Opaque pointer to a ``sycl::kernel_bundle<sycl::bundle_state::executable>``.
 
+.. index:: pair: typedef; DPCTLSyclKernelIdRef
+.. _doxid-df/d57/dpctl__sycl__types_8h_1af66bf425bf862b272aee2a77b4c775cd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	typedef struct DPCTLOpaqueSyclKernelId* DPCTLSyclKernelIdRef
+
+Opaque pointer to a ``sycl::kernel_id``.
+
 .. index:: pair: typedef; DPCTLSyclKernelRef
 .. _doxid-df/d57/dpctl__sycl__types_8h_1a3f6be07fdf695c015719ce0b0c237844:
 
@@ -323,6 +357,16 @@ Opaque pointer to a ``sycl::kernel_bundle<sycl::bundle_state::executable>``.
 	typedef struct DPCTLOpaqueSyclKernel* DPCTLSyclKernelRef
 
 Opaque pointer to a ``sycl::kernel``.
+
+.. index:: pair: typedef; DPCTLSyclObjectKernelBundleRef
+.. _doxid-df/d57/dpctl__sycl__types_8h_1a58cdce83bf3b073ad722af9a13296287:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	typedef struct DPCTLOpaqueSyclObjectKernelBundle* DPCTLSyclObjectKernelBundleRef
+
+Opaque pointer to a ``sycl::kernel_bundle<sycl::bundle_state::object>``.
 
 .. index:: pair: typedef; DPCTLSyclPlatformRef
 .. _doxid-df/d57/dpctl__sycl__types_8h_1aae750289dcff2c3739f4870086ac7ed0:
