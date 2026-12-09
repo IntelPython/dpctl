@@ -29,6 +29,8 @@ jobs:
       wheel: ${{ steps.declared.outputs.wheel }}
       examples-linux: ${{ steps.declared.outputs.examples-linux }}
       examples-windows: ${{ steps.declared.outputs.examples-windows }}
+      wheel-linux: ${{ steps.declared.outputs.wheel-linux }}
+      wheel-windows: ${{ steps.declared.outputs.wheel-windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +47,8 @@ jobs:
           python ci/matrix.py --system wheel --event "$GITHUB_EVENT_NAME" --github-output wheel
           python ci/matrix.py --newest --platform linux --event "$GITHUB_EVENT_NAME" --github-output examples-linux
           python ci/matrix.py --newest --platform windows --event "$GITHUB_EVENT_NAME" --github-output examples-windows
+          python ci/matrix.py --system wheel --newest --platform linux --event "$GITHUB_EVENT_NAME" --github-output wheel-linux
+          python ci/matrix.py --system wheel --newest --platform windows --event "$GITHUB_EVENT_NAME" --github-output wheel-windows
 
   # The recipe and pyproject.toml declare no macOS, as SYCL has none.
   build:
@@ -203,19 +207,23 @@ jobs:
   # libDPCTLSyclInterface does not depend on Python, so the C API tests run against the newest regular Python's
   # conda package and wheel, built with the compiler version the package was built with.
   c-api-linux:
-    name: Test C API Linux ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ fromJSON(needs.matrix.outputs.examples-linux).include[0].python }}
+    name: Test C API Linux ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ matrix.python }}
     needs: [matrix, build, build-wheel]
     runs-on: ${{ vars.GH_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        kind: [conda, wheel]
+        include:
+          - kind: conda
+            python: ${{ fromJSON(needs.matrix.outputs.examples-linux).include[0].python }}
+          - kind: wheel
+            python: ${{ fromJSON(needs.matrix.outputs.wheel-linux).include[0].python }}
     defaults:
       run:
         shell: bash -el {0}
     env:
-      PYTHON_VER: ${{ fromJSON(needs.matrix.outputs.examples-linux).include[0].python }}
+      PYTHON_VER: ${{ matrix.python }}
       # keep in sync with conda-recipe/conda_build_config.yaml
       GCC_CMPLR_VERSION: '15'
     steps:
@@ -285,16 +293,20 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
             | sudo tee /etc/apt/sources.list.d/oneAPI.list
           sudo apt-get update -q
-          sudo apt-get install -y -q "intel-oneapi-compiler-dpcpp-cpp-${DPCPP_VERSION%.*}" libgtest-dev ninja-build
-          icx_root="/opt/intel/oneapi/compiler/${DPCPP_VERSION%.*}"
-          if ! "$icx_root/bin/icpx" --version | grep -qF "$DPCPP_VERSION"; then
-            "$icx_root/bin/icpx" --version
-            echo "::error::the wheel was built with icx $DPCPP_VERSION, which Intel's apt repository does not have"
-            exit 1
+          package="intel-oneapi-compiler-dpcpp-cpp-${DPCPP_VERSION%.*}"
+          # apt installs only the newest patch release, which the yum repository may not have published yet, or
+          # the other way round
+          candidate=$(apt-cache policy "$package" | sed -n 's/^ *Candidate: //p')
+          if [[ "$candidate" != "$DPCPP_VERSION"-* ]]; then
+            echo "::warning::the wheel was built with icx $DPCPP_VERSION, Intel's apt repository has $package $candidate, skipping the C API tests"
+            echo "SKIP_C_API_TESTS=1" >> "$GITHUB_ENV"
+            exit 0
           fi
-          echo "ICX_ROOT=$icx_root" >> "$GITHUB_ENV"
+          sudo apt-get install -y -q "$package" libgtest-dev ninja-build
+          echo "ICX_ROOT=/opt/intel/oneapi/compiler/${DPCPP_VERSION%.*}" >> "$GITHUB_ENV"
 
       - name: Build the C API tests against the package
+        if: env.SKIP_C_API_TESTS != '1'
         working-directory: ${{ runner.temp }}
         env:
           KIND: ${{ matrix.kind }}
@@ -318,6 +330,7 @@ jobs:
           cmake --build capi --target dpctl_c_api_tests
 
       - name: Run the C API tests
+        if: env.SKIP_C_API_TESTS != '1'
         working-directory: ${{ runner.temp }}/capi
         env:
           DPCTL_VERBOSITY: warning
@@ -336,19 +349,23 @@ jobs:
           ./dpctl_c_api_tests
 
   c-api-windows:
-    name: Test C API Windows ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ fromJSON(needs.matrix.outputs.examples-windows).include[0].python }}
+    name: Test C API Windows ${{ matrix.kind == 'wheel' && 'Wheels ' || '' }}Python ${{ matrix.python }}
     needs: [matrix, build, build-wheel]
     runs-on: ${{ vars.GH_CI_WINDOWS_RUNNER || 'windows-2022' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        kind: [conda, wheel]
+        include:
+          - kind: conda
+            python: ${{ fromJSON(needs.matrix.outputs.examples-windows).include[0].python }}
+          - kind: wheel
+            python: ${{ fromJSON(needs.matrix.outputs.wheel-windows).include[0].python }}
     defaults:
       run:
         shell: cmd /C CALL {0}
     env:
-      PYTHON_VER: ${{ fromJSON(needs.matrix.outputs.examples-windows).include[0].python }}
+      PYTHON_VER: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

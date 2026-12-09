@@ -5,10 +5,9 @@ if(NOT TARGET DPCTLSyclInterface)
     project(dpctl_c_api_tests LANGUAGES C CXX)
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED True)
-    find_package(IntelSYCL REQUIRED
-        PATHS ${CMAKE_CURRENT_SOURCE_DIR}/../../cmake NO_DEFAULT_PATH
-    )
     find_package(Dpctl REQUIRED)
+    # the package's copy of IntelSYCLConfig.cmake, next to dpctl-config.cmake
+    find_package(IntelSYCL REQUIRED PATHS ${Dpctl_DIR} NO_DEFAULT_PATH)
     get_filename_component(_dpctl_dir "${Dpctl_INCLUDE_DIR}" DIRECTORY)
     add_library(DPCTLSyclInterface SHARED IMPORTED)
     if(WIN32)
