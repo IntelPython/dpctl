@@ -758,7 +758,7 @@
 <blockquote>
 <div><ul class="simple">
 <li><dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">&quot;data&quot;</span></code> (Tuple[int, bool])</dt><dd><p>unified address space pointer presented as Python integer
+<dt><code class="docutils literal notranslate"><span class="pre">&quot;data&quot;</span></code> (tuple[int, bool])</dt><dd><p>unified address space pointer presented as Python integer
 and a Boolean value of ‘writable’ flag. If <code class="docutils literal notranslate"><span class="pre">False</span></code> the
 allocation is read-only. The return flag is always set to
 writable.</p>
@@ -766,13 +766,13 @@ writable.</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">&quot;shape&quot;</span></code> (Tuple[int])</dt><dd><p>Extent of array in bytes. Shape is always 1-tuple for
+<dt><code class="docutils literal notranslate"><span class="pre">&quot;shape&quot;</span></code> (tuple[int])</dt><dd><p>Extent of array in bytes. Shape is always 1-tuple for
 this object.</p>
 </dd>
 </dl>
 </li>
 <li><dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">&quot;strides&quot;</span></code> (Options[Tuple[int]])</dt><dd><p>Strides describing array layout, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if allocation is
+<dt><code class="docutils literal notranslate"><span class="pre">&quot;strides&quot;</span></code> (tuple[int] | None)</dt><dd><p>Strides describing array layout, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if allocation is
 C-contiguous. Always <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>

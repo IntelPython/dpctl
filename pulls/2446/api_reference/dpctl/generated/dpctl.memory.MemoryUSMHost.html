@@ -759,13 +759,13 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>nbytes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – number of bytes to allocated.
 Expected to be positive.</p></li>
-<li><p><strong>alignment</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – allocation alignment request. Allocations with
+<li><p><strong>alignment</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – allocation alignment request. Allocations with
 a non-positive <code class="docutils literal notranslate"><span class="pre">alignment</span></code>, or a power of two
 up to 512, come from the
 <a class="reference internal" href="../memory.html#dpctl-memory-pool"><span class="std std-ref">memory pool</span></a>, and
 others from <code class="docutils literal notranslate"><span class="pre">sycl::aligned_alloc_*</span></code>.
 Default: <cite>0</cite>.</p></li>
-<li><p><strong>queue</strong> (Optional[<a class="reference internal" href="dpctl.SyclQueue.html#dpctl.SyclQueue" title="dpctl.SyclQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.SyclQueue</span></code></a>]) – SYCL queue associated with return allocation
+<li><p><strong>queue</strong> (<a class="reference internal" href="dpctl.SyclQueue.html#dpctl.SyclQueue" title="dpctl.SyclQueue"><code class="xref py py-class docutils literal notranslate"><span class="pre">dpctl.SyclQueue</span></code></a>, optional) – SYCL queue associated with return allocation
 instance. Allocation is made in host memory accessible
 to all device in the SYCL context from the queue.
 Allocation is bound to SYCL context from the queue.

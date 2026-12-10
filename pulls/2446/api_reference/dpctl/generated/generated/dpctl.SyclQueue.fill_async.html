@@ -774,7 +774,7 @@ may be freed mid-operation, causing a use-after-free.</p>
 number and complex ones a complex number. Other data types are
 converted by NumPy.</p></li>
 <li><p><strong>count</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of elements to fill.</p></li>
-<li><p><strong>dEvents</strong> (<em>List</em><em>[</em><a class="reference internal" href="../dpctl.SyclEvent.html#dpctl.SyclEvent" title="dpctl.SyclEvent"><em>dpctl.SyclEvent</em></a><em>]</em><em>, </em><em>optional</em>) – Events that this fill depends on.</p></li>
+<li><p><strong>dEvents</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference internal" href="../dpctl.SyclEvent.html#dpctl.SyclEvent" title="dpctl.SyclEvent"><em>dpctl.SyclEvent</em></a><em>]</em><em>, </em><em>optional</em>) – Events that this fill depends on.</p></li>
 <li><p><strong>dtype</strong> (<em>optional</em>) – Data type of the fill elements, anything accepted by
 <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><code class="xref py py-class docutils literal notranslate"><span class="pre">numpy.dtype</span></code></a> of 1, 2, 4, 8, or 16 bytes. Determines
 the element size and how <code class="docutils literal notranslate"><span class="pre">value</span></code> is interpreted.

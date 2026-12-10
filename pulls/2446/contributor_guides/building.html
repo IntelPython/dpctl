@@ -829,6 +829,10 @@ use <code class="docutils literal notranslate"><span class="pre">croot</span></c
 <li><p><code class="docutils literal notranslate"><span class="pre">gmock</span></code> (optional to run C API tests)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pytest</span></code> (optional to run Python API tests)</p></li>
 </ul>
+<p>A build from source uses the SYCL runtime of the compiler it was built with,
+and so does not require one from PyPI. To install the DPC++ runtime from PyPI
+along with <code class="docutils literal notranslate"><span class="pre">dpctl</span></code>, request the <code class="docutils literal notranslate"><span class="pre">dpcpp_rt</span></code> extra, e.g.
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--no-build-isolation</span> <span class="pre">&quot;.[dpcpp_rt]&quot;</span></code>.</p>
 <p>To build and install, run:</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
