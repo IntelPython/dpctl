@@ -55,18 +55,16 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
-      - name: Install sphinx dependencies
-        if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
-        shell: bash -l {0}
-        run: |
-          pip install numpy cython scikit-build-core setuptools-scm cython-cmake cmake ninja sphinx"<7.2" pydot graphviz furo \
-                      sphinxcontrib-programoutput sphinxcontrib-googleanalytics sphinx-design \
-                      sphinxcontrib-jsmath sphinx-copybutton sphinxcontrib-spelling
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Install sphinx dependencies
+        if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
+        shell: bash -l {0}
+        run: |
+          pip install -r environments/build.txt -r environments/docs.txt
       - name: Build dpctl+docs
         if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
         shell: bash -l {0}

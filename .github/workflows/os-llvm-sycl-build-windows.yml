@@ -129,7 +129,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install numpy cython pytest ml_dtypes scikit-build-core setuptools-scm cython-cmake cmake ninja
+          python -m pip install -r environments/build.txt -r environments/test.txt
 
       - name: Build GTest
         shell: pwsh

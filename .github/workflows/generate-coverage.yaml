@@ -93,7 +93,7 @@ jobs:
       - name: Install dpctl dependencies
         shell: bash -l {0}
         run: |
-          pip install numpy cython pytest pytest-cov ml_dtypes scikit-build-core setuptools-scm cython-cmake cmake ninja coverage[toml]
+          pip install -r environments/build.txt -r environments/test.txt -r environments/coverage.txt
 
       - name: Build dpctl with coverage
         shell: bash -l {0}
@@ -107,7 +107,6 @@ jobs:
         shell: bash -l {0}
         run: |
           sudo gem install coveralls-lcov
-          pip install coveralls
 
       - name: Upload coverage data to coveralls.io
         shell: bash -l {0}

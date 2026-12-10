@@ -1,0 +1,2 @@
+ml_dtypes==0.7.0
+pytest==9.2.0

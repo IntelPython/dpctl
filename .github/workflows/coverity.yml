@@ -57,7 +57,7 @@ jobs:
 
       - name: Install dpctl dependencies
         run: |
-          pip install cython scikit-build-core setuptools-scm cython-cmake cmake ninja
+          pip install -r environments/build.txt
 
       - name: Report compiler version
         run: |

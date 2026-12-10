@@ -21,6 +21,12 @@ updates:
     cooldown:
       default-days: 7
     labels: ["autoupdate"]
+    # see environments/docs.txt
+    ignore:
+      - dependency-name: "sphinx"
+        versions: [">=7.2"]
+      - dependency-name: "sphinx-design"
+        versions: [">=0.8.0"]
     groups:
       pip:
         patterns: ["*"]

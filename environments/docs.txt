@@ -1,0 +1,11 @@
+# sphinx stays below 7.2 for the docs build (6f22fa0440), which holds sphinx-design below 0.8.0
+furo==2025.12.19
+graphviz==0.21
+pydot==4.0.1
+sphinx==7.1.2
+sphinx-copybutton==0.5.2
+sphinx-design==0.7.0
+sphinxcontrib-googleanalytics==0.6
+sphinxcontrib-jsmath==2.0.0
+sphinxcontrib-programoutput==0.20
+sphinxcontrib-spelling==8.0.2
