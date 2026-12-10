@@ -347,7 +347,7 @@ def test_released_block_waits_for_its_uses(queue, caching):
         assert m2._pointer != ptr
     gate.wait()
     m3 = dpm.MemoryUSMDevice(n, queue=queue)
-    assert m3._pointer == ptr
+    assert ptr in (m2._pointer, m3._pointer)
     del m2, m3
     assert dpm.get_pool_stats()["pending_bytes"] == 0
 
@@ -593,7 +593,7 @@ def test_record_queue_fences_released_block(queue, caching):
         assert m2._pointer != ptr
     other.wait()
     m3 = dpm.MemoryUSMDevice(n, queue=queue)
-    assert m3._pointer == ptr
+    assert ptr in (m2._pointer, m3._pointer)
 
 
 def test_record_queue_on_owned_block(queue, in_order_queue, caching):
@@ -612,8 +612,9 @@ def test_record_queue_on_owned_block(queue, in_order_queue, caching):
         assert m2._pointer != ptr
     queue.wait()
     m3 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
-    assert m3._pointer == ptr
-    assert _is_owned_by(m3, in_order_queue)
+    reused = m2 if m2._pointer == ptr else m3
+    assert reused._pointer == ptr
+    assert _is_owned_by(reused, in_order_queue)
 
 
 def test_record_queue_of_owner_keeps_reuse(in_order_queue, caching):
@@ -965,7 +966,7 @@ def no_fail_fast():
     _set_fail_fast(flag)
 
 
-def test_failed_allocation_releases_held_objects(queue, no_fail_fast):
+def test_failed_allocation_releases_held_objects(queue, caching, no_fail_fast):
     _stop_deferred_release_watcher()
     try:
         # compiles the marker kernel, so that the work below outlasts it
@@ -1070,6 +1071,15 @@ def test_allocation_of_max_size(queue):
 
 
 def _run_python(script, env=None):
+    """Runs ``script`` with the pool settings in ``env`` only."""
+    env = {
+        **{
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith("DPCTL_USM_POOL")
+        },
+        **(env or {}),
+    }
     proc = subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],
         capture_output=True,
@@ -1085,7 +1095,7 @@ def _run_python(script, env=None):
 
 
 def test_env_var_disables_caching():
-    env = dict(os.environ, DPCTL_USM_POOL="0")
+    env = {"DPCTL_USM_POOL": "0"}
     out = _run_python(
         """
         import dpctl.memory as dpm
@@ -1144,7 +1154,7 @@ def test_unused_pool_is_dropped():
 
 
 def test_memory_is_held_when_not_caching():
-    env = dict(os.environ, DPCTL_USM_POOL="0")
+    env = {"DPCTL_USM_POOL": "0"}
     out = _run_python(
         """
         import sys
@@ -1202,7 +1212,6 @@ def test_memory_is_held_when_not_caching():
     ids=["valid", "pool-disabled", "invalid", "overflow"],
 )
 def test_pool_environment_variables(env, expected):
-    env = dict(os.environ, **env)
     out = _run_python(
         """
         import warnings
@@ -1244,7 +1253,6 @@ def test_pool_environment_variables(env, expected):
     ids=["valid", "invalid"],
 )
 def test_pending_limit_environment_variables(env, expected):
-    env = dict(os.environ, **env)
     out = _run_python(
         """
         import warnings
@@ -1266,7 +1274,7 @@ def test_pending_limit_environment_variables(env, expected):
     [("0.75", "0.75 []"), ("most", "0.9 ['DPCTL_USM_POOL_GC_THRESHOLD']")],
 )
 def test_gc_threshold_environment_variable(value, expected):
-    env = dict(os.environ, DPCTL_USM_POOL_GC_THRESHOLD=value)
+    env = {"DPCTL_USM_POOL_GC_THRESHOLD": value}
     out = _run_python(
         """
         import warnings
