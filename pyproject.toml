@@ -35,10 +35,8 @@ dependencies = [
   # TODO: keep in sync with [build-system.requires] and /conda-recipe/meta.yaml
   # This restrictions are for dependabot, actual restrictions are set with
   # conda.
-  # TODO: populate it during build process
-  # TODO: do we have to set sycl runtime dependencies here
-  # "dpcpp-cpp-rt>=0.59.0",
-  # "intel-cmplr-lib-rt>=0.59.0"
+  # The SYCL runtime is the dpcpp_rt extra, as source builds use the compiler's;
+  # the wheels require it, see [tool.gh-ci]
   "numpy>=2.0.0"
 ]
 description = "A lightweight Python wrapper for a subset of SYCL."
@@ -70,6 +68,7 @@ docs = [
   "sphinxcontrib-programoutput",
   "sphinxcontrib-spelling"
 ]
+dpcpp_rt = ["intel-cmplr-lib-rt>=2026.0", "intel-sycl-rt>=2026.0"]
 
 [project.urls]
 Changelog = "https://github.com/IntelPython/dpctl/blob/master/CHANGELOG.md"
