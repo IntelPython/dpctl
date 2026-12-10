@@ -596,6 +596,7 @@ def test_in_order_order_manager_submitted_events(use_last_event):
         assert _mngr.num_submitted_events == 1
     else:
         assert _mngr.num_submitted_events == 0
+    q.wait()
     dpctl.utils.SequentialOrderManager.clear()
 
 
