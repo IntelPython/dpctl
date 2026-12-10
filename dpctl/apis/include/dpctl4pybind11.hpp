@@ -1391,32 +1391,40 @@ sycl::event keep_args_alive(sycl::queue &q,
 {
     using held_t = detail::held_args<num>;
 
-    // leaked if anything below throws, as the work in `depends` may still be
-    // using what it holds
-    held_t *held = new held_t{};
-
     std::array<std::size_t, num> pooled{};
     std::array<const std::shared_ptr<void> *, num> pooled_owners{};
     std::size_t n_pooled = 0;
     std::size_t n_owned = 0;
 
-    for (std::size_t i = 0; i < num; ++i) {
-        const auto &py_obj_i = py_objs[i];
-        const std::shared_ptr<void> *owner = get_owner(py_obj_i);
-        if (!owner || !*owner) {
-            held->objects[held->n_objects++] = py_obj_i.inc_ref();
+    // leaked if anything below throws, as the work in `depends` may still be
+    // using what it holds
+    held_t *held = nullptr;
+    try {
+        held = new held_t{};
+        for (std::size_t i = 0; i < num; ++i) {
+            const auto &py_obj_i = py_objs[i];
+            const std::shared_ptr<void> *owner = get_owner(py_obj_i);
+            if (!owner || !*owner) {
+                held->objects[held->n_objects++] = py_obj_i.inc_ref();
+            }
+            else if (!detail::is_pooled(*owner)) {
+                held->usm_owners[held->n_usm_owners++] = *owner;
+            }
+            else if (detail::owned_by(*owner, q)) {
+                // `q` orders any reuse after the work on it
+                ++n_owned;
+            }
+            else {
+                pooled_owners[n_pooled] = owner;
+                pooled[n_pooled++] = i;
+            }
         }
-        else if (!detail::is_pooled(*owner)) {
-            held->usm_owners[held->n_usm_owners++] = *owner;
+    } catch (...) {
+        for (const auto &py_obj : py_objs) {
+            // leaked, as the work in `depends` may still be using them
+            py_obj.inc_ref();
         }
-        else if (detail::owned_by(*owner, q)) {
-            // `q` orders any reuse after the work on it
-            ++n_owned;
-        }
-        else {
-            pooled_owners[n_pooled] = owner;
-            pooled[n_pooled++] = i;
-        }
+        throw;
     }
 
     if (n_owned > 0 && n_pooled == 0 &&
@@ -1490,7 +1498,8 @@ sycl::event keep_args_alive(sycl::queue &q,
  * `q` is intended to be the queue running the work that uses the allocations.
  *
  * Throws if the release could not be scheduled, in which case `owners` are
- * leaked rather than released.
+ * leaked rather than released, or released after waiting for the work if not
+ * even that could be allocated.
  */
 inline sycl::event keep_usm_alive(sycl::queue &q,
                                   std::vector<std::shared_ptr<void>> owners,
@@ -1498,9 +1507,19 @@ inline sycl::event keep_usm_alive(sycl::queue &q,
 {
     using held_t = std::vector<std::shared_ptr<void>>;
 
+    held_t *held = nullptr;
+    try {
+        held = new held_t(std::move(owners));
+    } catch (...) {
+        // `owners` is released on return, so the work must complete first
+        sycl::event::wait(depends);
+        if (q.is_in_order()) {
+            q.wait();
+        }
+        throw;
+    }
     // leaked if anything below throws, as the work in `depends` may still be
     // using the allocations
-    held_t *held = new held_t(std::move(owners));
     held_t *pooled = new held_t();
 
     auto first_pooled = std::stable_partition(
