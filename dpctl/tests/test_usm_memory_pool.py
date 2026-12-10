@@ -342,7 +342,9 @@ def test_released_block_waits_for_its_uses(queue, caching):
     del m
     assert dpm.get_pool_stats()["pending_bytes"] >= n
     m2 = dpm.MemoryUSMDevice(n, queue=queue)
-    assert m2._pointer != ptr
+    # the block may be reused once the work completes
+    if gate.execution_status != dpctl.event_status_type.complete:
+        assert m2._pointer != ptr
     gate.wait()
     m3 = dpm.MemoryUSMDevice(n, queue=queue)
     assert m3._pointer == ptr
@@ -536,12 +538,15 @@ def test_keep_args_alive_marks_owned_blocks_with_others(
     _stop_deferred_release_watcher()
     try:
         ev = _fill(in_order_queue, m, 1)
+        complete = dpctl.event_status_type.complete
         gate = in_order_queue.keep_args_alive((m, other))
-        assert gate.execution_status != dpctl.event_status_type.complete
         assert sys.getrefcount(other) == ref_other + 1
         # no arguments still give a kernel after the queue's work
         empty = in_order_queue.keep_args_alive(())
-        assert empty.execution_status != dpctl.event_status_type.complete
+        statuses = (gate.execution_status, empty.execution_status)
+        # both are ordered after the fills
+        if ev.execution_status != complete:
+            assert complete not in statuses
         # a use on another queue is recorded, not covered
         ptr = m._pointer
         other_gate = queue.keep_args_alive((m,), [ev])
