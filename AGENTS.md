@@ -15,6 +15,9 @@ or on Linux with AdaptiveCpp (see Commands).
 - Python build and test deps: `pip install numpy cython cython-cmake scikit-build-core setuptools-scm cmake ninja pybind11 pytest`
   (NumPy is needed at run time, not to build). Optional: `ml_dtypes` (>=0.6 for
   `complex32`); tests that need it skip without it.
+- A source build uses the compiler's SYCL runtime; the `dpcpp_rt` extra
+  (`pip install ".[dpcpp_rt]"`) installs the DPC++ runtime from PyPI. Keep the
+  runtime out of `dependencies` in `pyproject.toml`.
 
 ## Commands
 
@@ -101,7 +104,9 @@ or on Linux with AdaptiveCpp (see Commands).
 - `scripts/` — build, coverage, docs drivers; `_version_provider.py` computes
   the version from git tags (setuptools-scm)
 - `benchmarks/` — asv benchmarks
-- `cmake/` — CMake config for downstream projects (`dpctl-config.cmake`)
+- `cmake/` — CMake config for downstream projects (`dpctl-config.cmake`),
+  installed to `dpctl/cmake` (`python -m dpctl --cmakedir`), where
+  scikit-build-core finds it without hints
 
 ## Adding a SYCL feature (typical PR shape)
 
@@ -157,6 +162,8 @@ Reference PRs to copy from:
 - Free-threaded CPython (3.14t, 3.15t) is supported; do not rely on the GIL for
   thread safety of shared state. New `.pyx` files need
   `# cython: freethreading_compatible = True`, like the existing ones.
+- Python >= 3.11: write `X | None` and `super()`, not `Optional`/`Union` or
+  `super(Cls, self)`.
 - Line length 80 (black, isort, cython-lint, clang-format).
 
 ### Tests
