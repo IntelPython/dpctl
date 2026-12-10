@@ -124,7 +124,7 @@ One way to create such environment is as follows:
 
     conda create -n dev_dpctl -c conda-forge python=3.12 pip
     conda activate dev_dpctl
-    pip install --no-cache-dir numpy cython scikit-build cmake ninja pytest
+    pip install --no-cache-dir numpy cython cython-cmake scikit-build-core setuptools-scm cmake ninja pytest
 
 Using such environment and with DPC++ compiler activated, build the project using
 
@@ -139,18 +139,13 @@ Building for custom SYCL targets
 --------------------------------
 
 Project :py:mod:`dpctl` is written using generic SYCL and supports building for
-multiple SYCL targets, subject to limitations of `CodePlay <https://codeplay.com/>`_
-plugins implementing  SYCL programming model for classes of devices.
+multiple SYCL targets, subject to the backends available in the DPC++ toolchain.
 
-Building ``dpctl`` for these targets requires that these CodePlay plugins be
-installed into DPC++ installation layout of compatible version.
-The following plugins from CodePlay are supported:
-
-    - `oneAPI for NVIDIA(R) GPUs <codeplay_nv_plugin_>`_
-    - `oneAPI for AMD GPUs <codeplay_amd_plugin_>`_
-
-.. _codeplay_nv_plugin: https://developer.codeplay.com/products/oneapi/nvidia/
-.. _codeplay_amd_plugin: https://developer.codeplay.com/products/oneapi/amd/
+Building ``dpctl`` for CUDA and AMD devices requires the open source
+`Intel LLVM <https://github.com/intel/llvm>`_ compiler. Its
+`nightly builds <https://github.com/intel/llvm/releases>`_ include the CUDA backend.
+The HIP backend requires building the compiler from source (see the
+`Get Started Guide <https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md>`_).
 
 Builds for CUDA and AMD devices internally use SYCL alias targets that are passed to the compiler.
 A full list of available SYCL alias targets is available in the

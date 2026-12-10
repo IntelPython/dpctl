@@ -210,18 +210,11 @@ Intel(R) oneAPI Data Parallel C++ compiler ships with two backends:
 #. OpenCL* backend
 #. Level-Zero backend
 
-Additional backends can be added to the compiler by installing CodePlay's plugins:
-
-#. CUDA backend: provided by `oneAPI for NVIDIA(R) GPUs <codeplay_nv_plugin_>`_ from `CodePlay`_
-#. HIP backend: provided by `oneAPI for AMD GPUs <codeplay_amd_plugin_>`_ from `CodePlay`_
-
-.. _codeplay_nv_plugin: https://developer.codeplay.com/products/oneapi/nvidia/
-.. _codeplay_amd_plugin: https://developer.codeplay.com/products/oneapi/amd/
-.. _CodePlay: https://codeplay.com/
-
-When building open source `Intel LLVM <InteLlVmGh_>`_ compiler from source the project can be
-configured to enable different backends (see `Get Started Guide <GetStartedGuide_>`_ for
-further details).
+Other backends require the open source `Intel LLVM <InteLlVmGh_>`_ compiler. Its
+`nightly builds <IntelLlvmReleases_>`_ include the CUDA backend. When building the compiler
+from source, the project can be configured to enable different backends, such as HIP
+(see `Get Started Guide <GetStartedGuide_>`_ for further details).
 
 .. _GetStartedGuide: https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md
 .. _InteLlVmGh: https://github.com/intel/llvm
+.. _IntelLlvmReleases: https://github.com/intel/llvm/releases
