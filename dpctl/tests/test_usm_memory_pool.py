@@ -462,6 +462,21 @@ def test_cache_limit_fences_owned_blocks(in_order_queue, caching):
     assert stats["reserved_bytes"] <= reserved - n
 
 
+def test_empty_cache_waits_for_blocks_fenced_earlier(in_order_queue, caching):
+    n = 48 * 1024 * 1024 + 17
+    dpm.empty_cache()
+    m = dpm.MemoryUSMDevice(n, queue=in_order_queue)
+    _fill(in_order_queue, m, 1, count=64)
+    reserved = dpm.get_pool_stats()["reserved_bytes"]
+    dpm.set_cache_limit(0)
+    # fenced on release
+    del m
+    dpm.empty_cache()
+    stats = dpm.get_pool_stats()
+    assert stats["pending_bytes"] == 0
+    assert stats["reserved_bytes"] <= reserved - n
+
+
 def test_owned_block_with_other_uses_over_cache_limit(
     queue, in_order_queue, caching
 ):

@@ -88,6 +88,8 @@ public:
         // the in-order queue whose order covers the work that may use the
         // block, other than its recorded uses; only that queue reuses it
         std::optional<sycl::queue> owner{};
+        // the barrier on its former owner while released after a fence
+        std::optional<sycl::event> fence{};
         // other queues whose work may use the block, fenced when released
         std::vector<sycl::queue> queues{};
         // the owner of the block while it is in use
@@ -153,8 +155,9 @@ public:
      * for its uses to complete.
      *
      * Free blocks owned by a queue are first fenced with a barrier on it. With
-     * `wait`, the barriers are waited for and the blocks freed; otherwise they
-     * are freed by a later call once the barriers complete.
+     * `wait`, the barriers of all fenced blocks are waited for and the blocks
+     * freed; otherwise they are freed by a later call once the barriers
+     * complete.
      */
     void empty_cache(bool wait) noexcept;
 
@@ -287,9 +290,7 @@ private:
     void fence_other_owners(std::size_t size,
                             bool small,
                             const std::optional<sycl::queue> &owner);
-    bool fence(const sycl::queue &owner,
-               std::vector<Block *> &blocks,
-               sycl::event *barrier);
+    bool fence(const sycl::queue &owner, std::vector<Block *> &blocks);
     void split(Block *block, std::size_t size);
     void *make_free(Block *block);
     // update stats_ and the totals, expecting mutex_ to be held
