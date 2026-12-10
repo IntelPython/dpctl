@@ -238,11 +238,14 @@ from source following its `installation instructions
 <https://adaptivecpp.github.io/AdaptiveCpp/installing/>`_, with the `Level Zero
 backend <https://adaptivecpp.github.io/AdaptiveCpp/install-spirv/>`_ enabled.
 This needs the Level Zero loader and headers, for example from the
-``level-zero-devel`` conda package or the ``libze-dev`` system package:
+``level-zero-devel`` conda package or the ``libze-dev`` system package, and an
+LLVM with ``clang`` and ``ld.lld``, for example the ``llvmdev``, ``clangdev``
+and ``lld`` conda packages of the same version as the ``clang`` used to build
+:py:mod:`dpctl`:
 
 .. code-block:: bash
 
-    git clone https://github.com/AdaptiveCpp/AdaptiveCpp
+    git clone --branch v25.10.0 https://github.com/AdaptiveCpp/AdaptiveCpp
     cmake -S AdaptiveCpp -B AdaptiveCpp/build \
         -DCMAKE_INSTALL_PREFIX=$HOME/opt/acpp-ze -DWITH_LEVEL_ZERO_BACKEND=ON
     cmake --build AdaptiveCpp/build --target install
@@ -262,8 +265,14 @@ Use the driver script with the provider option:
 
     python scripts/build_locally.py --sycl-provider=AdaptiveCpp
 
-To build with an AdaptiveCpp installed from source, pass its ``acpp``, for
-example ``--cxx-compiler=$HOME/opt/acpp-ze/bin/acpp``.
+To build with an AdaptiveCpp installed from source, pass its ``acpp`` and the
+directory of its CMake package:
+
+.. code-block:: bash
+
+    python scripts/build_locally.py --sycl-provider=AdaptiveCpp \
+        --cxx-compiler=$HOME/opt/acpp-ze/bin/acpp \
+        --cmake-opts="-DAdaptiveCpp_DIR=$HOME/opt/acpp-ze/lib/cmake/AdaptiveCpp"
 
 The option defaults the compilers to ``clang`` and ``acpp``, which are taken
 from the ``PATH`` unless ``--c-compiler`` and ``--cxx-compiler`` are given, and
