@@ -425,15 +425,26 @@ void MemoryPool::empty_cache(bool wait) noexcept
                     blocks.insert(blocks.end(), free_set.begin(),
                                   free_set.end());
                 }
-                sycl::event barrier;
-                if (fence(owned.owner, blocks, &barrier)) {
-                    barriers.push_back(barrier);
-                }
+                fence(owned.owner, blocks);
             } catch (...) {
                 // stays cached
             }
         }
         drop_empty_owned_lists();
+        if (wait) {
+            // also those fenced earlier, which are not yet free
+            try {
+                for (const Block *block : released_) {
+                    if (block->fence &&
+                        (barriers.empty() || barriers.back() != *block->fence))
+                    {
+                        barriers.push_back(*block->fence);
+                    }
+                }
+            } catch (...) {
+                // the rest stay pending
+            }
+        }
     }
     if (wait) {
         for (sycl::event &e : barriers) {
@@ -652,7 +663,7 @@ void MemoryPool::release_cached(std::uint64_t max_age) noexcept
                 if (block->owner) {
                     // work on its owner may still use it
                     std::vector<Block *> one{block};
-                    fence(*block->owner, one, nullptr);
+                    fence(*block->owner, one);
                     continue;
                 }
                 erase_free(block);
@@ -727,7 +738,7 @@ void *MemoryPool::make_free(Block *block)
         // freed once the work on its owner that may use it has completed
         try {
             std::vector<Block *> blocks{block};
-            if (fence(*block->owner, blocks, nullptr)) {
+            if (fence(*block->owner, blocks)) {
                 return nullptr;
             }
         } catch (...) {
@@ -759,6 +770,7 @@ void MemoryPool::reuse_released(bool all, std::vector<void *> &to_free)
         }
         if (!stopped && block->uses.empty()) {
             remove_pending(block->size);
+            block->fence.reset();
             if (void *ptr = make_free(block)) {
                 add_to_free(to_free, ptr, ctx_);
             }
@@ -900,7 +912,7 @@ void MemoryPool::fence_other_owners(std::size_t size,
         }
         try {
             std::vector<Block *> blocks{*it};
-            fence(owned.owner, blocks, nullptr);
+            fence(owned.owner, blocks);
         } catch (...) {
         }
     }
@@ -910,9 +922,7 @@ void MemoryPool::fence_other_owners(std::size_t size,
 // expects mutex_ to be held; makes free blocks of `owner` released and owned
 // by no queue, reused once a barrier on `owner` completes, as work submitted
 // to it before then may use them; on failure they stay free and owned
-bool MemoryPool::fence(const sycl::queue &owner,
-                       std::vector<Block *> &blocks,
-                       sycl::event *barrier)
+bool MemoryPool::fence(const sycl::queue &owner, std::vector<Block *> &blocks)
 {
     if (blocks.empty()) {
         return false;
@@ -937,11 +947,9 @@ bool MemoryPool::fence(const sycl::queue &owner,
         block->free = false;
         block->owner.reset();
         block->uses.push_back(e);
+        block->fence = e;
         released_.push_back(block);
         add_pending(block->size);
-    }
-    if (barrier) {
-        *barrier = e;
     }
     return true;
 }
