@@ -19,9 +19,9 @@ project = "Data Parallel Control (dpctl)"
 copyright = "2024, Intel Corp."
 author = "Intel Corp."
 
-version = dpctl.__version__.strip(".dirty")
+version = dpctl.__version__.removesuffix(".dirty")
 # The full version, including alpha/beta/rc tags
-release = dpctl.__version__.strip(".dirty").split("+")[0]
+release = dpctl.__version__.removesuffix(".dirty").split("+")[0]
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

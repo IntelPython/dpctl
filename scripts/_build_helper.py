@@ -78,14 +78,16 @@ def resolve_compilers(
     return c_compiler, cxx_compiler
 
 
-def run(cmd: list[str], env: dict[str, str] = None, cwd: str = None):
+def run(
+    cmd: list[str], env: dict[str, str] | None = None, cwd: str | None = None
+):
     print("+", " ".join(cmd))
     subprocess.check_call(
         cmd, env=env or os.environ.copy(), cwd=cwd or os.getcwd()
     )
 
 
-def capture_cmd_output(cmd: list[str], cwd: str = None):
+def capture_cmd_output(cmd: list[str], cwd: str | None = None):
     print("+", " ".join(cmd))
     return (
         subprocess.check_output(cmd, cwd=cwd or os.getcwd())
@@ -103,13 +105,13 @@ def log_cmake_args(cmake_args: list[str], script: str):
 
 
 def make_cmake_args(
-    c_compiler: str = None,
-    cxx_compiler: str = None,
+    c_compiler: str | None = None,
+    cxx_compiler: str | None = None,
     level_zero: bool = True,
     glog: bool = False,
     verbose: bool = False,
     sycl_provider: str = "Intel",
-    other_opts: str = None,
+    other_opts: str | None = None,
 ):
     args = [
         f"-DCMAKE_C_COMPILER:PATH={c_compiler}" if c_compiler else "",
@@ -132,10 +134,10 @@ def build_and_install(
     setup_dir: str,
     env: dict[str, str],
     cmake_args: list[str],
-    build_dir: str = None,
-    cmake_executable: str = None,
-    generator: str = None,
-    build_type: str = None,
+    build_dir: str | None = None,
+    cmake_executable: str | None = None,
+    generator: str | None = None,
+    build_type: str | None = None,
     editable: bool = True,
 ):
     cmd = [sys.executable, "-m", "pip", "install", "--no-build-isolation", "-v"]

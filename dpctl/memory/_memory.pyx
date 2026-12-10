@@ -408,15 +408,15 @@ cdef class _Memory:
 
         Contains the following fields:
 
-            * ``"data"`` (Tuple[int, bool])
+            * ``"data"`` (tuple[int, bool])
                 unified address space pointer presented as Python integer
                 and a Boolean value of 'writable' flag. If ``False`` the
                 allocation is read-only. The return flag is always set to
                 writable.
-            * ``"shape"`` (Tuple[int])
+            * ``"shape"`` (tuple[int])
                 Extent of array in bytes. Shape is always 1-tuple for
                 this object.
-            * ``"strides"`` (Options[Tuple[int]])
+            * ``"strides"`` (tuple[int] | None)
                 Strides describing array layout, or ``None`` if allocation is
                 C-contiguous. Always ``None``.
             * ``"typestr"`` (str)
@@ -791,13 +791,13 @@ cdef class MemoryUSMShared(_Memory):
         nbytes (int)
             number of bytes to allocated.
             Expected to be positive.
-        alignment (Optional[int]):
+        alignment (int, optional):
             allocation alignment request. Non-positive
             ``alignment`` values are not ignored and
             the unaligned allocator ``sycl::malloc_device``
             is used to make allocation instead.
             Default: `0`.
-        queue (Optional[:class:`dpctl.SyclQueue`]):
+        queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
             instance. Allocation is performed on the device
             associated with the queue, and is bound to
@@ -841,13 +841,13 @@ cdef class MemoryUSMHost(_Memory):
         nbytes (int)
             number of bytes to allocated.
             Expected to be positive.
-        alignment (Optional[int]):
+        alignment (int, optional):
             allocation alignment request. Non-positive
             ``alignment`` values are not ignored and
             the unaligned allocator ``sycl::malloc_device``
             is used to make allocation instead.
             Default: `0`.
-        queue (Optional[:class:`dpctl.SyclQueue`]):
+        queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
             instance. Allocation is made in host memory accessible
             to all device in the SYCL context from the queue.
@@ -891,13 +891,13 @@ cdef class MemoryUSMDevice(_Memory):
         nbytes (int)
             number of bytes to allocated.
             Expected to be positive.
-        alignment (Optional[int]):
+        alignment (int, optional):
             allocation alignment request. Non-positive
             ``alignment`` values are not ignored and
             the unaligned allocator ``sycl::malloc_device``
             is used to make allocation instead.
             Default: `0`.
-        queue (Optional[:class:`dpctl.SyclQueue`]):
+        queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
             instance. Allocation is performed on the device
             associated with the queue, and is bound to

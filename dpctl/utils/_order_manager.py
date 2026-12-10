@@ -2,7 +2,7 @@ import sys
 import threading
 import weakref
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Protocol, Self
 
 from .._sycl_event import SyclEvent
 from .._sycl_queue import SyclQueue, _drain_deferred_releases
@@ -44,7 +44,7 @@ class OrderManagerProtocol(Protocol):
 
     def wait(self) -> None: ...
 
-    def __copy__(self) -> "OrderManagerProtocol": ...
+    def __copy__(self) -> Self: ...
 
 
 class _SequentialOrderManager:

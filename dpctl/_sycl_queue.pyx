@@ -1508,7 +1508,7 @@ cdef class SyclQueue(_SyclQueue):
             args(object):
                 Python object to keep alive.
                 Typically a tuple with arguments to offloaded tasks
-            events(Tuple[dpctl.SyclEvent]):
+            events(tuple[dpctl.SyclEvent]):
                 Gating events.
                 The list or tuple of events associated with tasks
                 working on Python objects collected in ``args``.
@@ -1549,16 +1549,16 @@ cdef class SyclQueue(_SyclQueue):
         Args:
             kernel (dpctl.compiler.SyclKernel):
                 SYCL kernel object
-            args (List[object]):
+            args (list[object]):
                 List of kernel arguments. A NumPy scalar is passed as its
                 bytes, and must match the type of the kernel parameter.
-            gS (List[int]):
+            gS (list[int]):
                 Global iteration range. Must be a list of length 1, 2, or 3.
-            lS (List[int], optional):
+            lS (list[int], optional):
                 Local iteration range. Must be ``None`` or have the same
                 length as ``gS`` and each element of ``gS`` must be divisible
                 by respective element of ``lS``.
-            dEvents (List[dpctl.SyclEvent], optional):
+            dEvents (list[dpctl.SyclEvent], optional):
                 List of events indicating ordering of this task relative
                 to tasks associated with specified events.
 
@@ -1770,16 +1770,16 @@ cdef class SyclQueue(_SyclQueue):
         Args:
             kernel (dpctl.compiler.SyclKernel):
                 SYCL kernel object
-            args (List[object]):
+            args (list[object]):
                 List of kernel arguments. A NumPy scalar is passed as its
                 bytes, and must match the type of the kernel parameter.
-            gS (List[int]):
+            gS (list[int]):
                 Global iteration range. Must be a list of length 1, 2, or 3.
-            lS (List[int], optional):
+            lS (list[int], optional):
                 Local iteration range. Must be ``None`` or have the same
                 length as ``gS`` and each element of ``gS`` must be divisible
                 by respective element of ``lS``.
-            dEvents (List[dpctl.SyclEvent], optional):
+            dEvents (list[dpctl.SyclEvent], optional):
                 List of events indicating ordering of this task relative
                 to tasks associated with specified events.
 
@@ -1920,7 +1920,7 @@ cdef class SyclQueue(_SyclQueue):
                 protocol.
             count (int):
                 Number of elements to copy.
-            dEvents (List[dpctl.SyclEvent], optional):
+            dEvents (list[dpctl.SyclEvent], optional):
                 Events that this copy depends on.
             dtype (optional):
                 Data type of the elements to copy, anything accepted by
@@ -2040,7 +2040,7 @@ cdef class SyclQueue(_SyclQueue):
                 converted by NumPy.
             count (int):
                 Number of elements to fill.
-            dEvents (List[dpctl.SyclEvent], optional):
+            dEvents (list[dpctl.SyclEvent], optional):
                 Events that this fill depends on.
             dtype (optional):
                 Data type of the fill elements, anything accepted by
@@ -2167,7 +2167,7 @@ cdef class SyclQueue(_SyclQueue):
             count (int, optional):
                 Number of bytes to fill. If ``0`` or greater than the size of
                 ``mem``, the whole allocation is filled. Default: ``0``.
-            dEvents (List[dpctl.SyclEvent], optional):
+            dEvents (list[dpctl.SyclEvent], optional):
                 Events that this operation depends on.
 
         Returns:
@@ -2406,7 +2406,7 @@ cdef class SyclQueue(_SyclQueue):
 
         Args:
             dependent_events:
-                List[dpctl.SyclEvent]:
+                list[dpctl.SyclEvent]:
                     List or tuple of events that must complete
                     before this task may begin execution.
 
