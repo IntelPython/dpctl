@@ -606,6 +606,7 @@ def test_record_queue_of_owner_keeps_reuse(in_order_queue, caching):
     del m
     m2 = dpm.MemoryUSMDevice(n, queue=in_order_queue)
     assert m2._pointer == ptr
+    in_order_queue.wait()
 
 
 def test_record_queue_outside_pool(queue):
@@ -766,6 +767,7 @@ def test_pending_limit_bounds_blocks_fenced_for_other_queues(
             m = dpm.MemoryUSMDevice(_LARGE, queue=q)
             _fill(q, m, 1, count=4)
             del m
+    in_order_queue.wait()
     other.wait()
     peak = dpm.get_pool_stats(in_order_queue, "device")["peak_reserved_bytes"]
     # a 4 MiB allocation for each queue
@@ -954,7 +956,7 @@ def test_failed_allocation_releases_held_objects(queue, no_fail_fast):
         ev = None
         for _ in range(8):
             ev = queue.memset_async(m, 0, n, [ev] if ev else [])
-        queue.keep_args_alive((_Released(log),), [ev])
+        queue.keep_args_alive((m, _Released(log)), [ev])
         failed = dpm.get_pool_stats()["num_failed_allocations"]
         with pytest.raises(dpm.USMAllocationError, match="reserved"):
             dpm.MemoryUSMDevice(1 << 62, queue=queue)
@@ -995,7 +997,9 @@ def test_failed_allocation_waits_only_for_its_device(queue, no_fail_fast):
     try:
         m = dpm.MemoryUSMDevice(64 * 1024 * 1024, queue=other_q)
         log = []
-        other_q.keep_args_alive((_Released(log),), [_long_work(other_q, m, 32)])
+        other_q.keep_args_alive(
+            (m, _Released(log)), [_long_work(other_q, m, 32)]
+        )
         with pytest.raises(dpm.USMAllocationError):
             dpm.MemoryUSMDevice(1 << 62, queue=queue)
         # a host allocation would wait for it too, but a host allocation that
