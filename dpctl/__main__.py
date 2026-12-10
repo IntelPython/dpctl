@@ -44,7 +44,7 @@ def print_include_flags() -> None:
 def print_cmake_dir() -> None:
     "Prints directory with dpctl-config.cmake"
     dpctl_dir = _dpctl_dir()
-    cmake_dir = os.path.join(dpctl_dir, "resources", "cmake")
+    cmake_dir = os.path.join(dpctl_dir, "cmake")
     print(cmake_dir)
 
 

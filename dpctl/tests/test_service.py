@@ -303,3 +303,4 @@ def test_cmakedir():
     assert res.stdout
     cmake_dir = res.stdout.decode("utf-8").strip()
     assert os.path.exists(os.path.join(cmake_dir, "dpctl-config.cmake"))
+    assert os.path.exists(os.path.join(cmake_dir, "dpctl-config-version.cmake"))

@@ -192,9 +192,28 @@ FetchContent_MakeAvailable(pybind11)
 
 add_subdirectory(dpctl)
 
+# full Python package version, e.g. 0.24.0.dev1+g1234abcd
+if(NOT DEFINED DPCTL_FULL_VERSION)
+    if(DEFINED SKBUILD_PROJECT_VERSION_FULL)
+        set(DPCTL_FULL_VERSION ${SKBUILD_PROJECT_VERSION_FULL})
+    else()
+        set(DPCTL_FULL_VERSION ${PROJECT_VERSION})
+    endif()
+endif()
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+    ${CMAKE_BINARY_DIR}/dpctl-config-version.cmake
+    VERSION ${DPCTL_FULL_VERSION}
+    COMPATIBILITY AnyNewerVersion
+    ARCH_INDEPENDENT
+)
+
+# <site-packages>/dpctl/cmake is found by scikit-build-core, which adds
+# site-packages to CMAKE_PREFIX_PATH
 file(GLOB _cmake_scripts ${CMAKE_SOURCE_DIR}/cmake/*.cmake)
 install(FILES ${_cmake_scripts}
-    DESTINATION dpctl/resources/cmake
+    ${CMAKE_BINARY_DIR}/dpctl-config-version.cmake
+    DESTINATION dpctl/cmake
 )
 # Installed into the environment prefix, not site-packages
 if(DEFINED SKBUILD_DATA_DIR)
@@ -204,6 +223,7 @@ else()
 endif()
 install(FILES
   ${CMAKE_SOURCE_DIR}/cmake/dpctl-config.cmake
+  ${CMAKE_BINARY_DIR}/dpctl-config-version.cmake
   DESTINATION ${_dpctl_config_dest}
 )
 
