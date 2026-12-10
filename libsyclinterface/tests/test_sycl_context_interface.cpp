@@ -200,16 +200,20 @@ TEST_P(TestDPCTLContextInterface, ChkGetPlatform)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryOrderCapabilities)
 {
-#ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
-#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
 
     EXPECT_NO_FATAL_FAILURE(CRef = DPCTLContext_Create(DRef, nullptr, 0));
     ASSERT_TRUE(CRef);
+#ifdef __ADAPTIVECPP__
+    len = 1;
+    EXPECT_TRUE(DPCTLContext_GetAtomicMemoryOrderCapabilities(CRef, &len) ==
+                nullptr);
+    EXPECT_EQ(len, 0u);
+    EXPECT_NO_FATAL_FAILURE(DPCTLContext_Delete(CRef));
+    return;
+#endif
     EXPECT_NO_FATAL_FAILURE(
         arr = DPCTLContext_GetAtomicMemoryOrderCapabilities(CRef, &len));
     ASSERT_TRUE(len > 0);
@@ -224,16 +228,20 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryOrderCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceOrderCapabilities)
 {
-#ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
-#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
 
     EXPECT_NO_FATAL_FAILURE(CRef = DPCTLContext_Create(DRef, nullptr, 0));
     ASSERT_TRUE(CRef);
+#ifdef __ADAPTIVECPP__
+    len = 1;
+    EXPECT_TRUE(DPCTLContext_GetAtomicFenceOrderCapabilities(CRef, &len) ==
+                nullptr);
+    EXPECT_EQ(len, 0u);
+    EXPECT_NO_FATAL_FAILURE(DPCTLContext_Delete(CRef));
+    return;
+#endif
     EXPECT_NO_FATAL_FAILURE(
         arr = DPCTLContext_GetAtomicFenceOrderCapabilities(CRef, &len));
     ASSERT_TRUE(len > 0);
@@ -248,16 +256,20 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceOrderCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryScopeCapabilities)
 {
-#ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
-#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
 
     EXPECT_NO_FATAL_FAILURE(CRef = DPCTLContext_Create(DRef, nullptr, 0));
     ASSERT_TRUE(CRef);
+#ifdef __ADAPTIVECPP__
+    len = 1;
+    EXPECT_TRUE(DPCTLContext_GetAtomicMemoryScopeCapabilities(CRef, &len) ==
+                nullptr);
+    EXPECT_EQ(len, 0u);
+    EXPECT_NO_FATAL_FAILURE(DPCTLContext_Delete(CRef));
+    return;
+#endif
     EXPECT_NO_FATAL_FAILURE(
         arr = DPCTLContext_GetAtomicMemoryScopeCapabilities(CRef, &len));
     ASSERT_TRUE(len > 0);
@@ -272,16 +284,20 @@ TEST_P(TestDPCTLContextInterface, ChkGetAtomicMemoryScopeCapabilities)
 
 TEST_P(TestDPCTLContextInterface, ChkGetAtomicFenceScopeCapabilities)
 {
-#ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a context are not queryable in AdaptiveCpp";
-#endif
     DPCTLSyclContextRef CRef = nullptr;
     int *arr = nullptr;
     size_t len = 0;
 
     EXPECT_NO_FATAL_FAILURE(CRef = DPCTLContext_Create(DRef, nullptr, 0));
     ASSERT_TRUE(CRef);
+#ifdef __ADAPTIVECPP__
+    len = 1;
+    EXPECT_TRUE(DPCTLContext_GetAtomicFenceScopeCapabilities(CRef, &len) ==
+                nullptr);
+    EXPECT_EQ(len, 0u);
+    EXPECT_NO_FATAL_FAILURE(DPCTLContext_Delete(CRef));
+    return;
+#endif
     EXPECT_NO_FATAL_FAILURE(
         arr = DPCTLContext_GetAtomicFenceScopeCapabilities(CRef, &len));
     ASSERT_TRUE(len > 0);

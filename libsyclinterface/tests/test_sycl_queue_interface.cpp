@@ -515,10 +515,6 @@ TEST_P(TestDPCTLQueueMemberFunctions, CheckGetDevice)
 
 TEST_P(TestDPCTLQueueMemberFunctions, CheckMemOpsNullPtr)
 {
-#ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "AdaptiveCpp submits copies of null pointers instead of throwing";
-#endif
     void *p1 = nullptr;
     void *p2 = nullptr;
     size_t n_bytes = 256;

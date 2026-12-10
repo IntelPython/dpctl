@@ -613,8 +613,8 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetVersion)
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetBackendVersion)
 {
 #ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Backend version of a device is not queryable in AdaptiveCpp";
+    EXPECT_TRUE(DPCTLDevice_GetBackendVersion(DRef) == nullptr);
+    return;
 #endif
     const char *ver = nullptr;
     EXPECT_NO_FATAL_FAILURE(ver = DPCTLDevice_GetBackendVersion(DRef));
@@ -693,8 +693,11 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetDoubleFPConfig)
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryOrderCapabilities)
 {
 #ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+    size_t n = 1;
+    EXPECT_TRUE(DPCTLDevice_GetAtomicMemoryOrderCapabilities(DRef, &n) ==
+                nullptr);
+    EXPECT_EQ(n, 0u);
+    return;
 #endif
     int *arr = nullptr;
     size_t len = 0;
@@ -712,8 +715,11 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryOrderCapabilities)
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceOrderCapabilities)
 {
 #ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+    size_t n = 1;
+    EXPECT_TRUE(DPCTLDevice_GetAtomicFenceOrderCapabilities(DRef, &n) ==
+                nullptr);
+    EXPECT_EQ(n, 0u);
+    return;
 #endif
     int *arr = nullptr;
     size_t len = 0;
@@ -731,8 +737,11 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceOrderCapabilities)
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryScopeCapabilities)
 {
 #ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+    size_t n = 1;
+    EXPECT_TRUE(DPCTLDevice_GetAtomicMemoryScopeCapabilities(DRef, &n) ==
+                nullptr);
+    EXPECT_EQ(n, 0u);
+    return;
 #endif
     int *arr = nullptr;
     size_t len = 0;
@@ -750,8 +759,11 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicMemoryScopeCapabilities)
 TEST_P(TestDPCTLSyclDeviceInterface, ChkGetAtomicFenceScopeCapabilities)
 {
 #ifdef __ADAPTIVECPP__
-    GTEST_SKIP()
-        << "Atomic capabilities of a device are not queryable in AdaptiveCpp";
+    size_t n = 1;
+    EXPECT_TRUE(DPCTLDevice_GetAtomicFenceScopeCapabilities(DRef, &n) ==
+                nullptr);
+    EXPECT_EQ(n, 0u);
+    return;
 #endif
     int *arr = nullptr;
     size_t len = 0;
