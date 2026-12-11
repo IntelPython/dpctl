@@ -757,7 +757,9 @@
 used for allocations smaller than it, nor for allocations more than 1 MiB
 smaller than the block. <code class="docutils literal notranslate"><span class="pre">None</span></code> removes the limit, which is the default.</p>
 <p>Blocks kept whole can be freed by <a class="reference internal" href="dpctl.memory.empty_cache.html#dpctl.memory.empty_cache" title="dpctl.memory.empty_cache"><code class="xref py py-func docutils literal notranslate"><span class="pre">empty_cache()</span></code></a> while smaller
-allocations are in use. The limit must be larger than 1 MiB.</p>
+allocations are in use. A limit of at most 20 MiB also stops requests
+below 10 MiB from sharing 20 MiB allocations. The limit must be larger
+than 1 MiB.</p>
 </dd></dl>
 
 </section>
