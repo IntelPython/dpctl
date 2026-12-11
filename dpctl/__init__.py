@@ -58,7 +58,10 @@ from ._sycl_queue import (
     SyclQueueCreationError,
     WorkGroupMemory,
 )
-from ._sycl_queue_manager import get_device_cached_queue
+from ._sycl_queue_manager import (
+    get_device_cached_in_order_queue,
+    get_device_cached_queue,
+)
 from ._sycl_timer import SyclTimer
 from ._version import __version__  # noqa: F401
 from .enum_types import (
@@ -115,6 +118,7 @@ __all__ += [
 ]
 __all__ += [
     "get_device_cached_queue",
+    "get_device_cached_in_order_queue",
 ]
 __all__ += [
     "device_type",

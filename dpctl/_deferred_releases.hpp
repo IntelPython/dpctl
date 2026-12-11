@@ -37,6 +37,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -85,11 +86,14 @@ public:
      * @brief Defer `release` until every event in `depends` has completed.
      *
      * `release` must own what it releases, so move USM `shared_ptr` copies or
-     * `PyObject *` references into it.
+     * `PyObject *` references into it. `device`, if given, is that of the
+     * queue running the work, which `events_not_due` can select by.
      */
-    void defer(std::vector<sycl::event> depends, std::function<void()> release)
+    void defer(std::vector<sycl::event> depends,
+               std::function<void()> release,
+               std::optional<sycl::device> device = std::nullopt)
     {
-        push(Item{std::move(depends), std::move(release)});
+        push(Item{std::move(depends), std::move(release), std::move(device)});
 
         if (on_defer_) {
             try {
@@ -116,6 +120,9 @@ public:
                      std::size_t *scanned = nullptr,
                      std::size_t *not_due = nullptr)
     {
+        // held while the items are off the list
+        std::lock_guard<std::mutex> scan_lock(scan_mutex_);
+
         auto items = std::make_unique<std::vector<Item>>();
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -217,7 +224,7 @@ public:
                   std::size_t first = 0)
     {
         for (std::size_t i = first; i < due.size(); ++i) {
-            push(Item{{}, std::move(due[i])});
+            push(Item{{}, std::move(due[i]), std::nullopt});
         }
         due.clear();
     }
@@ -248,6 +255,39 @@ public:
         run_collected(due);
 
         return true;
+    }
+
+    /*!
+     * @brief Copy the events of the first `max_items` releases on the list
+     * that have not come due, of those deferred for `device` or for no device
+     * if `device` is given.
+     *
+     * Waits for a concurrent `collect_due` to put back what it took off the
+     * list.
+     *
+     * @return The number of releases whose events were copied.
+     */
+    std::size_t events_not_due(std::size_t max_items,
+                               std::vector<sycl::event> &events,
+                               const sycl::device *device = nullptr)
+    {
+        std::size_t n = 0;
+        std::lock_guard<std::mutex> scan_lock(scan_mutex_);
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const Item &item : deferred_) {
+            if (n == max_items) {
+                break;
+            }
+            if (device && item.device && *item.device != *device) {
+                continue;
+            }
+            if (!is_complete(item)) {
+                events.insert(events.end(), item.depends.begin(),
+                              item.depends.end());
+                ++n;
+            }
+        }
+        return n;
     }
 
     /*!
@@ -313,13 +353,14 @@ public:
     /*!
      * @brief Make the list usable in the child of a `fork`.
      *
-     * Replaces the lock and condition variable, which a thread that does not
+     * Replaces the locks and condition variable, which a thread that does not
      * exist in the child may have held, and leaks the parent's items, whose
      * events belong to the parent.
      */
     void reset_after_fork()
     {
         new (&mutex_) std::mutex();
+        new (&scan_mutex_) std::mutex();
         new (&deferred_or_stopped_) std::condition_variable();
         static_cast<void>(new std::vector<Item>(std::move(deferred_)));
         deferred_.clear();
@@ -335,6 +376,7 @@ private:
     {
         std::vector<sycl::event> depends;
         std::function<void()> release;
+        std::optional<sycl::device> device;
     };
 
     /*!
@@ -408,6 +450,8 @@ private:
     std::vector<Item> deferred_;
     std::atomic<bool> stop_waiting_{false};
     std::mutex mutex_;
+    // taken before mutex_, by collect_due for the whole of its scan
+    std::mutex scan_mutex_;
     std::condition_variable deferred_or_stopped_;
 
     /*!

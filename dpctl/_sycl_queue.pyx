@@ -119,11 +119,14 @@ import warnings
 
 
 cdef extern from "_async_dec_ref.hpp":
-    # defers the decrements without running any, so touches no Python object
-    DPCTLSyclEventRef async_dec_ref(
-        DPCTLSyclQueueRef, PyObject **,
-        size_t, DPCTLSyclEventRef *, size_t, int *
+    DPCTLSyclEventRef submit_keep_alive_marker_ref(
+        DPCTLSyclQueueRef, DPCTLSyclEventRef *, size_t
     ) nogil
+    int submit_keep_alive_marker_into(
+        DPCTLSyclQueueRef, DPCTLSyclEventRef *, size_t, DPCTLSyclEventRef
+    ) nogil
+    # defers the decrement without running it, so touches no Python object
+    int defer_dec_ref(PyObject *, DPCTLSyclQueueRef, DPCTLSyclEventRef) nogil
     int defer_release(
         DPCTLSyclQueueRef, DPCTLSyclEventRef *, size_t,
         void (*)(void *) noexcept nogil, void *, DPCTLSyclEventRef
@@ -131,6 +134,7 @@ cdef extern from "_async_dec_ref.hpp":
     # runs the releases that have come due, and so arbitrary Python code:
     # requires the GIL
     bint drain_deferred_releases()
+    size_t wait_for_deferred_releases(size_t, DPCTLSyclQueueRef) nogil
     void start_deferred_release_watcher() nogil
     # waits for the thread, which may be waiting for the GIL
     void stop_deferred_release_watcher() nogil
@@ -156,6 +160,43 @@ cdef dict _arg_type_by_itemsize = {
     8: <int>_arg_data_type._UINT64_T,
     16: <int>_arg_data_type._BYTES16,
 }
+
+
+# not initialized here, as dpctl.memory sets them while this module is still
+# being imported, and C zero-initializes them
+cdef pooled_owner_fn _pooled_owner
+cdef owner_opaque_fn _owner_opaque
+cdef record_use_fn _record_use
+cdef owned_by_fn _owned_by
+
+
+cdef void set_pool_use_hooks(
+    pooled_owner_fn pooled_owner,
+    owner_opaque_fn owner_opaque,
+    record_use_fn record_use,
+    owned_by_fn owned_by,
+) noexcept:
+    """Set how ``keep_args_alive`` finds pooled allocations, records their
+    uses and tells which a queue owns, so that it need not hold the objects
+    owning them."""
+    global _pooled_owner, _owner_opaque, _record_use, _owned_by
+    _pooled_owner = pooled_owner
+    _owner_opaque = owner_opaque
+    _record_use = record_use
+    _owned_by = owned_by
+
+
+cdef int _hold_until(
+    object obj, DPCTLSyclQueueRef QRef, DPCTLSyclEventRef marker
+) except -1:
+    """Hold a reference to ``obj`` until the event behind ``marker``,
+    submitted to ``QRef``, completes. If that cannot be scheduled the
+    reference is leaked, as the work may still be using ``obj``, and
+    ``RuntimeError`` is raised."""
+    Py_INCREF(obj)
+    if defer_dec_ref(<PyObject *>obj, QRef, marker) != 0:
+        raise RuntimeError("Could not schedule keep_args_alive")
+    return 0
 
 
 cdef class kernel_arg_type_attribute:
@@ -769,13 +810,17 @@ cdef DPCTLSyclEventRef _memset_impl(
 
 
 def _rebuild_queue(SyclContext ctx, SyclDevice dev, tuple props):
-    """Unpickles a :class:`dpctl.SyclQueue`. Queues with default properties
-    are restored as the cached queue of ``(ctx, dev)``.
+    """Unpickles a :class:`dpctl.SyclQueue`. Queues with default properties,
+    or with only ``"in_order"``, are restored as the cached queue of
+    ``(ctx, dev)`` with those properties.
     """
+    # local import, _sycl_queue_manager cimports this module
     if not props:
-        # local import, _sycl_queue_manager cimports this module
         from ._sycl_queue_manager import get_device_cached_queue
         return get_device_cached_queue((ctx, dev))
+    if props == ("in_order",):
+        from ._sycl_queue_manager import get_device_cached_in_order_queue
+        return get_device_cached_in_order_queue((ctx, dev))
     return SyclQueue(ctx, dev, property=props)
 
 
@@ -864,15 +909,16 @@ cdef class SyclQueue(_SyclQueue):
     queue rather than restoring the original one:
 
     - a queue with default properties is restored as the cached queue of its
-      device, as returned by
-      :func:`dpctl._sycl_queue_manager.get_device_cached_queue`. Distinct
+      device, as returned by :func:`dpctl.get_device_cached_queue`. Distinct
       queues on the same device, and USM memory allocated on them, are all
       restored onto that one queue.
-    - a queue with ``"in_order"`` or ``"enable_profiling"`` is restored as a
-      new queue on every unpickling. Only objects pickled in one
-      :func:`pickle.dumps` call that share a :class:`dpctl.SyclQueue` object
-      are restored onto one queue.
-    - the restored queue is equal to the original only if the original is the
+    - a queue with only ``"in_order"`` is restored in the same way as the
+      cached in-order queue of its device, as returned by
+      :func:`dpctl.get_device_cached_in_order_queue`.
+    - a queue with ``"enable_profiling"`` is restored as a new queue on every
+      unpickling. Only objects pickled in one :func:`pickle.dumps` call that
+      share a :class:`dpctl.SyclQueue` object are restored onto one queue.
+    - the restored queue is equal to the original only if the original is a
       cached queue.
 
     Args:
@@ -1410,7 +1456,8 @@ cdef class SyclQueue(_SyclQueue):
             dpctl.SyclEvent:
                 An event that completes once ``args`` have stopped being used.
                 Its completion does not mean that ``args`` were released, only
-                that releasing them has come due.
+                that releasing them has come due. It is already complete if
+                nothing in ``args`` needs to be kept alive.
 
         Raises:
             TypeError:
@@ -1424,6 +1471,23 @@ cdef class SyclQueue(_SyclQueue):
         decrement until an empty kernel, submitted to this queue after
         ``depends``, has completed. On an in-order queue it is ordered after
         everything submitted before it, so ``depends`` may be omitted.
+
+        A :mod:`dpctl.memory` object in ``args``, or ``args`` itself if it is
+        not a tuple or list, whose allocation comes from the memory pool is not
+        held: the pool does not reuse the allocation before the kernel has
+        completed. The same goes for an object carrying such memory, either as
+        a :mod:`dpctl.memory` object in its ``usm_data`` attribute, as arrays
+        do, or, failing that, through a ``__sycl_usm_array_interface__``
+        pointing into a block of the pool in use in this queue's context. Only
+        that memory is then kept for the work, not the rest of the object.
+
+        An allocation from the pool owned by this in-order queue (see
+        :ref:`dpctl_memory_pool`) needs nothing, as the queue reuses it only
+        for work submitted after the work using it. ``depends`` is not
+        consulted for it, so the work using it must have been submitted to
+        this queue; work on another queue is covered by calling this method on
+        that queue. If every object in ``args`` is such an allocation, nothing
+        is submitted and the returned event is already complete.
 
         It is suggested to call this on the queue running the work that uses
         ``args``: the kernel is ordered only against work submitted to the queue
@@ -1451,9 +1515,23 @@ cdef class SyclQueue(_SyclQueue):
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclQueueRef QRef = self.get_queue_ref()
-        cdef PyObject *args_raw = NULL
-        cdef int status = -1
         cdef tuple dep_events = ()
+        cdef list pooled = []
+        cdef list held = []
+        cdef list not_recorded = []
+        cdef size_t n_owned = 0
+        cdef SyclEvent marker
+
+        if _pooled_owner is not NULL:
+            for obj in (args if isinstance(args, (tuple, list)) else (args,)):
+                owner = _pooled_owner(obj, QRef)
+                if owner is None:
+                    held.append(obj)
+                elif _owned_by(_owner_opaque(owner), QRef):
+                    # this queue orders any reuse after the work on it
+                    n_owned += 1
+                else:
+                    pooled.append(owner)
 
         if depends is not None:
             # a copy, so that its length is that of what it iterates over
@@ -1475,24 +1553,44 @@ cdef class SyclQueue(_SyclQueue):
                         "An iterable of dpctl.SyclEvent is expected"
                     )
 
-        # increment reference counts to list of arguments
-        Py_INCREF(args)
-        args_raw = <PyObject *>args
+        if n_owned > 0 and not pooled and not held:
+            free(depEvents)
+            return SyclEvent()
 
-        # schedule decrement
         with nogil:
-            ERef = async_dec_ref(
-                QRef, &args_raw, 1, depEvents, nDE, &status
-            )
-
+            ERef = submit_keep_alive_marker_ref(QRef, depEvents, nDE)
         free(depEvents)
-        if status != 0:
-            # nothing will drop the reference taken above, and it is leaked
-            # deliberately: the work in depends, and whatever this queue has
-            # already been given, may still be using args
+        if ERef is NULL:
+            # leaked deliberately: the work in depends, and whatever this
+            # queue has already been given, may still be using args
+            Py_INCREF(args)
+            Py_INCREF(pooled)
             raise RuntimeError("Could not schedule keep_args_alive")
+        # deletes ERef
+        marker = SyclEvent._create(ERef)
+        ERef = marker.get_event_ref()
 
-        return SyclEvent._create(ERef)
+        try:
+            if not pooled and n_owned == 0:
+                _hold_until(args, QRef, ERef)
+                return marker
+            if held:
+                _hold_until(tuple(held), QRef, ERef)
+
+            # pooled allocations are not reused before the marker completes,
+            # so the objects owning them need not be held
+            for owner in pooled:
+                if not _record_use(_owner_opaque(owner), ERef):
+                    not_recorded.append(owner)
+            if not_recorded:
+                _hold_until(tuple(not_recorded), QRef, ERef)
+        except BaseException:
+            # leaked deliberately, as when the marker cannot be submitted
+            Py_INCREF(args)
+            Py_INCREF(pooled)
+            raise
+
+        return marker
 
     cpdef SyclEvent _submit_keep_args_alive(
         self,
@@ -2557,6 +2655,23 @@ cdef api int SyclQueue_DeferRelease(
     )
 
 
+cdef api int SyclQueue_SubmitKeepAliveMarker(
+    DPCTLSyclQueueRef QRef,
+    DPCTLSyclEventRef *depERefs,
+    size_t nDepERefs,
+    DPCTLSyclEventRef markerERef
+) noexcept nogil:
+    """
+    C-API function to submit an empty kernel to ``QRef`` after ``depERefs``,
+    for recording as a use of pooled allocations, and to assign its event to
+    the ``sycl::event`` behind ``markerERef``. Returns 0 on success, and 1 on
+    failure.
+    """
+    return submit_keep_alive_marker_into(
+        QRef, depERefs, nDepERefs, markerERef
+    )
+
+
 cdef bint drain_releases():
     """Run the releases deferred for offloaded tasks that have completed.
 
@@ -2565,6 +2680,16 @@ cdef bint drain_releases():
     Expects the caller to hold the GIL, as a release runs arbitrary Python code.
     """
     return drain_deferred_releases()
+
+
+cdef size_t wait_for_releases(
+    size_t max_items, DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """Wait for the work that the first ``max_items`` deferred releases not
+    yet due are held for, running none of them. Unless ``QRef`` is NULL, only
+    the releases deferred for its device, or for no device, are waited for.
+    Returns how many were waited for."""
+    return wait_for_deferred_releases(max_items, QRef)
 
 
 def _drain_deferred_releases():

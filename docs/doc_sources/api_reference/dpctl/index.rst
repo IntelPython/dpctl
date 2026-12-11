@@ -47,6 +47,15 @@
     select_accelerator_device
     select_device_with_aspects
 
+.. rubric:: Cached queues
+
+.. autosummary::
+    :toctree: generated
+    :nosignatures:
+
+    get_device_cached_queue
+    get_device_cached_in_order_queue
+
 .. rubric:: Platform discovery
 
 .. autosummary::
