@@ -791,8 +791,8 @@ def test_pending_limit_bounds_blocks_fenced_for_other_queues(
     in_order_queue.wait()
     other.wait()
     peak = dpm.get_pool_stats(in_order_queue, "device")["peak_reserved_bytes"]
-    # a 4 MiB allocation for each queue
-    assert peak - reserved <= 2 * 4 * 1024 * 1024
+    # a 20 MiB allocation for each queue
+    assert peak - reserved <= 2 * 20 * 1024 * 1024
 
 
 def test_pending_limit_covers_shared_memory_on_in_order_queues(
@@ -1104,6 +1104,32 @@ def test_env_var_disables_caching():
         env=env,
     )
     assert out == "0"
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [({}, "3 50"), ({"DPCTL_USM_POOL_MAX_SPLIT_SIZE": str(20 << 20)}, "13 58")],
+    ids=["shared", "max-split-size"],
+)
+def test_mid_size_blocks_share_allocations(env, expected):
+    out = _run_python(
+        """
+        import dpctl
+        import dpctl.memory as dpm
+        try:
+            q = dpctl.SyclQueue()
+        except dpctl.SyclQueueCreationError:
+            print("skip: no default queue")
+            raise SystemExit(0)
+        MiB = 1024 * 1024
+        live = [dpm.MemoryUSMDevice(10 * MiB, queue=q)]
+        live += [dpm.MemoryUSMDevice(3 * MiB, queue=q) for _ in range(12)]
+        stats = dpm.get_pool_stats(q, "device")
+        print(stats["num_allocations"], stats["reserved_bytes"] // MiB)
+        """,
+        env=env,
+    )
+    assert out == expected
 
 
 def test_exit_with_cached_and_live_blocks():

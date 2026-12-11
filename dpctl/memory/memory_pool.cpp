@@ -55,8 +55,11 @@ namespace
 // allocations are only split if more than this would be left over
 constexpr std::size_t small_block_limit = std::size_t(1) << 20;
 constexpr std::size_t small_allocation_size = std::size_t(2) << 20;
-// large allocations are rounded up to this, so that blocks of nearby sizes
-// can be reused for each other
+// larger requests below this share allocations of mid_allocation_size
+constexpr std::size_t mid_block_limit = std::size_t(10) << 20;
+constexpr std::size_t mid_allocation_size = std::size_t(20) << 20;
+// other large allocations are rounded up to this, so that blocks of nearby
+// sizes can be reused for each other
 constexpr std::size_t large_allocation_step = std::size_t(2) << 20;
 
 std::size_t round_up(std::size_t n, std::size_t step)
@@ -69,6 +72,21 @@ std::size_t round_up(std::size_t n, std::size_t step)
         return 0;
     }
     return n + (step - rem);
+}
+
+// the size of the USM allocation that serves a request of `size`
+std::size_t allocation_size(std::size_t size, bool small) noexcept
+{
+    if (small) {
+        return small_allocation_size;
+    }
+    // blocks of at least the maximal split size are never split
+    if (size < mid_block_limit &&
+        mid_allocation_size < MemoryPoolRegistry::get_max_split_size())
+    {
+        return mid_allocation_size;
+    }
+    return round_up(size, large_allocation_step);
 }
 
 bool is_complete(const sycl::event &e) noexcept
@@ -197,8 +215,7 @@ MemoryPool::Block *MemoryPool::allocate(std::size_t nbytes,
         }
     }
 
-    std::size_t alloc_size =
-        small ? small_allocation_size : round_up(size, large_allocation_step);
+    std::size_t alloc_size = allocation_size(size, small);
     char *ptr = nullptr;
     // zero if rounding up overflowed
     if (alloc_size != 0) {
