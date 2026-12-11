@@ -172,3 +172,41 @@ def test_memcpy_type_error():
     with pytest.raises(TypeError) as cm:
         q.memcpy(mobj, None, 3)
     assert "_Memory" in str(cm.value)
+
+
+def test_memcpy_count_exceeds_size():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default constructor for SyclQueue failed")
+    mobj = _create_memory(q)
+    n = mobj.nbytes
+
+    for dst, src in [
+        (mobj, bytearray(4)),
+        (bytearray(4), mobj),
+        (bytearray(n + 1), mobj),
+    ]:
+        with pytest.raises(ValueError):
+            q.memcpy(dst, src, n + 1)
+        with pytest.raises(ValueError):
+            q.memcpy_async(dst, src, n + 1)
+
+
+def test_memcpy_releases_buffers_on_error():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default constructor for SyclQueue failed")
+    src = bytearray(4)
+    dst = bytearray(4)
+
+    # read-only destination
+    with pytest.raises(BufferError):
+        q.memcpy(bytes(4), src, 4)
+    # count too large
+    with pytest.raises(ValueError):
+        q.memcpy(dst, src, 8)
+    # resizing fails while a buffer is exported
+    src.extend(b"\0")
+    dst.extend(b"\0")
