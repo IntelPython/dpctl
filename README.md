@@ -90,6 +90,19 @@ conda install dpctl -c dppy/label/dev -c conda-forge --override-channels
 
 # Building
 
+`dpctl` can be built with either of two SYCL implementations:
+
+| | Intel(R) oneAPI DPC++ | AdaptiveCpp |
+|---|---|---|
+| Operating systems | Linux, Windows | Linux |
+| Compiler | DPC++ 2026.0 or later | AdaptiveCpp 25.10 and the `clang` it was built with |
+| Devices | Level Zero, OpenCL; CUDA with an [open-source DPC++](https://intelpython.github.io/dpctl/latest/contributor_guides/building.html#building-using-custom-dpc) nightly, HIP with a source build | OpenMP host device, plus the backends AdaptiveCpp was built with; Level Zero needs [AdaptiveCpp built from source](https://intelpython.github.io/dpctl/latest/contributor_guides/building.html#adaptivecpp-with-level-zero) |
+| Build command | `python scripts/build_locally.py` | `python scripts/build_locally.py --sycl-provider=AdaptiveCpp` |
+
+An AdaptiveCpp build lacks some DPC++-only features, such as kernel bundles
+(`dpctl.compiler`) and peer access between devices. See [Building Using AdaptiveCpp](https://intelpython.github.io/dpctl/latest/contributor_guides/building.html#building-using-adaptivecpp)
+for the full list.
+
 Refer to our [Documentation](https://intelpython.github.io/dpctl) for more information on
 setting up a development environment and building `dpctl` from the source.
 

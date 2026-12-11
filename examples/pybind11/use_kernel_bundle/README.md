@@ -21,6 +21,8 @@ python -m pytest tests
 python example.py
 ```
 
+Intel DPC++ is required, as AdaptiveCpp has no kernel bundles.
+
 # Sample output
 
 ```
