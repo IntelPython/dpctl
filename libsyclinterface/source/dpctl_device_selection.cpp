@@ -211,8 +211,7 @@ dpctl_filter_selector::dpctl_filter_selector(const std::string &fs)
             }
             int idx = 0;
             for (const auto &d : devices) {
-                if (sycl::default_selector_v(d) < 0 ||
-                    !matches_backend_and_type(f.backend, f.device_type, d))
+                if (!matches_backend_and_type(f.backend, f.device_type, d))
                     continue;
                 if (idx++ == *device_num) {
                     f.device = d;
@@ -232,14 +231,10 @@ int dpctl_filter_selector::operator()(const sycl::device &d) const
         if (matches_backend_and_type(f.backend, f.device_type, d) &&
             (!f.device || *f.device == d))
         {
-#ifndef __ADAPTIVECPP__
-            return sycl::default_selector_v(d);
-#else
-            // scores of matched devices are shifted to be strictly positive,
-            // since AdaptiveCpp scores the OpenMP host device 0
+            // matched devices are never rejected, but those rejected by the
+            // default selector rank below the others
             auto score = sycl::default_selector_v(d);
-            return (score < 0) ? REJECT_DEVICE : score + 1;
-#endif
+            return (score < 0) ? 0 : score + 1;
         }
     }
     return REJECT_DEVICE;
