@@ -366,3 +366,20 @@ def test_copy_with_ml_dtypes():
         n = src.nbytes // np.dtype(dtype).itemsize
         q.copy(dst, src, n, dtype=dtype)
         assert np.array_equal(dst, src)
+
+
+def test_copy_count_overflow():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default constructor for SyclQueue failed")
+    src = np.zeros(16, dtype=np.uint8)
+    dst = np.zeros_like(src)
+
+    # 2**61 + 1 elements of 8 bytes would wrap around to 8 bytes
+    with pytest.raises(ValueError):
+        q.copy(dst, src, 2**61 + 1, dtype="f8")
+    with pytest.raises(ValueError):
+        q.copy_async(dst, src, 2**61 + 1, dtype="f8")
+    with pytest.raises(ValueError):
+        q.copy(dst, src, 3, dtype="f8")

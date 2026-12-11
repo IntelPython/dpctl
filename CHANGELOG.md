@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Removed support for Python 3.10 [gh-2424](https://github.com/IntelPython/dpctl/pull/2424)
 
 ### Fixed
+* `dpctl.SyclQueue.memcpy`, `dpctl.SyclQueue.copy` and their `_async` variants raise `ValueError` when the copy exceeds the size of the source or the destination, or its byte count overflows, instead of accessing memory out of bounds, and no longer keep the source buffer exported when the destination is rejected [gh-2460](https://github.com/IntelPython/dpctl/pull/2460)
 * `dpctl.SyclQueue.submit_async` and `dpctl.SyclQueue.submit` no longer reject kernels compiled from SYCL source that take a `sycl::local_accessor`: a `dpctl.LocalAccessor` is counted as up to 4 kernel arguments, and the arguments of kernels whose number of arguments can not be queried are not checked [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `DPCTLKernel_GetNumArgs` returns -1 instead of aborting the process when the number of arguments can not be queried, and `dpctl.compiler.SyclKernel.get_num_args` raises `RuntimeError` [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `dpctl.select_device_with_aspects` no longer raises `SyclDeviceCreationError` when every device with the required aspects has a selector score of zero [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
