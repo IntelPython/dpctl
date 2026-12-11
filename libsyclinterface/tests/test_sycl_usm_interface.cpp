@@ -329,3 +329,27 @@ TEST_F(TestDPCTLSyclUSMNullArgs, ChkPointerQueries)
         D2Ref = DPCTLUSM_GetPointerDevice(Null_MRef, Null_CRef));
     ASSERT_TRUE(D2Ref == nullptr);
 }
+
+TEST_F(TestDPCTLSyclUSMInterface, PointerQueriesNonUSMPointer)
+{
+    DPCTLSyclDeviceSelectorRef DSRef = DPCTLDefaultSelector_Create();
+    DPCTLSyclDeviceRef DRef = DPCTLDevice_CreateFromSelector(DSRef);
+    DPCTLDeviceSelector_Delete(DSRef);
+    ASSERT_TRUE(bool(DRef));
+    DPCTLSyclContextRef CRef = DPCTLContext_Create(DRef, nullptr, 0);
+    DPCTLDevice_Delete(DRef);
+    ASSERT_TRUE(bool(CRef));
+
+    int host_value = 0;
+    auto MRef = reinterpret_cast<DPCTLSyclUSMRef>(&host_value);
+
+    DPCTLSyclUSMType t = DPCTLSyclUSMType::DPCTL_USM_SHARED;
+    EXPECT_NO_FATAL_FAILURE(t = DPCTLUSM_GetPointerType(MRef, CRef));
+    EXPECT_TRUE(t == DPCTLSyclUSMType::DPCTL_USM_UNKNOWN);
+
+    DPCTLSyclDeviceRef D2Ref = nullptr;
+    EXPECT_NO_FATAL_FAILURE(D2Ref = DPCTLUSM_GetPointerDevice(MRef, CRef));
+    EXPECT_TRUE(D2Ref == nullptr);
+
+    DPCTLContext_Delete(CRef);
+}
