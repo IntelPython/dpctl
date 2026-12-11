@@ -755,7 +755,8 @@ any order, but a filter must contain at least one component.</p>
 any other given requirements, starting from 0 to marking the
 “first device that matches the requirements”.</p>
 <p>If several devices match, the one with the highest default selector
-score is selected.</p>
+score is selected. Devices rejected by the default selector are numbered
+and can be selected, but rank below other matching devices.</p>
 <p>Attempting to use a non-conforming string in places where filter selector
 string is expected will raise an exception.</p>
 <p>Supported values for <code class="docutils literal notranslate"><span class="pre">Backend</span></code> are:</p>
