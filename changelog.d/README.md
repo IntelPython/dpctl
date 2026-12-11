@@ -26,8 +26,10 @@ A breaking change also gets an entry of its usual type, e.g. `2335.breaking.md`
 next to `2335.added.md`.
 
 For several entries of one type, number them: `2359.added.1.md`,
-`2359.added.2.md`. Fragments of different PRs with the same text become one
-entry listing both PRs.
+`2359.added.2.md`. The number only keeps the names unique: towncrier sorts the
+entries of a type by their text, so reorder them by hand at release if needed.
+Fragments of different PRs with the same text become one entry listing both
+PRs.
 
 Install the pinned towncrier and create a fragment:
 
