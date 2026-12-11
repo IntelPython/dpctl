@@ -173,7 +173,8 @@ DPCTLUSM_GetPointerType(__dpctl_keep const DPCTLSyclUSMRef MRef,
  * @param  MRef    USM pointer
  * @param  CRef    Sycl context reference associated with the pointer
  *
- * @return A DPCTLSyclDeviceRef pointer to the sycl device.
+ * @return A DPCTLSyclDeviceRef pointer to the sycl device, or ``nullptr``
+ * if ``MRef`` is not a USM allocation in the context.
  * @ingroup USMInterface
  */
 DPCTL_API

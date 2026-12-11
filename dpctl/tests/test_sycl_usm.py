@@ -182,6 +182,8 @@ def test_zero_copy():
     mobj_data = mobj.__sycl_usm_array_interface__["data"]
     mobj2_data = mobj2.__sycl_usm_array_interface__["data"]
     assert mobj_data == mobj2_data
+    # the second entry is a read-only flag
+    assert mobj_data[1] is False
 
 
 def test_pickling(memory_ctor):
@@ -556,6 +558,58 @@ def test_suai_invalid_suai():
     v = View(buf, shape=(n_bytes,), strides=Ellipsis, offset=0)
     with pytest.raises(ValueError):
         MemoryUSMShared(v)
+
+
+def test_suai_invalid_suai_extent():
+    _skip_if_usm_types_not_reported()
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+    try:
+        buf = MemoryUSMShared(64, queue=q)
+    except Exception:
+        pytest.skip("USM-shared allocation failed")
+
+    def no_typestr(suai_iface):
+        del suai_iface["typestr"]
+        return suai_iface
+
+    v = View(buf, shape=(64,), strides=None, offset=0, transf_fn=no_typestr)
+    with pytest.raises(ValueError):
+        MemoryUSMShared(v)
+
+    # extents that overflow Py_ssize_t
+    for shape, strides, offset in [
+        ((2, 2), (2**62, 2**62), 0),
+        ((2**32, 2**32), None, 0),
+        ((1,), None, -(2**62)),
+    ]:
+        v = View(buf, shape=shape, strides=strides, offset=offset)
+        with pytest.raises(ValueError):
+            MemoryUSMShared(v)
+
+
+def test_suai_pointer_not_in_context():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+    host_buf = np.zeros(8, dtype="u1")
+
+    class Duck:
+        def __init__(self, syclobj):
+            self.__sycl_usm_array_interface__ = {
+                "data": (host_buf.ctypes.data, True),
+                "shape": (8,),
+                "typestr": "|u1",
+                "version": 1,
+                "syclobj": syclobj,
+            }
+
+    for syclobj in (q, q.sycl_context):
+        with pytest.raises(ValueError):
+            as_usm_memory(Duck(syclobj))
 
 
 def check_view(v):
