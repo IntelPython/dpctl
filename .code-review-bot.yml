@@ -1,0 +1,168 @@
+# .code-review-bot.yml for IntelPython/dpctl
+# REVIEW.md at the root holds the repository-wide rules; each entry below applies only to the files its glob names.
+
+reviews:
+  enabled: true
+  automatic: true
+  drafts: false                 # the PR template asks for drafts while work is in progress
+  base_branches:
+    - '^master$'
+    - '^maintenance/'           # release branches: maintenance/0.23.x etc.
+  profile: chill
+
+scope:
+  exclude:
+    - '*.spv'                   # binary SPIR-V test inputs
+
+guidance:
+  path_instructions:
+    - path: 'libsyclinterface/*source/*'
+      instructions: >-
+        In libsyclinterface/source and libsyclinterface/helper/source: a native handle obtained with get_native (for
+        example a cl_device_id) is retained and must be released, as cl_ref_guard does. A converter from a
+        SYCL enum to a DPCTL enum maps a value it does not know to that enum's *_UNKNOWN or *_INDETERMINATE member, as
+        dpctl_utils_helper.cpp does. When a PR changes what a DPCTL* function returns, check the gtests in
+        libsyclinterface/tests that assert the old result (test_sycl_device_manager.cpp kept filtering by mRanker
+        after DPCTLDeviceMgr_GetNumDevices stopped filtering).
+    - path: 'libsyclinterface/include/*'
+      instructions: >-
+        In the libsyclinterface headers: Doxygen @param and comment text must match the code: a byte count is not an element
+        count (memset's Count), and a comment describing behaviour the PR changes is updated with it
+        (dpctl_filter_selector in dpctl_device_selection.hpp).
+    - path: 'libsyclinterface/tests/*.cpp'
+      instructions: >-
+        In the libsyclinterface gtests: every new DPCTL* function gets a gtest for its normal result and one passing a
+        NULL ref or pointer (the Chk... tests).
+        Use ASSERT_* rather than EXPECT_* on a returned pointer before the test dereferences it. Do not
+        assert that an unsigned value is >= 0; it is always true.
+    - path: 'dpctl/_backend.pxd'
+      instructions: >-
+        In dpctl/_backend.pxd: each extern declaration repeats the parameter and return types of the C header in
+        libsyclinterface/include, argument by argument, exactly.
+    - path: 'dpctl/*.pyx'
+      instructions: >-
+        In the dpctl .pyx modules (_sycl_*.pyx, compiler/_compiler.pyx, memory/_memory.pyx): the exception a method
+        raises matches its docstring Raises: section, and a new method that can raise has one.
+        __eq__ returns NotImplemented for a foreign type and the class keeps __hash__. __reduce__ restores the
+        same device, context or queue, or raises pickle.PicklingError at dump time rather than writing a pickle that
+        cannot be loaded. A class holding a C ref has a __cinit__ that sets it, so Cls.__new__(Cls) cannot
+        give an object with a NULL ref (SyclKernelId).
+    - path: 'dpctl/apis/include/*'
+      instructions: >-
+        In dpctl/apis/include: dpctl4pybind11.hpp is compiled into dpnp and other extensions, so a change to an inline
+        function, type caster or struct there reaches them only when they rebuild, and an extension built against the
+        new header but run with an older dpctl fails at its first call; the CHANGELOG entry says so. Type
+        casters raise ValueError for an object with a NULL ref instead of using it.
+    - path: 'dpctl/_*.hpp'
+      instructions: >-
+        In dpctl/_deferred_releases.hpp, _deferred_release_watcher.hpp and _async_dec_ref.hpp: the background release
+        thread's loop, including lock and wait calls, sits in a try with catch (...), since anything escaping the
+        thread function calls std::terminate. Do not define a free inline function that dpctl4pybind11.hpp
+        also defines: a file including both does not compile (interpreter_is_live).
+    - path: 'dpctl/utils/*order*'
+      instructions: >-
+        In the order manager (dpctl/utils/_order_manager.py, utils/src/*order_keeper*): state is per thread and queues
+        are held by weak reference. A change must keep wait(), clear() and submitted_events covering events added from
+        another queue, on in-order queues too. Arguments such as add_event's events are type-checked
+        when the method is called, not at the next submission (add_event(None)).
+    - path: 'dpctl/tests/*.py'
+      instructions: >-
+        In dpctl/tests: a pytest marker must be registered before use, since pytest runs with --strict-markers
+        (pyproject.toml). Use q.keep_args_alive, not the deprecated
+        _submit_keep_args_alive. A test that imports an optional package is skipped unless that package is
+        in the recipe test requirements, pyproject.toml and the CI test environments (ml_dtypes).
+    - path: 'CHANGELOG.md'
+      instructions: >-
+        In CHANGELOG.md: new entries go under ## [dev], not under a released version, in the Keep a
+        Changelog sections, each ending with its [gh-NNNN](https://github.com/IntelPython/dpctl/pull/NNNN) link and with
+        no blank line inside a list. Names are fully qualified (dpctl.SyclQueue.keep_args_alive).
+        One change is described once, not in the NOTE and again under Added; two changes get two entries. A changed result of an existing C-API function also goes in the breaking-change NOTE.
+    - path: 'docs/*'
+      instructions: >-
+        In docs/: a renamed or removed API is also updated in README.md and docs/_legacy. Flag
+        links to the removed dpctl.program and dpctl.tensor modules, an .rst heading whose underline length
+        differs from the heading, and py:module or currentmodule names that differ from the module documented. versionadded names the release in development, the [dev] one in CHANGELOG.md.
+        docs/requirements.txt keeps the [build-system].requires minimums of pyproject.toml, since the docs build runs
+        with --no-build-isolation.
+    - path: '.github/*'
+      instructions: >-
+        In .github: GH_TOKEN and other secrets go in the env of the steps that need them, not the job, so steps that
+        build or test PR code do not get them. A cache is keyed on what it holds, e.g.
+        hashFiles('.github/sycl-build-deps.env'). A sycl-build-deps.env bump that passes CI may still break:
+        two were reverted, one because the run restored the old runtime from cache. Check the run
+        installed the new runtime and that the driver tag is not listed in SKIP_DRIVER_TAGS in bump-sycl-deps.yml.
+        Upload steps in intel-ci.yml take each wheel's version from its file name and fail when there is nothing to
+        upload.
+    - path: 'ci/*'
+      instructions: >-
+        In ci/: these scripts build and test the conda packages and wheels and must fail loudly. A non-zero exit of
+        a probe or of python -m dpctl -f fails the run. When the cell's config lists compilers, a failed
+        compiler probe fails the run instead of deselecting test_c_headers and test_cython_api. A run with no
+        SYCL device, or no GPU under GH_CI_DEVICE=gpu, fails (ci/test.py:206-215). Python specs come from
+        conda_build_config.yaml through ci/matrix.py, and an undeclared version fails.
+    - path: 'conda-recipe/*'
+      instructions: >-
+        In conda-recipe/: meta.yaml pins stay equal to pyproject.toml: cython>=3.1.0, numpy bounds, cmake>=3.29.0.
+        Removing a package from host drops its run_exports, so its run entry needs its own bounds (numpy). Raising required_compiler_version also raises __SYCL_COMPILER_VERSION_REQUIRED in
+        libsyclinterface/include/syclinterface/Config/dpctl_config.h.in and the minimum in
+        docs/doc_sources/contributor_guides/building.rst, and the dpcpp_rt extra in pyproject.toml.
+        A new Python version goes in conda_build_config.yaml and the pyproject.toml classifiers.
+    - path: 'pyproject.toml'
+      instructions: >-
+        In pyproject.toml: the auditwheel and delvewheel repair commands exclude the SYCL runtime by pattern
+        (libsycl.so.*, sycl*.dll), because the wheels accept any newer 2026 runtime through [tool.gh-ci.pin-compatible];
+        a pinned soname there would vendor the runtime once it changes. The dpcpp_rt extra keeps lower bounds
+        equal to the recipe's required compiler.
+    - path: '**/CMakeLists.txt'
+      instructions: >-
+        In the CMakeLists.txt files: do not hide a variable a packager or toolchain file passes with -D. Set defaults
+        only under if(NOT DEFINED ...) (CMAKE_USER_MAKE_RULES_OVERRIDE_CXX) and never with FORCE on a user
+        cache variable (ACPP_TARGETS). Keep the option() lines for options the recipes and subdirectories use
+        (DPCTL_WITH_REDIST, DPCTL_OFFLOAD_COMPRESS).
+    - path: 'examples/*'
+      instructions: >-
+        In examples/: the examples are built and run in CI on Linux and Windows (intel-ci.yml examples-linux and
+        examples-windows). An except clause names the dpctl exception the call raises (dpctl.SyclSubDeviceCreationError). Do not report exception-safety gaps that only matter when a second allocation fails while handling a
+        first failure; report only defects reachable on the normal path.
+    - path: 'scripts/*build*'
+      instructions: >-
+        In scripts/build_locally.py and scripts/_build_helper.py: options passed to scikit-build-core through
+        CMAKE_ARGS are shlex-quoted and appended to any CMAKE_ARGS already set, since scikit-build-core splits it with
+        shlex and splits cmake.args on ';'. CMAKE_GENERATOR_PLATFORM and CMAKE_GENERATOR_TOOLSET are dropped
+        for generators other than Visual Studio (_build_helper.py:154-164).
+
+conversation:
+  ask: true
+  learnings: true
+
+approval:
+  # INACTIVE: bot approval is off for dpctl. The keys below are a conservative policy, ready if it is ever turned on;
+  # they have no effect while enabled is false.
+  enabled: false
+  classes: [docs]
+  max_changed_lines: 200
+  never_paths:
+    - '.github/*'
+    - 'ci/*'
+    - 'environments/*'
+    - 'scripts/*'
+    - 'conda-recipe/*'
+    - 'cmake/*'
+    - '**/CMakeLists.txt'
+    - 'pyproject.toml'
+    - 'requirements.txt'
+    - 'libsyclinterface/*'
+    - 'dpctl/apis/*'
+    - '*.pyx'
+    - '*.pxd'
+    - '*.pxi'
+    - '*.hpp'
+    - '*.cpp'
+    - '*.h'
+    - '*.c'
+    - 'CHANGELOG.md'
+  skip_authors:
+    - 'dependabot[bot]'
+    - 'github-actions[bot]'
+  outside_contributors: false
+  self_resolved_threads: false
