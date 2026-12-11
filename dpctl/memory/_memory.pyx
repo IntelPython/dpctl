@@ -1304,7 +1304,9 @@ def set_max_split_size(nbytes):
     smaller than the block. ``None`` removes the limit, which is the default.
 
     Blocks kept whole can be freed by :func:`empty_cache` while smaller
-    allocations are in use. The limit must be larger than 1 MiB.
+    allocations are in use. A limit of at most 20 MiB also stops requests
+    below 10 MiB from sharing 20 MiB allocations. The limit must be larger
+    than 1 MiB.
     """
     cdef size_t limit = SIZE_MAX
     if nbytes is not None:

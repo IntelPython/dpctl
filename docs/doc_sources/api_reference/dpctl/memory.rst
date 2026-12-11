@@ -75,8 +75,10 @@ memory pool that carves them out of larger USM allocations and caches them for r
 are freed, so that most allocations do not reach the SYCL runtime. There is a pool for each SYCL
 context, device and USM type, and one for host allocations per context.
 
-- Requests of up to 1 MiB are carved out of 2 MiB USM allocations, and larger requests come from
-  USM allocations rounded up to a multiple of 2 MiB. Sizes are rounded up to 512 bytes.
+- Requests of up to 1 MiB are carved out of 2 MiB USM allocations, and those below 10 MiB out of
+  20 MiB ones. Larger requests come from USM allocations rounded up to a multiple of 2 MiB, as do
+  those below 10 MiB if :func:`get_max_split_size` is at most 20 MiB. Sizes are rounded up to
+  512 bytes.
 - A request is served from the smallest cached block that fits. The block is split if at least
   512 bytes would be left of a block up to 1 MiB, or more than 1 MiB of a larger one. Cached
   blocks of at least :func:`get_max_split_size` are neither split nor used for smaller requests.
