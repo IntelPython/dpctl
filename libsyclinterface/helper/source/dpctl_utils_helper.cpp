@@ -646,21 +646,22 @@ DPCTL_SyclPeerAccessToDPCTLType(ext::oneapi::peer_access PeerAccess)
 
 int64_t DPCTL_GetRelativeDeviceId(const device &Device)
 {
-    auto relid = -1;
-    auto p = Device.get_platform();
-    auto be = p.get_backend();
+    auto be = Device.get_platform().get_backend();
     auto dt = Device.get_info<sycl::info::device::device_type>();
-    auto dev_vec = device::get_devices(dt);
+    // Numbered as in dpctl_filter_selector. Device types are compared rather
+    // than passed to get_devices, since backends may warn on device types
+    // they do not support (e.g., custom on Level Zero), and AdaptiveCpp
+    // returns no devices for custom
     int64_t id = 0;
-    for (const auto &d_i : dev_vec) {
-        if (Device == d_i) {
-            relid = id;
-            break;
-        }
-        if (d_i.get_platform().get_backend() == be)
-            ++id;
+    for (const auto &d_i : device::get_devices()) {
+        if (d_i.get_platform().get_backend() != be ||
+            d_i.get_info<sycl::info::device::device_type>() != dt)
+            continue;
+        if (Device == d_i)
+            return id;
+        ++id;
     }
-    return relid;
+    return -1;
 }
 
 std::string DPCTL_GetDeviceFilterString(const device &Device)

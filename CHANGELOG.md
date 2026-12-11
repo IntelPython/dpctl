@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added the `DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog` and `DPCTLKernelBundle_CreateFromSpirvWithBuildLog` C-API functions, which return the build log of a failed build [gh-2440](https://github.com/IntelPython/dpctl/pull/2440)
 
 ### Changed
+* `dpctl.get_devices`, `dpctl.get_num_devices` and filter selector strings include devices rejected by the default selector, as `sycl::device::get_devices` does [gh-2459](https://github.com/IntelPython/dpctl/pull/2459)
 * Object lifetime during offload is now managed by a list of releases deferred until the events that gate them have completed, rather than by a `host_task`. `dpctl` keeps one thread for looking over the list and running the releases that have come due, started by the first release deferred and again in the child of a `fork`, which takes the GIL to do so and lets a release call into the interpreter and free USM allocations [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
 * `import_dpctl()` now returns 0 on success and -1 with a Python exception set on failure, and `dpctl4pybind11.hpp` raises that exception rather than failing on the first C-API call [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
 * The event returned by `dpctl.SyclQueue.keep_args_alive`, `dpctl::utils::keep_args_alive` and `dpctl.SyclQueue._submit_keep_args_alive` is now for an empty kernel that gates the deferred release rather than for a `host_task` that performs it, so its completion means that the objects are no longer in use rather than that they have been released [gh-2359](https://github.com/IntelPython/dpctl/pull/2359)
@@ -60,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Removed support for Python 3.10 [gh-2424](https://github.com/IntelPython/dpctl/pull/2424)
 
 ### Fixed
+* `dpctl.SyclDevice.filter_string` no longer returns a string selecting another device, or no device, when the device is preceded by one of the same backend and device type that the default selector rejects [gh-2459](https://github.com/IntelPython/dpctl/pull/2459)
 * `dpctl.SyclQueue.submit_async` and `dpctl.SyclQueue.submit` no longer reject kernels compiled from SYCL source that take a `sycl::local_accessor`: a `dpctl.LocalAccessor` is counted as up to 4 kernel arguments, and the arguments of kernels whose number of arguments can not be queried are not checked [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `DPCTLKernel_GetNumArgs` returns -1 instead of aborting the process when the number of arguments can not be queried, and `dpctl.compiler.SyclKernel.get_num_args` raises `RuntimeError` [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `dpctl.select_device_with_aspects` no longer raises `SyclDeviceCreationError` when every device with the required aspects has a selector score of zero [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
