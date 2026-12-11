@@ -116,6 +116,9 @@ TEST_F(TestDPCTLSyclEventInterface, CheckCopy_Invalid)
 
 TEST_F(TestDPCTLSyclEventInterface, CheckEvent_GetBackend)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP() << "Backend of an event is not queryable in AdaptiveCpp";
+#endif
     DPCTLSyclBackendType BTy = DPCTLSyclBackendType::DPCTL_UNKNOWN_BACKEND;
     EXPECT_NO_FATAL_FAILURE(BTy = DPCTLEvent_GetBackend(ERef));
     EXPECT_TRUE([BTy] {
@@ -153,9 +156,13 @@ TEST_F(TestDPCTLSyclEventInterface, ChkGetCommandExecutionStatus)
 
 TEST_F(TestDPCTLSyclEventInterface, CheckGetProfiling)
 {
+    device D{default_selector_v};
+    if (!D.has(aspect::queue_profiling))
+        GTEST_SKIP() << "Skipping as the device does not support profiling.";
+
     property_list propList{property::queue::enable_profiling()};
 
-    queue Q(cpu_selector_v, propList);
+    queue Q(D, propList);
 
     auto eA = Q.submit(
         [&](handler &h) { h.parallel_for(1000, [=](id<1>) { /*...*/ }); });

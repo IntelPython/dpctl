@@ -77,7 +77,7 @@ jobs:
               "adaptivecpp=*=cpu_llvm19*" "clang=19.*" "clangxx=19.*" \
               "hip-runtime-amd=6.*" \
               intel-opencl-rt \
-              cmake cython cython-cmake ninja numpy pybind11 pytest scikit-build-core \
+              cmake cython cython-cmake gtest ninja numpy pybind11 pytest scikit-build-core \
               setuptools setuptools-scm
 
       - name: Report the environment
@@ -88,7 +88,8 @@ jobs:
 
       - name: Build dpctl
         run: |
-          python scripts/build_locally.py --sycl-provider=AdaptiveCpp
+          python scripts/build_locally.py --sycl-provider=AdaptiveCpp \
+              --cmake-opts="-DDPCTL_BUILD_CAPI_TESTS=ON"
 
       - name: List platforms
         run: |
@@ -106,6 +107,26 @@ jobs:
           ACPP_VISIBILITY_MASK: ocl
         run: |
           python -m pytest -q --capture=sys dpctl/tests
+
+      - name: Build C-API tests
+        run: |
+          cmake --build build/* --target dpctl_c_api_tests
+
+      - name: Run C-API tests on the OpenMP device
+        env:
+          ACPP_VISIBILITY_MASK: omp
+          DPCTL_VERBOSITY: warning
+        run: |
+          cd build/*/libsyclinterface/tests
+          ./dpctl_c_api_tests
+
+      - name: Run C-API tests on the OpenCL CPU device
+        env:
+          ACPP_VISIBILITY_MASK: ocl
+          DPCTL_VERBOSITY: warning
+        run: |
+          cd build/*/libsyclinterface/tests
+          ./dpctl_c_api_tests
 
       - name: Build examples of extensions
         env:

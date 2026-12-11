@@ -34,6 +34,7 @@
 #include <stddef.h>
 
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 
 using dpctl::syclinterface::dpctl_default_selector;
@@ -179,12 +180,14 @@ INSTANTIATE_TEST_SUITE_P(
 struct TestGetNumDevicesForBTy : public ::testing::TestWithParam<int>
 {
     int param;
-    sycl::backend sycl_bty;
+    // empty for DPCTL_ALL_BACKENDS
+    std::optional<sycl::backend> sycl_bty;
     TestGetNumDevicesForBTy()
     {
         param = GetParam();
-        sycl_bty =
-            DPCTL_DPCTLBackendTypeToSyclBackend(DPCTLSyclBackendType(param));
+        if (param != DPCTLSyclBackendType::DPCTL_ALL_BACKENDS)
+            sycl_bty = DPCTL_DPCTLBackendTypeToSyclBackend(
+                DPCTLSyclBackendType(param));
     }
 };
 
@@ -194,7 +197,7 @@ TEST_P(TestGetNumDevicesForBTy, ChkGetNumDevices)
     size_t nDevices = 0;
     dpctl_default_selector mRanker;
     for (const auto &P : platforms) {
-        if ((P.get_backend() == sycl_bty) || (sycl_bty == sycl::backend::all)) {
+        if (!sycl_bty || (P.get_backend() == *sycl_bty)) {
             auto devices = P.get_devices();
             for (const sycl::device &d : devices) {
                 if (mRanker(d) < 0)
@@ -206,14 +209,20 @@ TEST_P(TestGetNumDevicesForBTy, ChkGetNumDevices)
     EXPECT_TRUE(nDevices == DPCTLDeviceMgr_GetNumDevices(param));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    GetDevices,
-    TestGetNumDevicesForBTy,
-    ::testing::Values(DPCTLSyclBackendType::DPCTL_CUDA,
-                      DPCTLSyclBackendType::DPCTL_HIP,
-                      DPCTLSyclBackendType::DPCTL_ALL_BACKENDS,
-                      DPCTLSyclBackendType::DPCTL_LEVEL_ZERO,
-                      DPCTLSyclBackendType::DPCTL_OPENCL));
+static const int backend_types[] = {
+    DPCTLSyclBackendType::DPCTL_CUDA,
+    DPCTLSyclBackendType::DPCTL_HIP,
+    DPCTLSyclBackendType::DPCTL_ALL_BACKENDS,
+    DPCTLSyclBackendType::DPCTL_LEVEL_ZERO,
+    DPCTLSyclBackendType::DPCTL_OPENCL,
+#ifdef __ADAPTIVECPP__
+    DPCTLSyclBackendType::DPCTL_OPENMP,
+#endif
+};
+
+INSTANTIATE_TEST_SUITE_P(GetDevices,
+                         TestGetNumDevicesForBTy,
+                         ::testing::ValuesIn(backend_types));
 
 struct TestDPCTLDeviceVector : public ::testing::Test
 {

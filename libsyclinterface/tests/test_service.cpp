@@ -35,6 +35,9 @@
 
 TEST(TestServicesFns, ChkDPCPPVersion)
 {
+#ifdef __ADAPTIVECPP__
+    GTEST_SKIP() << "AdaptiveCpp builds do not record a DPC++ version";
+#endif
     auto c_ver = DPCTLService_GetDPCPPVersion();
     std::string ver = std::string(c_ver);
     DPCTLCString_Delete(c_ver);

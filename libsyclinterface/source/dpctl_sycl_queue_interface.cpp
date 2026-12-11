@@ -700,6 +700,11 @@ DPCTLQueue_Memcpy(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         sycl::event ev;
         try {
             ev = Q->memcpy(Dest, Src, Count);
@@ -727,6 +732,11 @@ DPCTLQueue_MemcpyWithEvents(__dpctl_keep const DPCTLSyclQueueRef QRef,
     event ev;
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         try {
             ev = Q->submit([&](handler &cgh) {
                 if (DepEvents)
@@ -760,6 +770,11 @@ DPCTLQueue_CopyData(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         sycl::event ev;
         try {
             // Copy uint8_t elements (1 byte each), so Count is a byte count.
@@ -788,6 +803,11 @@ DPCTLQueue_CopyDataWithEvents(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         try {
             std::vector<event> dep_events;
             if (DepEvents) {
