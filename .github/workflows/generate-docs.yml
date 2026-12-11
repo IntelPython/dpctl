@@ -55,18 +55,16 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
-      - name: Install sphinx dependencies
-        if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
-        shell: bash -l {0}
-        run: |
-          pip install numpy cython scikit-build-core setuptools-scm cython-cmake cmake ninja sphinx"<7.2" pydot graphviz furo \
-                      sphinxcontrib-programoutput sphinxcontrib-googleanalytics sphinx-design \
-                      sphinxcontrib-jsmath sphinx-copybutton sphinxcontrib-spelling
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Install sphinx dependencies
+        if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
+        shell: bash -l {0}
+        run: |
+          pip install -r docs/requirements.txt
       - name: Build dpctl+docs
         if: ${{ !github.event.pull_request || github.event.action != 'closed' }}
         shell: bash -l {0}
@@ -77,7 +75,7 @@ jobs:
           tar xf doxyrest-2.1.2-linux-amd64.tar.xz
           python scripts/gen_docs.py --doxyrest-root="$(pwd)/doxyrest-2.1.2-linux-amd64" --verbose --multiversion --clean || exit 1
           python -c "import dpctl; print(dpctl.__version__)" || exit 1
-          mv build/docs/docs/docs ~/docs
+          mv build/docs/docs/docs ~/docs || exit 1
           git clean -dfx
           git reset --hard
       - name: Publish docs

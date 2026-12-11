@@ -17,6 +17,13 @@ The following tools are needed in order to build the documentation for dpctl:
 - `Doxyrest` [optional]
 - `Lua` [optional]
 
+The Python packages needed to build dpctl and its documentation are listed in
+`docs/requirements.txt`:
+
+```bash
+pip install -r docs/requirements.txt
+```
+
 `Doxyrest` and `Lua` are needed to generate `rst` files from the `Doxygen`
 output and add them to a consolidate `Sphinx` generated site. It is preferred
 that the latest `Doxyrest` binary is installed from
