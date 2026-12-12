@@ -595,6 +595,8 @@ def test_suai_pointer_not_in_context():
         q = dpctl.SyclQueue()
     except dpctl.SyclQueueCreationError:
         pytest.skip("Could not create default queue")
+    if q.backend == dpctl.backend_type.openmp:
+        pytest.skip("OpenMP backend reports any pointer as host USM")
     host_buf = np.zeros(8, dtype="u1")
 
     class Duck:

@@ -336,6 +336,10 @@ TEST_F(TestDPCTLSyclUSMInterface, PointerQueriesNonUSMPointer)
     DPCTLSyclDeviceRef DRef = DPCTLDevice_CreateFromSelector(DSRef);
     DPCTLDeviceSelector_Delete(DSRef);
     ASSERT_TRUE(bool(DRef));
+    if (DPCTLDevice_GetBackend(DRef) == DPCTL_OPENMP) {
+        DPCTLDevice_Delete(DRef);
+        GTEST_SKIP() << "OpenMP backend reports any pointer as host USM";
+    }
     DPCTLSyclContextRef CRef = DPCTLContext_Create(DRef, nullptr, 0);
     DPCTLDevice_Delete(DRef);
     ASSERT_TRUE(bool(CRef));
