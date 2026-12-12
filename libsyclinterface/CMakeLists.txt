@@ -22,6 +22,12 @@ elseif(DPCTL_SYCL_PROVIDER STREQUAL "AdaptiveCpp")
     if(NOT DEFINED AdaptiveCpp_FOUND OR NOT AdaptiveCpp_FOUND)
        find_package(AdaptiveCpp CONFIG REQUIRED)
     endif()
+    # the package version file only accepts requests of the same major version
+    if(AdaptiveCpp_VERSION VERSION_LESS 23.10)
+        message(FATAL_ERROR
+            "AdaptiveCpp ${AdaptiveCpp_VERSION} found, 23.10 or later is required"
+        )
+    endif()
 endif()
 
 # Option to turn on support for creating Level Zero interoperability kernel
