@@ -194,3 +194,14 @@ def test_get_composite_devices():
             assert devices[i].has_aspect_is_composite
     else:
         pytest.skip()
+
+
+def test_get_devices_matches_platforms():
+    # devices rejected by the default selector are included, as in
+    # sycl::device::get_devices
+    devices = dpctl.get_devices()
+    platform_devices = [
+        d for p in dpctl.get_platforms() for d in p.get_devices()
+    ]
+    assert list(devices) == platform_devices
+    assert dpctl.get_num_devices() == len(platform_devices)

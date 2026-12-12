@@ -80,8 +80,8 @@ public:
  * ``backend:device_type:device_num`` with every component optional and in
  * any order, but at least one given. ``device_num`` counts devices from
  * ``sycl::device::get_devices()`` that match the filter's backend and device
- * type and that ``sycl::default_selector_v`` does not reject. Matching devices
- * are scored by ``sycl::default_selector_v``.
+ * type. Matching devices are scored by ``sycl::default_selector_v``. Devices
+ * it rejects are only selected by ``device_num``, and rank below the others.
  *
  * Throws ``std::invalid_argument`` if the string is malformed.
  */
