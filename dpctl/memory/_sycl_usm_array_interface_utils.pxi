@@ -37,9 +37,13 @@ cdef DPCTLSyclQueueRef _queue_ref_copy_from_USMRef_and_SyclContext(
 ):
     """ Obtain device from pointer and sycl context, use
         context and device to create a queue from which this memory
-        can be accessible.
+        can be accessible, or return NULL if the pointer is not bound to the
+        context.
     """
-    cdef SyclDevice dev = _Memory.get_pointer_device(ptr, ctx)
+    cdef SyclDevice dev
+    if not _valid_usm_ptr_and_context(ptr, ctx):
+        return NULL
+    dev = _Memory.get_pointer_device(ptr, ctx)
     cdef DPCTLSyclContextRef CRef = ctx.get_context_ref()
     cdef DPCTLSyclDeviceRef DRef = dev.get_device_ref()
     return DPCTLQueue_Create(CRef, DRef, NULL, 0)
@@ -92,15 +96,15 @@ cdef object _pointers_from_shape_and_stride(
 
     Returns: tuple(min_disp, nbytes)
     """
-    cdef Py_ssize_t nelems = 1
-    cdef Py_ssize_t min_disp = 0
-    cdef Py_ssize_t max_disp = 0
+    # Python integers, so that extreme shapes and strides cannot overflow
+    cdef object nelems = 1
+    cdef object min_disp = ary_offset
+    cdef object max_disp = ary_offset
+    cdef object sh_i
+    cdef object str_i
     cdef int i
-    cdef Py_ssize_t sh_i = 0
-    cdef Py_ssize_t str_i = 0
     if (nd > 0):
         if (ary_strides is None):
-            nelems = 1
             for si in ary_shape:
                 sh_i = int(si)
                 if (sh_i < 0):
@@ -108,8 +112,6 @@ cdef object _pointers_from_shape_and_stride(
                 nelems = nelems * sh_i
             return (ary_offset, max(nelems, 1) * itemsize)
         else:
-            min_disp = ary_offset
-            max_disp = ary_offset
             for i in range(nd):
                 str_i = int(ary_strides[i])
                 sh_i = int(ary_shape[i])
@@ -172,7 +174,7 @@ cdef class _USMBufferData:
                              " 'data' field is required, and must be a tuple"
                              " (usm_pointer, is_writable_boolean).")
         arr_data_ptr = <size_t>ary_data_tuple[0]
-        writable = 1 if ary_data_tuple[1] else 0
+        writable = 0 if ary_data_tuple[1] else 1
         # Check that memory and syclobj are consistent:
         # (USM pointer is bound to this sycl context)
         memRef = <DPCTLSyclUSMRef>arr_data_ptr
@@ -183,27 +185,33 @@ cdef class _USMBufferData:
                              f" field, the pointer {hex(arr_data_ptr)} is not "
                              "bound to SyclContext derived from "
                              f"dict('syclobj': {ary_syclobj}).")
+        q = SyclQueue._create(QRef)
         # shape must be present
         if ary_shape is None or not (
                 isinstance(ary_shape, collections.abc.Sized) and
                 isinstance(ary_shape, collections.abc.Iterable)):
-            DPCTLQueue_Delete(QRef)
             raise ValueError("Shape entry is a required element of "
                              "`__sycl_usm_array_interface__` dictionary")
         nd = len(ary_shape)
+        if ary_typestr is None:
+            raise ValueError("Typestr entry is a required element of "
+                             "`__sycl_usm_array_interface__` dictionary")
         try:
             dt = np.dtype(ary_typestr)
-            if (dt.hasobject or not (np.issubdtype(dt.type, np.number) or
-                                     dt.type is np.bool_)):
-                DPCTLQueue_Delete(QRef)
-                raise TypeError("Only integer types, floating and complex "
-                                "floating types are supported.")
-            itemsize = <Py_ssize_t> (dt.itemsize)
         except TypeError as e:
             raise ValueError(
                 "__sycl_usm_array_interface__ is malformed:"
                 f" dict('typestr': {ary_typestr}) is unexpected."
             ) from e
+        if (dt.hasobject or not (np.issubdtype(dt.type, np.number) or
+                                 dt.type is np.bool_)):
+            raise ValueError(
+                "__sycl_usm_array_interface__ is malformed:"
+                f" dict('typestr': {ary_typestr}) is unexpected."
+                " Only boolean, integer, floating and complex floating"
+                " types are supported."
+            )
+        itemsize = <Py_ssize_t> (dt.itemsize)
 
         if (ary_strides is None or (
                 isinstance(ary_strides, collections.abc.Sized) and
@@ -212,18 +220,23 @@ cdef class _USMBufferData:
             min_disp, nbytes = _pointers_from_shape_and_stride(
                 nd, ary_shape, itemsize, ary_offset, ary_strides)
         else:
-            DPCTLQueue_Delete(QRef)
             raise ValueError("__sycl_usm_array_interface__ is malformed: "
                              "'strides' must be a tuple or "
                              "list of the same length as shape")
 
+        start_ptr = arr_data_ptr + min_disp * itemsize
+        if not (0 <= start_ptr and start_ptr + nbytes <= SIZE_MAX and
+                nbytes <= PY_SSIZE_T_MAX):
+            raise ValueError("__sycl_usm_array_interface__ is malformed: "
+                             "the array extent does not fit in the address "
+                             "space")
+
         buf = _USMBufferData.__new__(_USMBufferData)
-        buf.p = <DPCTLSyclUSMRef>(
-            arr_data_ptr + (<Py_ssize_t>min_disp) * itemsize)
+        buf.p = <DPCTLSyclUSMRef>(<size_t>start_ptr)
         buf.writable = writable
         buf.itemsize = itemsize
         buf.nbytes = <Py_ssize_t> nbytes
 
-        buf.queue = SyclQueue._create(QRef)
+        buf.queue = q
 
         return buf

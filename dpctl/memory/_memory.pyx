@@ -29,6 +29,8 @@ import dpctl
 
 from cpython cimport Py_buffer, pycapsule
 from cpython.bytes cimport PyBytes_AS_STRING, PyBytes_FromStringAndSize
+from cpython.pyport cimport PY_SSIZE_T_MAX
+from libc.stdint cimport SIZE_MAX
 
 from dpctl._backend cimport (  # noqa: E211
     DPCTLaligned_alloc_device,
@@ -36,7 +38,6 @@ from dpctl._backend cimport (  # noqa: E211
     DPCTLaligned_alloc_shared,
     DPCTLContext_AreEq,
     DPCTLContext_Delete,
-    DPCTLDevice_Copy,
     DPCTLEvent_Delete,
     DPCTLEvent_Wait,
     DPCTLIPCMem_Available,
@@ -49,7 +50,6 @@ from dpctl._backend cimport (  # noqa: E211
     DPCTLmalloc_shared,
     DPCTLQueue_Copy,
     DPCTLQueue_Create,
-    DPCTLQueue_Delete,
     DPCTLQueue_GetContext,
     DPCTLQueue_Memcpy,
     DPCTLQueue_MemcpyWithEvents,
@@ -410,9 +410,8 @@ cdef class _Memory:
 
             * ``"data"`` (tuple[int, bool])
                 unified address space pointer presented as Python integer
-                and a Boolean value of 'writable' flag. If ``False`` the
-                allocation is read-only. The return flag is always set to
-                writable.
+                and a Boolean read-only flag. Always ``False``, as the
+                allocation is writable.
             * ``"shape"`` (tuple[int])
                 Extent of array in bytes. Shape is always 1-tuple for
                 this object.
@@ -429,8 +428,7 @@ cdef class _Memory:
 
         """
         cdef dict iface = {
-            "data": (<size_t>(<void *>self._memory_ptr),
-                     True),  # bool(self.writable)),
+            "data": (<size_t>(<void *>self._memory_ptr), False),
             "shape": (self.nbytes,),
             "strides": None,
             "typestr": "|u1",
@@ -653,10 +651,11 @@ cdef class _Memory:
         cdef DPCTLSyclDeviceRef dref = DPCTLUSM_GetPointerDevice(
             p, ctx.get_context_ref()
         )
-        cdef DPCTLSyclDeviceRef dref_copy = DPCTLDevice_Copy(dref)
-        if (dref_copy is NULL):
-            raise RuntimeError("Could not create a copy of sycl device")
-        return SyclDevice._create(dref_copy)  # deletes the argument
+        if (dref is NULL):
+            raise ValueError(
+                "Could not determine the device of the USM pointer"
+            )
+        return SyclDevice._create(dref)  # deletes dref
 
     @staticmethod
     cdef bytes get_pointer_type(DPCTLSyclUSMRef p, SyclContext ctx):

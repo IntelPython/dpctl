@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Removed support for Python 3.10 [gh-2424](https://github.com/IntelPython/dpctl/pull/2424)
 
 ### Fixed
+* Parsing `__sycl_usm_array_interface__` raises `ValueError` when `typestr` is missing, rather than assuming `float64`, and when the extent of the array overflows, rather than computing a wrong pointer or size. The `__sycl_usm_array_interface__` of `dpctl.memory` objects no longer reports them as read-only [gh-2461](https://github.com/IntelPython/dpctl/pull/2461)
+* `DPCTLUSM_GetPointerDevice` returns `nullptr` instead of aborting the process for a pointer that is not a USM allocation in the context, and `__sycl_usm_array_interface__` with such a pointer and a `dpctl.SyclContext` as `syclobj` raises `ValueError` [gh-2461](https://github.com/IntelPython/dpctl/pull/2461)
 * `dpctl.SyclQueue.submit_async` and `dpctl.SyclQueue.submit` no longer reject kernels compiled from SYCL source that take a `sycl::local_accessor`: a `dpctl.LocalAccessor` is counted as up to 4 kernel arguments, and the arguments of kernels whose number of arguments can not be queried are not checked [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `DPCTLKernel_GetNumArgs` returns -1 instead of aborting the process when the number of arguments can not be queried, and `dpctl.compiler.SyclKernel.get_num_args` raises `RuntimeError` [gh-2425](https://github.com/IntelPython/dpctl/pull/2425)
 * `dpctl.select_device_with_aspects` no longer raises `SyclDeviceCreationError` when every device with the required aspects has a selector score of zero [gh-2384](https://github.com/IntelPython/dpctl/pull/2384)
