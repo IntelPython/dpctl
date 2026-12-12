@@ -26,8 +26,9 @@ any other given requirements, starting from 0 to marking the
 "first device that matches the requirements".
 
 If several devices match, the one with the highest default selector
-score is selected. Devices rejected by the default selector are numbered
-and can be selected, but rank below other matching devices.
+score is selected. Devices rejected by the default selector are numbered,
+but are only selected by a filter that gives their device number, and rank
+below other matching devices.
 
 Attempting to use a non-conforming string in places where filter selector
 string is expected will raise an exception.

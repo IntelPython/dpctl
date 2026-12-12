@@ -24,7 +24,6 @@
 ///
 //===----------------------------------------------------------------------===//
 
-#include "dpctl_device_selection.hpp"
 #include "dpctl_sycl_device_interface.h"
 #include "dpctl_sycl_device_manager.h"
 #include "dpctl_sycl_device_selector_interface.h"
@@ -36,8 +35,6 @@
 #include <gtest/gtest.h>
 #include <optional>
 #include <string>
-
-using dpctl::syclinterface::dpctl_default_selector;
 
 struct TestDPCTLDeviceManager : public ::testing::TestWithParam<const char *>
 {
@@ -159,14 +156,7 @@ struct TestGetNumDevicesForDTy : public ::testing::TestWithParam<int>
 TEST_P(TestGetNumDevicesForDTy, ChkGetNumDevices)
 {
     auto devices = sycl::device::get_devices(sycl_dty);
-    size_t nDevices = 0;
-    dpctl_default_selector mRanker;
-    for (const sycl::device &d : devices) {
-        if (mRanker(d) < 0)
-            continue;
-        ++nDevices;
-    }
-    EXPECT_TRUE(nDevices == DPCTLDeviceMgr_GetNumDevices(param));
+    EXPECT_TRUE(devices.size() == DPCTLDeviceMgr_GetNumDevices(param));
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -195,16 +185,9 @@ TEST_P(TestGetNumDevicesForBTy, ChkGetNumDevices)
 {
     auto platforms = sycl::platform::get_platforms();
     size_t nDevices = 0;
-    dpctl_default_selector mRanker;
     for (const auto &P : platforms) {
-        if (!sycl_bty || (P.get_backend() == *sycl_bty)) {
-            auto devices = P.get_devices();
-            for (const sycl::device &d : devices) {
-                if (mRanker(d) < 0)
-                    continue;
-                ++nDevices;
-            }
-        }
+        if (!sycl_bty || (P.get_backend() == *sycl_bty))
+            nDevices += P.get_devices().size();
     }
     EXPECT_TRUE(nDevices == DPCTLDeviceMgr_GetNumDevices(param));
 }

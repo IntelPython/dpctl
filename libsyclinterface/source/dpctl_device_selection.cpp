@@ -228,14 +228,16 @@ dpctl_filter_selector::dpctl_filter_selector(const std::string &fs)
 int dpctl_filter_selector::operator()(const sycl::device &d) const
 {
     for (const auto &f : _filters) {
-        if (matches_backend_and_type(f.backend, f.device_type, d) &&
-            (!f.device || *f.device == d))
-        {
-            // matched devices are never rejected, but those rejected by the
-            // default selector rank below the others
-            auto score = sycl::default_selector_v(d);
-            return (score < 0) ? 0 : score + 1;
-        }
+        if (!matches_backend_and_type(f.backend, f.device_type, d) ||
+            (f.device && *f.device != d))
+            continue;
+        // devices rejected by the default selector are only selected by
+        // number, and rank below the others
+        auto score = sycl::default_selector_v(d);
+        if (score >= 0)
+            return score + 1;
+        if (f.device)
+            return 0;
     }
     return REJECT_DEVICE;
 }
