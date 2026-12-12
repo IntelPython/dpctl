@@ -56,6 +56,18 @@ TEST(TestServicesFns, ChkDPCPPVersion)
     ASSERT_TRUE(found);
 }
 
+TEST(TestServicesFns, ChkDpctlVersion)
+{
+    // usable in preprocessor conditionals
+#if !defined(DPCTL_VERSION_MAJOR) || !defined(DPCTL_VERSION_MINOR) ||          \
+    !defined(DPCTL_VERSION_PATCH)
+    FAIL() << "dpctl version macros are not defined";
+#elif DPCTL_VERSION_MAJOR < 0 || DPCTL_VERSION_MINOR < 0 ||                    \
+    DPCTL_VERSION_PATCH < 0
+    FAIL() << "dpctl version macros are negative";
+#endif
+}
+
 TEST(TestServicesFns, ChkSyclProvider)
 {
     auto c_prov = DPCTLService_GetSyclProvider();
