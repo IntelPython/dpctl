@@ -24,9 +24,10 @@ Install oneAPI and graphics drivers according to your targeted hardware:
 - To target Intel GPUs, see the `Installation Page <https://dgpu-docs.intel.com/driver/installation.html>`_
   of the Intel(R) software for general purpose GPU capabilities document for
   driver information.
-- To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, as well
-  as `CodePlay plugins <https://codeplay.com/solutions/oneapi/plugins/>`_ to
-  enable hardware targeting.
+- To target NVIDIA* or AMD* GPUs, see the vendor website for drivers, and
+  build with the open source DPC++ toolchain (see `Building Using Custom DPC++`_).
+  Its nightly builds include the CUDA backend; the HIP backend requires building
+  the toolchain from source.
 - To target a CPU, the OpenCL* CPU driver is included as a part of the
   oneAPI DPC++ Compiler installation. The CPU
   driver is also packaged in conda, and is automatically made available using
@@ -83,22 +84,26 @@ After building the Conda package, install it by executing:
     conda install dpctl -c local -c conda-forge --override-channels
 
 
-Build and Install with scikit-build
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Build and Install with scikit-build-core
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-To build using Python ``setuptools`` and ``scikit-build``, install the following Python packages:
+To build with ``scikit-build-core``, install the following Python packages:
 
 - ``cython``
+- ``cython-cmake``
 - ``cmake``
-- ``scikit-build``
+- ``scikit-build-core``
+- ``setuptools-scm``
 - ``ninja``
-- ``versioneer``
 - ``numpy`` (runtime dependency)
 - ``gtest`` (optional to run C API tests)
 - ``gmock`` (optional to run C API tests)
 - ``pytest`` (optional to run Python API tests)
 
-Once the prerequisites are installed, building using ``scikit-build`` involves the usual steps.
+A build from source uses the SYCL runtime of the compiler it was built with,
+and so does not require one from PyPI. To install the DPC++ runtime from PyPI
+along with ``dpctl``, request the ``dpcpp_rt`` extra, e.g.
+``python -m pip install --no-build-isolation ".[dpcpp_rt]"``.
 
 To build and install, run:
 
@@ -109,36 +114,23 @@ To build and install, run:
 
         .. code-block:: bash
 
-            python setup.py install -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icpx
+            CC=icx CXX=icpx python -m pip install --no-build-isolation .
 
     .. tab-item:: Windows
         :sync: win
 
         .. code-block:: bat
 
-            python setup.py install -- -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icx
+            set CMAKE_GENERATOR=Ninja
+            :: set by the VS activation in conda, but not supported by Ninja
+            set CMAKE_GENERATOR_PLATFORM=
+            set CMAKE_GENERATOR_TOOLSET=
+            set CC=icx
+            set CXX=icx
+            python -m pip install --no-build-isolation .
 
 
-To develop, run:
-
-.. tab-set::
-
-    .. tab-item:: Linux
-        :sync: lnx
-
-        .. code-block:: bash
-
-            python setup.py build_ext --inplace -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icpx
-            python -m pip install -e .
-
-    .. tab-item:: Windows
-        :sync: win
-
-        .. code-block:: bat
-
-            python setup.py build_ext --inplace -G Ninja -DCMAKE_C_COMPILER:PATH=icx -DCMAKE_CXX_COMPILER:PATH=icx
-            python -m pip install -e .
-
+To develop, add ``-e`` to make an editable install.
 
 Developing can be streamlined using the driver script:
 
@@ -165,13 +157,12 @@ Building Using Custom DPC++
 You can build dpctl from the source using the `DPC++ toolchain <https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md>`_
 instead of the DPC++ compiler that comes with oneAPI.
 
-Following steps in the `Build and install with scikit-build`_ use a command-line option to set
-the relevant CMake variables, for example:
+Following steps in the `Build and install with scikit-build-core`_ set the compilers
+with environment variables, for example:
 
 .. code-block:: bash
 
-    python setup.py build_ext --inplace -G Ninja -DCMAKE_C_COMPILER:PATH=$(which clang) -DCMAKE_CXX_COMPILER:PATH=$(which clang++)
-    python -m pip install -e .
+    CC=$(which clang) CXX=$(which clang++) python -m pip install --no-build-isolation -e .
 
 
 Or you can use the driver script:
@@ -238,6 +229,33 @@ the ``ACPP_VISIBILITY_MASK`` environment variable to select among them, for
 example ``ACPP_VISIBILITY_MASK=omp`` for the OpenMP host device, or
 ``ACPP_VISIBILITY_MASK=ocl`` for the OpenCL devices.
 
+AdaptiveCpp with Level Zero
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The conda-forge ``adaptivecpp`` package has no Level Zero backend, so it reaches
+Intel GPUs only through OpenCL. To use the Level Zero driver, build AdaptiveCpp
+from source following its `installation instructions
+<https://adaptivecpp.github.io/AdaptiveCpp/installing/>`_, with the `Level Zero
+backend <https://adaptivecpp.github.io/AdaptiveCpp/install-spirv/>`_ enabled.
+This needs the Level Zero loader and headers, for example from the
+``level-zero-devel`` conda package or the ``libze-dev`` system package, and an
+LLVM with ``clang`` and ``ld.lld``, for example the ``llvmdev``, ``clangdev``
+and ``lld`` conda packages of the same version as the ``clang`` used to build
+:py:mod:`dpctl`:
+
+.. code-block:: bash
+
+    git clone --branch v25.10.0 https://github.com/AdaptiveCpp/AdaptiveCpp
+    cmake -S AdaptiveCpp -B AdaptiveCpp/build \
+        -DCMAKE_INSTALL_PREFIX=$HOME/opt/acpp-ze -DWITH_LEVEL_ZERO_BACKEND=ON
+    cmake --build AdaptiveCpp/build --target install
+
+Check that ``acpp-info -l`` lists the ``ze`` backend, and that
+``$HOME/opt/acpp-ze/lib/hipSYCL/ext/llvm-spirv/bin/llvm-spirv --version`` runs.
+The install step does not report a failure to install this SPIR-V translator,
+without which no kernel runs on Level Zero or OpenCL devices. If it is missing,
+build the ``InstallLLVMSpirvTranslator`` target.
+
 Build and Install Using AdaptiveCpp
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -247,6 +265,15 @@ Use the driver script with the provider option:
 
     python scripts/build_locally.py --sycl-provider=AdaptiveCpp
 
+To build with an AdaptiveCpp installed from source, pass its ``acpp`` and the
+directory of its CMake package:
+
+.. code-block:: bash
+
+    python scripts/build_locally.py --sycl-provider=AdaptiveCpp \
+        --cxx-compiler=$HOME/opt/acpp-ze/bin/acpp \
+        --cmake-opts="-DAdaptiveCpp_DIR=$HOME/opt/acpp-ze/lib/cmake/AdaptiveCpp"
+
 The option defaults the compilers to ``clang`` and ``acpp``, which are taken
 from the ``PATH`` unless ``--c-compiler`` and ``--cxx-compiler`` are given, and
 it disables Level Zero kernel bundle creation, which only DPC++ implements.
@@ -254,15 +281,13 @@ Leaving it on would only check out the Level Zero headers for code that an
 AdaptiveCpp build excludes; it does not affect whether a Level Zero device is
 available, which depends on the backends AdaptiveCpp itself was built with.
 
-Building with ``setuptools`` directly takes the equivalent CMake variables:
+Building with ``pip`` directly takes the equivalent CMake variables:
 
 .. code-block:: bash
 
-    python setup.py build_ext --inplace -G Ninja -- \
-        -DCMAKE_C_COMPILER:PATH=clang -DCMAKE_CXX_COMPILER:PATH=acpp \
-        -DDPCTL_SYCL_PROVIDER=AdaptiveCpp \
-        -DDPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION=OFF
-    python -m pip install -e .
+    CC=clang CXX=acpp python -m pip install --no-build-isolation -e . \
+        --config-settings=cmake.define.DPCTL_SYCL_PROVIDER=AdaptiveCpp \
+        --config-settings=cmake.define.DPCTL_ENABLE_L0_KERNEL_BUNDLE_CREATION=OFF
 
 Differences from a DPC++ build
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -271,15 +296,17 @@ An AdaptiveCpp build reports its SYCL implementation through
 ``dpctl._diagnostics.sycl_provider()``. The following is unavailable in such a
 build:
 
-- kernel bundle creation from OpenCL source and from SPIR-V, hence the
-  :py:mod:`dpctl.compiler` functions and kernel submission through them, both
-  through the OpenCL and the Level Zero backend
+- kernel bundles, hence the :py:mod:`dpctl.compiler` functions: bundles from
+  OpenCL source and from SPIR-V and kernel submission through them, bundles of
+  the kernels compiled into the application and their states, kernel ids and
+  device images, and ``load_kernel_library``
 - the raw kernel argument extension
 - peer access between devices, so ``enable_peer_access`` and
   ``disable_peer_access`` raise ``ValueError``
 - the atomic memory order, fence order and scope capability descriptors of
   devices and of contexts
 - the DPC++ version, the backend version and the default selector score
+- the ``sycl::ext::oneapi::bfloat16`` type caster of ``dpctl4pybind11.hpp``
 
 A few behaviors differ as well: a context can span platforms, and a platform is
 reported for every backend AdaptiveCpp was built with, including backends with
@@ -290,8 +317,8 @@ skipped automatically.
 
 The extension examples under ``examples/`` that build SYCL kernels take
 ``-DDPCTL_SYCL_PROVIDER=AdaptiveCpp`` as well, with the exception of
-``pybind11/onemkl_gemv`` and ``pybind11/use_dpctl_sycl_kernel``, which are
-DPC++ only.
+``pybind11/onemkl_gemv``, ``pybind11/use_dpctl_sycl_kernel`` and
+``pybind11/use_kernel_bundle``, which are DPC++ only.
 
 
 Building the libsyclinterface Library
