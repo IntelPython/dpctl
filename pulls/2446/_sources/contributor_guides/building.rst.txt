@@ -229,6 +229,33 @@ the ``ACPP_VISIBILITY_MASK`` environment variable to select among them, for
 example ``ACPP_VISIBILITY_MASK=omp`` for the OpenMP host device, or
 ``ACPP_VISIBILITY_MASK=ocl`` for the OpenCL devices.
 
+AdaptiveCpp with Level Zero
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The conda-forge ``adaptivecpp`` package has no Level Zero backend, so it reaches
+Intel GPUs only through OpenCL. To use the Level Zero driver, build AdaptiveCpp
+from source following its `installation instructions
+<https://adaptivecpp.github.io/AdaptiveCpp/installing/>`_, with the `Level Zero
+backend <https://adaptivecpp.github.io/AdaptiveCpp/install-spirv/>`_ enabled.
+This needs the Level Zero loader and headers, for example from the
+``level-zero-devel`` conda package or the ``libze-dev`` system package, and an
+LLVM with ``clang`` and ``ld.lld``, for example the ``llvmdev``, ``clangdev``
+and ``lld`` conda packages of the same version as the ``clang`` used to build
+:py:mod:`dpctl`:
+
+.. code-block:: bash
+
+    git clone --branch v25.10.0 https://github.com/AdaptiveCpp/AdaptiveCpp
+    cmake -S AdaptiveCpp -B AdaptiveCpp/build \
+        -DCMAKE_INSTALL_PREFIX=$HOME/opt/acpp-ze -DWITH_LEVEL_ZERO_BACKEND=ON
+    cmake --build AdaptiveCpp/build --target install
+
+Check that ``acpp-info -l`` lists the ``ze`` backend, and that
+``$HOME/opt/acpp-ze/lib/hipSYCL/ext/llvm-spirv/bin/llvm-spirv --version`` runs.
+The install step does not report a failure to install this SPIR-V translator,
+without which no kernel runs on Level Zero or OpenCL devices. If it is missing,
+build the ``InstallLLVMSpirvTranslator`` target.
+
 Build and Install Using AdaptiveCpp
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -237,6 +264,15 @@ Use the driver script with the provider option:
 .. code-block:: bash
 
     python scripts/build_locally.py --sycl-provider=AdaptiveCpp
+
+To build with an AdaptiveCpp installed from source, pass its ``acpp`` and the
+directory of its CMake package:
+
+.. code-block:: bash
+
+    python scripts/build_locally.py --sycl-provider=AdaptiveCpp \
+        --cxx-compiler=$HOME/opt/acpp-ze/bin/acpp \
+        --cmake-opts="-DAdaptiveCpp_DIR=$HOME/opt/acpp-ze/lib/cmake/AdaptiveCpp"
 
 The option defaults the compilers to ``clang`` and ``acpp``, which are taken
 from the ``PATH`` unless ``--c-compiler`` and ``--cxx-compiler`` are given, and
@@ -260,15 +296,17 @@ An AdaptiveCpp build reports its SYCL implementation through
 ``dpctl._diagnostics.sycl_provider()``. The following is unavailable in such a
 build:
 
-- kernel bundle creation from OpenCL source and from SPIR-V, hence the
-  :py:mod:`dpctl.compiler` functions and kernel submission through them, both
-  through the OpenCL and the Level Zero backend
+- kernel bundles, hence the :py:mod:`dpctl.compiler` functions: bundles from
+  OpenCL source and from SPIR-V and kernel submission through them, bundles of
+  the kernels compiled into the application and their states, kernel ids and
+  device images, and ``load_kernel_library``
 - the raw kernel argument extension
 - peer access between devices, so ``enable_peer_access`` and
   ``disable_peer_access`` raise ``ValueError``
 - the atomic memory order, fence order and scope capability descriptors of
   devices and of contexts
 - the DPC++ version, the backend version and the default selector score
+- the ``sycl::ext::oneapi::bfloat16`` type caster of ``dpctl4pybind11.hpp``
 
 A few behaviors differ as well: a context can span platforms, and a platform is
 reported for every backend AdaptiveCpp was built with, including backends with
@@ -279,8 +317,8 @@ skipped automatically.
 
 The extension examples under ``examples/`` that build SYCL kernels take
 ``-DDPCTL_SYCL_PROVIDER=AdaptiveCpp`` as well, with the exception of
-``pybind11/onemkl_gemv`` and ``pybind11/use_dpctl_sycl_kernel``, which are
-DPC++ only.
+``pybind11/onemkl_gemv``, ``pybind11/use_dpctl_sycl_kernel`` and
+``pybind11/use_kernel_bundle``, which are DPC++ only.
 
 
 Building the libsyclinterface Library
