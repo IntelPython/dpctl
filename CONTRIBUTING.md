@@ -24,6 +24,7 @@ of `dpctl`
   - [Code Coverage](#code-coverage)
   - [Error Reporting and Logging](#error-reporting-and-logging)
     - [Optional use of the Google logging library (glog)](#optional-use-of-the-google-logging-library-glog)
+- [Changelog](#changelog)
 
 
 # Mechanical Source Issues
@@ -275,3 +276,22 @@ Where:
 
 > **_NOTE:_**
 > If `InitGoogleLogging` is not called before the first use of the glog, the library self-initializes to the `logtostderr` mode, and log files are not generated.
+
+# Changelog
+
+`CHANGELOG.md` is generated with [towncrier](https://towncrier.readthedocs.io/)
+from fragments in `changelog.d/`. Do not edit it directly; instead, add a
+fragment named `<PR number>.<type>.md`, where `<type>` is one of `breaking`,
+`added`, `changed`, `deprecated`, `removed`, `fixed` or `maintenance`:
+
+```bash
+pip install -r environments/towncrier.txt
+towncrier create 2359.fixed.md --content 'Fixed ...'
+towncrier build --draft --version dev   # preview
+```
+
+At release, `towncrier build --version <version> --date "<Mon. DD, YYYY>"`
+renders the fragments into `CHANGELOG.md` and deletes them.
+
+See [`changelog.d/README.md`](changelog.d/README.md) for details. Pull requests
+without a user-facing change need no fragment.
