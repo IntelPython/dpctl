@@ -120,7 +120,7 @@ or on Linux with AdaptiveCpp (see Commands).
 5. Add pytest coverage in `dpctl/tests/`.
 6. Export new public names (e.g. enums) in `dpctl/__init__.py` and list them in
    `docs/doc_sources/api_reference/dpctl/*.rst`.
-7. For user-visible changes, add a `CHANGELOG.md` entry (see Git).
+7. For user-visible changes, add a changelog fragment (see Git).
 
 Reference PRs to copy from:
 - New queue operation: gh-2361 (`DPCTLQueue_MemsetWithEvents` →
@@ -187,9 +187,9 @@ Reference PRs to copy from:
 - Branch off `master`; pre-commit blocks commits directly to `master` and
   `maintenance/*`.
 - One concern per PR; fill in `.github/pull_request_template.md`.
-- Update `CHANGELOG.md` under `## [dev]` (Keep a Changelog sections: Added, Changed,
-  Deprecated, Removed, Fixed, Maintenance) for user-visible changes, e.g.
-  `* Added ... [gh-NNNN](https://github.com/IntelPython/dpctl/pull/NNNN)`; the
+- For user-visible changes, add a fragment `changelog.d/<PR>.<type>[.<n>].md`
+  holding one entry, without the leading `*` or the PR link (see
+  `changelog.d/README.md` for the types). Do not edit `CHANGELOG.md`. The PR
   number is only known once the PR is opened.
 
 ## Boundaries
