@@ -223,6 +223,25 @@ Alternatively, you can use the ``DPCTL_TARGET_HIP`` CMake option:
 
     python scripts/build_locally.py --verbose --cmake-opts="-DDPCTL_TARGET_HIP=gfx1030"
 
+Native CPU build
+~~~~~~~~~~~~~~~~
+
+``dpctl`` can additionally be built for the experimental DPC++ ``native_cpu`` device
+using the ``--target-native-cpu`` argument. This requires a DPC++ compiler built with
+the ``native_cpu`` target enabled.
+
+.. code-block:: bash
+
+    python scripts/build_locally.py --verbose --target-native-cpu
+
+Alternatively, you can use the ``DPCTL_TARGET_NATIVE_CPU`` CMake option:
+
+.. code-block:: bash
+
+    python scripts/build_locally.py --verbose --cmake-opts="-DDPCTL_TARGET_NATIVE_CPU=ON"
+
+The ``native_cpu`` target can be combined with the CUDA and AMD targets.
+
 Multi-target build
 ~~~~~~~~~~~~~~~~~~
 

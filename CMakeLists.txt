@@ -57,6 +57,11 @@ set(DPCTL_TARGET_HIP
     "Build DPCTL to target a HIP device architecture"
 )
 option(
+    DPCTL_TARGET_NATIVE_CPU
+    "Build DPCTL to also target the DPC++ native_cpu device"
+    OFF
+)
+option(
      DPCTL_WITH_REDIST
      "Build DPCTL assuming DPC++ redistributable is installed into Python prefix"
      OFF)
@@ -109,6 +114,19 @@ if ("x${DPCTL_SYCL_TARGETS}" STREQUAL "x")
             "Invalid value for DPCTL_TARGET_HIP: \"${DPCTL_TARGET_HIP}\". "
             "Expected something starting with 'gfx', e.g. 'gfx1030'."
          )
+      endif()
+   endif()
+
+   if (DPCTL_TARGET_NATIVE_CPU)
+      if(NOT DPCTL_SYCL_PROVIDER STREQUAL "Intel")
+         message(FATAL_ERROR
+            "DPCTL_TARGET_NATIVE_CPU requires DPCTL_SYCL_PROVIDER=Intel"
+         )
+      endif()
+      if(_dpctl_sycl_targets)
+         set(_dpctl_sycl_targets "native_cpu,${_dpctl_sycl_targets}")
+      else()
+         set(_dpctl_sycl_targets "native_cpu,spir64-unknown-unknown")
       endif()
    endif()
 

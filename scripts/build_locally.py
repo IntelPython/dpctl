@@ -124,6 +124,11 @@ def parse_args():
         type=str,
         help="Enable HIP backend. Architecture required to be specified.",
     )
+    p.add_argument(
+        "--target-native-cpu",
+        action="store_true",
+        help="Enable the DPC++ native_cpu device.",
+    )
 
     p.add_argument(
         "--clean",
@@ -183,6 +188,13 @@ def main():
         cmake_args += [f"-DDPCTL_TARGET_CUDA={args.target_cuda}"]
     if args.target_hip:
         cmake_args += [f"-DDPCTL_TARGET_HIP={args.target_hip}"]
+    if args.target_native_cpu:
+        if args.sycl_provider == "AdaptiveCpp":
+            err(
+                "--target-native-cpu requires the Intel SYCL provider",
+                "build_locally",
+            )
+        cmake_args += ["-DDPCTL_TARGET_NATIVE_CPU=ON"]
 
     log_cmake_args(cmake_args, "build_locally")
 
