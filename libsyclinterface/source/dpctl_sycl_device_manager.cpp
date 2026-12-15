@@ -122,7 +122,6 @@ struct DeviceCacheBuilder
     {
         static DeviceCache *cache = new DeviceCache([] {
             DeviceCache cache_l{};
-            dpctl_default_selector mRanker;
             std::vector<platform> Platforms{};
             try {
                 Platforms = platform::get_platforms();
@@ -133,9 +132,6 @@ struct DeviceCacheBuilder
             for (const auto &P : Platforms) {
                 auto Devices = P.get_devices();
                 for (const auto &D : Devices) {
-                    if (mRanker(D) < 0)
-                        continue;
-
                     try {
                         // Per https://github.com/intel/llvm/blob/sycl/sycl/doc/
                         // extensions/supported/sycl_ext_oneapi_default_context.asciidoc
@@ -235,11 +231,8 @@ DPCTLDeviceMgr_GetDevices(int device_identifier)
         error_handler(e, __FILE__, __func__, __LINE__);
         return nullptr;
     }
-    dpctl_default_selector mRanker;
 
     for (const auto &root_device : root_devices) {
-        if (mRanker(root_device) < 0)
-            continue;
         auto Bty(DPCTL_SyclBackendToDPCTLBackendType(
             root_device.get_platform().get_backend()));
         auto Dty(DPCTL_SyclDeviceTypeToDPCTLDeviceType(
@@ -281,13 +274,10 @@ int DPCTLDeviceMgr_GetPositionInDevices(__dpctl_keep DPCTLSyclDeviceRef DRef,
         return not_found;
 
     const auto &root_devices = device::get_devices();
-    dpctl_default_selector mRanker;
     int index = not_found;
     const auto &reference_device = *(unwrap<device>(DRef));
 
     for (const auto &root_device : root_devices) {
-        if (mRanker(root_device) < 0)
-            continue;
         auto Bty(DPCTL_SyclBackendToDPCTLBackendType(
             root_device.get_platform().get_backend()));
         auto Dty(DPCTL_SyclDeviceTypeToDPCTLDeviceType(
@@ -320,10 +310,7 @@ size_t DPCTLDeviceMgr_GetNumDevices(int device_identifier)
     if (!device_identifier)
         return 0;
 
-    dpctl_default_selector mRanker;
     for (const auto &entry : cache) {
-        if (mRanker(entry.first) < 0)
-            continue;
         auto Bty(DPCTL_SyclBackendToDPCTLBackendType(
             entry.first.get_platform().get_backend()));
         auto Dty(DPCTL_SyclDeviceTypeToDPCTLDeviceType(

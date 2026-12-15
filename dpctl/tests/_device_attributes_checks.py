@@ -620,7 +620,8 @@ def check_vendor(device):
 def check_default_selector_score(device):
     sc = device.default_selector_score
     assert type(sc) is int
-    assert sc > 0 or not (
+    # negative for devices rejected by the default selector
+    assert sc != 0 or not (
         device.has_aspect_cpu
         or device.has_aspect_gpu
         or device.has_aspect_accelerator
