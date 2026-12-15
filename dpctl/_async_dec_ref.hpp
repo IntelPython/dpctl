@@ -20,9 +20,8 @@
 ///
 /// \file
 /// This file implements the functions that defer releasing what offloaded work
-/// uses until that work has completed: decrementing the reference counts of an
-/// array of Python objects, or calling a release function another module
-/// passes in.
+/// uses until that work has completed: decrementing the reference count of a
+/// Python object, or calling a release function another module passes in.
 ///
 /// N.B.: The reference counts are dropped by the thread `dpctl` keeps for
 /// running deferred releases, or by a thread that drains them.
@@ -101,78 +100,102 @@ sycl::queue &unwrap_queue(DPCTLSyclQueueRef QRef)
     return *q;
 }
 
-/*!
- * @brief Schedule DECREFs of `obj_vec` for once `depends` have completed.
- */
-void submit_dec_ref(std::vector<PyObject *> obj_vec,
-                    std::vector<sycl::event> depends)
-{
-    dpctl::detail::local_deferred_releases().defer(
-        std::move(depends), [obj_vec = std::move(obj_vec)]() {
-            for (PyObject *obj : obj_vec) {
-                Py_DECREF(obj);
-            }
-        });
-}
-
 } // namespace
 
 /*!
- * @brief Schedule DECREFs of `obj_array` for once `obj_array` is out of use.
+ * @brief Submit an empty kernel to `QRef` after `depERefs`, for gating the
+ * release of objects used by work on `QRef`.
  *
- * An empty kernel is submitted to `QRef` after `depERefs`, and the DECREFs wait
- * for it. On an in-order queue submission also orders it after the work already
- * submitted there, so the objects are covered regardless of providing dependent
- * events. `QRef` should be the queue running the work that uses the objects.
- * An event for the kernel is returned.
+ * On an in-order queue submission also orders it after the work already
+ * submitted there, so the objects are covered regardless of providing
+ * dependent events. `QRef` should be the queue running the work that uses the
+ * objects.
  *
- * Sets `*status` to 0 on success and 1 if scheduling threw, and returns nullptr
- * on failure. A failed call has scheduled nothing, so the caller still owns the
- * references it took.
+ * @return A new reference to the kernel's event, or nullptr on failure.
  */
-inline DPCTLSyclEventRef async_dec_ref(DPCTLSyclQueueRef QRef,
-                                       PyObject **obj_array,
-                                       size_t obj_array_size,
-                                       DPCTLSyclEventRef *depERefs,
-                                       size_t nDepERefs,
-                                       int *status)
+inline DPCTLSyclEventRef
+submit_keep_alive_marker_ref(DPCTLSyclQueueRef QRef,
+                             DPCTLSyclEventRef *depERefs,
+                             size_t nDepERefs)
 {
     using dpctl::syclinterface::wrap;
 
     try {
         sycl::queue &q = unwrap_queue(QRef);
-
-        std::vector<sycl::event> depends = unwrap_events(depERefs, nDepERefs);
-        std::vector<PyObject *> obj_vec(obj_array, obj_array + obj_array_size);
-
-        static constexpr int result_ok = 0;
-
-        const sycl::event marker =
-            dpctl::detail::submit_keep_alive_marker(q, depends);
-
-        // allocated before scheduling, as failing afterwards could not be
-        // reported: the caller would drop a reference the scheduled DECREFs own
-        std::unique_ptr<sycl::event> e_ptr(new sycl::event(marker));
-
-        submit_dec_ref(std::move(obj_vec), {marker});
-
-        *status = result_ok;
-
+        std::unique_ptr<sycl::event> e_ptr(
+            new sycl::event(dpctl::detail::submit_keep_alive_marker(
+                q, unwrap_events(depERefs, nDepERefs))));
         return wrap<sycl::event>(e_ptr.release());
     } catch (...) {
         // no exception may escape into the calling Cython code
-        static constexpr int result_exception = 1;
-        *status = result_exception;
         return nullptr;
+    }
+}
+
+/*!
+ * @brief Submit an empty kernel to `QRef` after `depERefs`, as
+ * `submit_keep_alive_marker_ref` does, and assign its event to the
+ * `sycl::event` behind `markerERef`.
+ *
+ * @return 0 on success, and 1 on failure.
+ */
+inline int submit_keep_alive_marker_into(DPCTLSyclQueueRef QRef,
+                                         DPCTLSyclEventRef *depERefs,
+                                         size_t nDepERefs,
+                                         DPCTLSyclEventRef markerERef)
+{
+    using dpctl::syclinterface::unwrap;
+
+    try {
+        sycl::queue &q = unwrap_queue(QRef);
+        sycl::event *marker = unwrap<sycl::event>(markerERef);
+        if (!marker) {
+            throw std::invalid_argument("An event is required");
+        }
+        *marker = dpctl::detail::submit_keep_alive_marker(
+            q, unwrap_events(depERefs, nDepERefs));
+        return 0;
+    } catch (...) {
+        // no exception may escape into the calling Cython code
+        return 1;
+    }
+}
+
+/*!
+ * @brief Schedule a DECREF of `obj` for once the event behind `markerERef`,
+ * submitted to `QRef`, has completed.
+ *
+ * @return 0 on success, and 1 if nothing was scheduled, in which case the
+ * caller still owns the reference.
+ */
+inline int defer_dec_ref(PyObject *obj,
+                         DPCTLSyclQueueRef QRef,
+                         DPCTLSyclEventRef markerERef)
+{
+    using dpctl::syclinterface::unwrap;
+
+    try {
+        sycl::queue &q = unwrap_queue(QRef);
+        sycl::event *marker = unwrap<sycl::event>(markerERef);
+        if (!marker) {
+            throw std::invalid_argument("An event is required");
+        }
+        dpctl::detail::local_deferred_releases().defer(
+            {*marker}, [obj]() { Py_DECREF(obj); }, q.get_device());
+        return 0;
+    } catch (...) {
+        // no exception may escape into the calling Cython code
+        return 1;
     }
 }
 
 /*!
  * @brief Call `release(data)` once the work using what it releases is done.
  *
- * Submits an empty kernel to `QRef` after `depERefs`, as `async_dec_ref` does,
- * and assigns its event to the `sycl::event` behind `markerERef`. `release` is
- * called with the GIL held, on `dpctl`'s thread or on one that drains.
+ * Submits an empty kernel to `QRef` after `depERefs`, as
+ * `submit_keep_alive_marker_ref` does, and assigns its event to the
+ * `sycl::event` behind `markerERef`. `release` is called with the GIL held, on
+ * `dpctl`'s thread or on one that drains.
  *
  * @return 0 on success, and 1 if nothing was deferred, in which case `release`
  * is never called.
@@ -197,7 +220,7 @@ inline int defer_release(DPCTLSyclQueueRef QRef,
             q, unwrap_events(depERefs, nDepERefs));
 
         dpctl::detail::local_deferred_releases().defer(
-            {*marker}, [release, data]() { release(data); });
+            {*marker}, [release, data]() { release(data); }, q.get_device());
 
         return 0;
     } catch (...) {

@@ -26,6 +26,7 @@ from ._helper import (
     has_sycl_platforms,
     is_adaptivecpp,
     is_wsl_or_windows,
+    skip_if_usm_types_not_reported,
     skip_if_usm_unsupported,
 )
 
@@ -39,5 +40,6 @@ __all__ = [
     "get_sub_device_or_skip",
     "is_adaptivecpp",
     "is_wsl_or_windows",
+    "skip_if_usm_types_not_reported",
     "skip_if_usm_unsupported",
 ]
