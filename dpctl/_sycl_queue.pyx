@@ -106,7 +106,7 @@ from cpython.buffer cimport (
 )
 from cpython.bytes cimport PyBytes_AS_STRING
 from cpython.ref cimport Py_INCREF, PyObject
-from libc.stdint cimport uint8_t, uint16_t, uint32_t, uint64_t
+from libc.stdint cimport SIZE_MAX, uint8_t, uint16_t, uint32_t, uint64_t
 from libc.stdlib cimport free, malloc
 
 import atexit
@@ -542,66 +542,72 @@ cdef DPCTLSyclEventRef _copy_memcpy_impl(
 ) except *:
     cdef void *c_dst_ptr = NULL
     cdef void *c_src_ptr = NULL
+    cdef size_t src_nbytes = 0
+    cdef size_t dst_nbytes = 0
     cdef DPCTLSyclEventRef ERef = NULL
     cdef Py_buffer src_buf_view
     cdef Py_buffer dst_buf_view
     cdef bint src_is_buf = False
     cdef bint dst_is_buf = False
-    cdef int ret_code = 0
 
-    if isinstance(src, _Memory):
-        c_src_ptr = <void*>(<_Memory>src).get_data_ptr()
-    elif _is_buffer(src):
-        ret_code = PyObject_GetBuffer(
-            src, &src_buf_view, PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS
-        )
-        if ret_code != 0:  # pragma: no cover
-            raise RuntimeError("Could not access buffer")
-        c_src_ptr = src_buf_view.buf
-        src_is_buf = True
-    else:
+    if not (isinstance(src, _Memory) or _is_buffer(src)):
         raise TypeError(
              "Parameter `src` should have either type `dpctl.memory._Memory` "
              "or a type that supports Python buffer protocol"
         )
-
-    if isinstance(dst, _Memory):
-        c_dst_ptr = <void*>(<_Memory>dst).get_data_ptr()
-    elif _is_buffer(dst):
-        ret_code = PyObject_GetBuffer(
-            dst, &dst_buf_view,
-            PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS | PyBUF_WRITABLE
-        )
-        if ret_code != 0:  # pragma: no cover
-            if src_is_buf:
-                PyBuffer_Release(&src_buf_view)
-            raise RuntimeError("Could not access buffer")
-        c_dst_ptr = dst_buf_view.buf
-        dst_is_buf = True
-    else:
-        if src_is_buf:
-            PyBuffer_Release(&src_buf_view)
+    if not (isinstance(dst, _Memory) or _is_buffer(dst)):
         raise TypeError(
              "Parameter `dst` should have either type `dpctl.memory._Memory` "
              "or a type that supports Python buffer protocol"
         )
 
-    if dep_events_count == 0 or dep_events is NULL:
-        ERef = copy_fn(q._queue_ref, c_dst_ptr, c_src_ptr, byte_count)
-    else:
-        ERef = copy_with_events_fn(
-            q._queue_ref,
-            c_dst_ptr,
-            c_src_ptr,
-            byte_count,
-            dep_events,
-            dep_events_count
-        )
+    try:
+        if isinstance(src, _Memory):
+            c_src_ptr = <void*>(<_Memory>src).get_data_ptr()
+            src_nbytes = <size_t>(<_Memory>src).nbytes
+        else:
+            PyObject_GetBuffer(
+                src, &src_buf_view, PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS
+            )
+            src_is_buf = True
+            c_src_ptr = src_buf_view.buf
+            src_nbytes = <size_t>src_buf_view.len
 
-    if src_is_buf:
-        PyBuffer_Release(&src_buf_view)
-    if dst_is_buf:
-        PyBuffer_Release(&dst_buf_view)
+        if isinstance(dst, _Memory):
+            c_dst_ptr = <void*>(<_Memory>dst).get_data_ptr()
+            dst_nbytes = <size_t>(<_Memory>dst).nbytes
+        else:
+            PyObject_GetBuffer(
+                dst, &dst_buf_view,
+                PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS | PyBUF_WRITABLE
+            )
+            dst_is_buf = True
+            c_dst_ptr = dst_buf_view.buf
+            dst_nbytes = <size_t>dst_buf_view.len
+
+        if byte_count > src_nbytes or byte_count > dst_nbytes:
+            raise ValueError(
+                f"Copy of {byte_count} bytes exceeds the source size "
+                f"({src_nbytes} bytes) or the destination size "
+                f"({dst_nbytes} bytes)"
+            )
+
+        if dep_events_count == 0 or dep_events is NULL:
+            ERef = copy_fn(q._queue_ref, c_dst_ptr, c_src_ptr, byte_count)
+        else:
+            ERef = copy_with_events_fn(
+                q._queue_ref,
+                c_dst_ptr,
+                c_src_ptr,
+                byte_count,
+                dep_events,
+                dep_events_count
+            )
+    finally:
+        if src_is_buf:
+            PyBuffer_Release(&src_buf_view)
+        if dst_is_buf:
+            PyBuffer_Release(&dst_buf_view)
 
     return ERef
 
@@ -731,10 +737,15 @@ cdef DPCTLSyclEventRef _copy_impl(
 ) except *:
     # ``count`` is in elements of ``dtype`` (default "u1" => bytes).
     cdef size_t element_size = _get_dtype_size(dtype)
-    cdef size_t byte_count = count * element_size
+
+    if element_size and count > SIZE_MAX // element_size:
+        raise ValueError(
+            f"Copy of {count} elements of dtype '{dtype}' overflows "
+            "the byte count"
+        )
 
     return _copy_memcpy_impl(
-        q, dst, src, byte_count, dep_events, dep_events_count,
+        q, dst, src, count * element_size, dep_events, dep_events_count,
         DPCTLQueue_CopyData, DPCTLQueue_CopyDataWithEvents
     )
 
@@ -1888,6 +1899,11 @@ cdef class SyclQueue(_SyclQueue):
                 :class:`numpy.dtype`. Determines the element size used to
                 convert ``count`` into a byte count.
                 Defaults to ``"u1"`` (one byte per element).
+
+        Raises:
+            ValueError:
+                If ``count`` elements of ``dtype`` do not fit in ``src``
+                or ``dest``.
         """
         cdef DPCTLSyclEventRef ERef = NULL
 
@@ -1931,6 +1947,11 @@ cdef class SyclQueue(_SyclQueue):
         Returns:
             dpctl.SyclEvent:
                 Event associated with the copy operation.
+
+        Raises:
+            ValueError:
+                If ``count`` elements of ``dtype`` do not fit in ``src``
+                or ``dest``.
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
