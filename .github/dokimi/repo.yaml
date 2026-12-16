@@ -1,0 +1,18 @@
+# Agent guidance files that dokimi (https://github.com/intel/dokimi) checks in CI,
+# see .github/workflows/agent-guidance.yml.
+schema: repo_manifest.v1
+id: dpctl
+source: {url: https://github.com/IntelPython/dpctl}
+guidance:
+  # Every instruction file a coding agent loads, as `dokimi repo inspect` lists them per agent
+  # (AGENTS.md, CLAUDE.md, GEMINI.md, skills, Claude Code and Cursor rules, Copilot's files)
+  instructions: all
+
+  # The docs the instruction files point to for setup, build, test, CI, changelog and example steps. dokimi checks
+  # their claims too (also_scan) without counting them as instruction files, and a missing
+  # one makes the scan incomplete, which fails the job.
+  also_scan:
+    - CONTRIBUTING.md
+    - ci/README.md
+    - changelog.d/README.md
+    - examples/README.md
