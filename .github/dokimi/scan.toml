@@ -1,4 +1,7 @@
 # dokimi `repo scan` settings, see .github/workflows/agent-guidance.yml
+# A name that starts with a dependency pyproject.toml declares (numpy.dtype) is in that package,
+# which the scan cannot check, so count it as ignored
+dependencies = "ignore"
 # A path a tracked .gitignore ignores is a build output, so count it as ignored rather than unresolved
 gitignored = "ignore"
 # A backticked name that no tracked non-doc file has (a renamed function or module) is a failed
@@ -9,3 +12,8 @@ identifiers = "fail"
 kind = "path"
 pattern = "conda-recipe-cf/"
 reason = "a recipe directory the ci/ scripts support and this repository does not use, as ci/README.md says"
+
+[[ignore]]
+kind = "path"
+pattern = "[0-9]*.md"
+reason = "an example changelog fragment name in changelog.d/README.md; towncrier deletes the fragments at each release"
