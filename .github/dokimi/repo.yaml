@@ -8,10 +8,11 @@ guidance:
   # (AGENTS.md, CLAUDE.md, GEMINI.md, skills, Claude Code and Cursor rules, Copilot's files)
   instructions: all
 
-  # The docs the instruction files point to for setup, build, test, CI and changelog steps. dokimi checks
+  # The docs the instruction files point to for setup, build, test, CI, changelog and example steps. dokimi checks
   # their claims too (also_scan) without counting them as instruction files, and a missing
   # one makes the scan incomplete, which fails the job.
   also_scan:
     - CONTRIBUTING.md
     - ci/README.md
     - changelog.d/README.md
+    - examples/README.md
