@@ -51,10 +51,10 @@ The `pybind11/onemkl_gemv`, `pybind11/use_dpctl_sycl_kernel` and
 `pybind11/use_kernel_bundle` examples require Intel DPC++, see their READMEs.
 
 
-[platform]: https://intelpython.github.io/dpctl/latest/docfiles/user_guides/manual/dpctl/platforms.html
-[device_selection]: https://intelpython.github.io/dpctl/latest/docfiles/user_guides/manual/dpctl/device_selection.html
-[device_descriptors]: https://intelpython.github.io/dpctl/latest/docfiles/user_guides/manual/dpctl/devices.html#device-aspects-and-information-descriptors
-[queues]: https://intelpython.github.io/dpctl/latest/docfiles/user_guides/manual/dpctl/queues.html
+[platform]: https://intelpython.github.io/dpctl/latest/user_guides/basic_concepts.html#platform
+[device_selection]: https://intelpython.github.io/dpctl/latest/beginners_guides/managing_devices.html#device-selection
+[device_descriptors]: https://intelpython.github.io/dpctl/latest/beginners_guides/managing_devices.html#obtaining-information-about-device
+[queues]: https://intelpython.github.io/dpctl/latest/user_guides/basic_concepts.html#queue
 [array_api]: https://data-apis.org/array-api/
 [sycl]: https://registry.khronos.org/SYCL/
 [Cython]: https://cython.org/
