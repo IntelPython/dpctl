@@ -196,10 +196,29 @@ def test_python(version: str) -> str:
     return f'3.{minor}.* *_cp3{minor}{"t" if threaded else ""}'
 
 
-def test_requirements() -> tuple[list[str], list[str], list[str] | None]:
+def requirement(value: object, key: str) -> tuple[str, list[str]]:
+    """(spec, skipped versions) of one ci/config.yml test requirement."""
+    if isinstance(value, str):
+        return value, []
+    if (
+        isinstance(value, dict)
+        and set(value) == {"spec", "skip"}
+        and isinstance(value["spec"], str)
+        and isinstance(value["skip"], list)
+        and all(isinstance(v, str) for v in value["skip"])
+    ):
+        return value["spec"], value["skip"]
+    raise HookError(
+        f"ci/config.yml: test.{key} entries must be package specs or "
+        f"{{spec: SPEC, skip: [VERSION, ...]}}, not {value!r}"
+    )
+
+
+def test_requirements() -> dict[str, list[tuple[str, list[str]]] | None]:
     """
     The conda-forge and pip packages ci/config.yml installs next to the
-    artifact, and a wheel's PyPI requirements, None when it gives none.
+    artifact, and a wheel's PyPI requirements, None when it gives none, each
+    as (spec, versions it skips) by key.
     """
     text = (ROOT / "ci" / "config.yml").read_text(encoding="utf-8")
     if PYYAML is not None:
@@ -209,18 +228,38 @@ def test_requirements() -> tuple[list[str], list[str], list[str] | None]:
     else:
         raise HookError("reading ci/config.yml needs PyYAML or ruamel.yaml")
     test = (config or {}).get("test") or {}
-    lists = []
+    lists = {}
     for key in ("requires", "pip_requires", "wheel_requires"):
         values = test.get(key)
-        if values is not None and (
-            not isinstance(values, list)
-            or not all(isinstance(v, str) for v in values)
-        ):
+        if values is not None and not isinstance(values, list):
+            raise HookError(f"ci/config.yml: test.{key} must be a list")
+        lists[key] = (
+            None if values is None else [requirement(v, key) for v in values]
+        )
+    return lists
+
+
+def specs_for(
+    requirements: list[tuple[str, list[str]]] | None,
+    key: str,
+    python: str,
+    declared: dict[str, matrix.Python],
+) -> list[str]:
+    """The specs of a test.KEY list that apply to one Python version."""
+    specs = []
+    for spec, skip in requirements or []:
+        unknown = [version for version in skip if version not in declared]
+        if unknown:
             raise HookError(
-                f"ci/config.yml: test.{key} must be a list of package specs"
+                f"ci/config.yml: test.{key}: {spec} skips "
+                f'{", ".join(unknown)}, which is not declared'
             )
-        lists.append(values)
-    return lists[0] or [], lists[1] or [], lists[2]
+        if python in skip:
+            print(f"hooks: {spec} is skipped on Python {python}", flush=True)
+            summarize([f"test.{key} skips {spec} on Python {python}", ""])
+        else:
+            specs.append(spec)
+    return specs
 
 
 def exact_spec(package: Path) -> str:
@@ -311,24 +350,31 @@ def install(args: argparse.Namespace) -> Path:
     )
     if not packages:
         raise HookError(f"{args.artifacts} holds no {args.kind} package")
-    requires, pip_requires, wheel_requires = test_requirements()
+    lists = test_requirements()
+
+    def specs(key: str) -> list[str]:
+        return specs_for(lists[key], key, args.python, declared)
+
     env_dir = args.work / "env"
     pip = [str(env_python(env_dir)), "-m", "pip", "install", "--no-input"]
     python = f"python {test_python(args.python)}"
     if args.kind == "wheel":
         conda_create(env_dir, python, "pip")
-        wheel_specs = requires if wheel_requires is None else wheel_requires
-        run([*pip, *map(str, packages), *wheel_specs])
+        key = (
+            "requires" if lists["wheel_requires"] is None else "wheel_requires"
+        )
+        run([*pip, *map(str, packages), *specs(key)])
     else:
         channel = args.work / "channel"
         stage_channel(packages, channel)
         conda_create(
             env_dir,
             python,
-            *requires,
+            *specs("requires"),
             *map(exact_spec, packages),
             channels=(channel.as_uri(),),
         )
+    pip_requires = specs("pip_requires")
     if pip_requires:
         run([*pip, *pip_requires])
     return env_dir

@@ -293,14 +293,14 @@ DPCTL_SyclPeerAccessToDPCTLType(sycl::ext::oneapi::peer_access PeerAccess);
 #endif
 
 /*!
- * @brief Gives the index of the given device with respective to all the other
- * devices of the same type in the device's platform.
+ * @brief Gives the index of the given device among the devices of the same
+ * backend and device type.
  *
- * The relative device id of a device (Device) is computed by looking up the
- * position of Device in the ``std::vector`` returned by calling the
- * ``get_devices(Device.get_info<sycl::info::device::device_type>())`` function
- * for Device's platform. A relative device id of -1 indicates that the relative
- * id could not be computed.
+ * The relative device id of a device (Device) is its position among the
+ * devices returned by ``sycl::device::get_devices()`` that have Device's
+ * backend and device type. This is the device number of a filter selector
+ * string. A relative device id of -1 indicates that the relative id could not
+ * be computed.
  *
  * @param    Device         A ``sycl::device`` object whose relative id is to be
  *                          computed.
@@ -312,7 +312,7 @@ int64_t DPCTL_GetRelativeDeviceId(const sycl::device &Device);
 
 /*!
  * @brief Gives the filter string which would select given root device if
- * used as argument to ``sycl::ext::oneapi::filter_selector``. Throws exception
+ * used as argument to ``DPCTLFilterSelector_Create``. Throws exception
  * if filter string can not be constructed.
  *
  * @param    Device         A ``sycl::device`` object whose filter selector

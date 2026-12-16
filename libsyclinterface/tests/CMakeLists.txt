@@ -1,3 +1,35 @@
+# Configured on its own, the tests build against an installed dpctl, found
+# with -DDpctl_DIR=$(python -m dpctl --cmakedir)
+if(NOT TARGET DPCTLSyclInterface)
+    cmake_minimum_required(VERSION 3.21...3.27 FATAL_ERROR)
+    project(dpctl_c_api_tests LANGUAGES C CXX)
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED True)
+    find_package(Dpctl REQUIRED)
+    # the package's copy of IntelSYCLConfig.cmake, next to dpctl-config.cmake
+    find_package(IntelSYCL REQUIRED PATHS ${Dpctl_DIR} NO_DEFAULT_PATH)
+    get_filename_component(_dpctl_dir "${Dpctl_INCLUDE_DIR}" DIRECTORY)
+    add_library(DPCTLSyclInterface SHARED IMPORTED)
+    if(WIN32)
+        set_target_properties(DPCTLSyclInterface PROPERTIES
+            IMPORTED_LOCATION "${_dpctl_dir}/DPCTLSyclInterface.dll"
+            IMPORTED_IMPLIB "${_dpctl_dir}/DPCTLSyclInterface.lib"
+        )
+    else()
+        set_target_properties(DPCTLSyclInterface PROPERTIES
+            IMPORTED_LOCATION "${_dpctl_dir}/libDPCTLSyclInterface.so"
+        )
+    endif()
+    set(_dpctl_capi_include_dir "${Dpctl_INCLUDE_DIR}/syclinterface")
+    # the SYCL runtime may not be loadable at build time, so list the tests
+    # when ctest runs
+    set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
+else()
+    set(_dpctl_capi_include_dir
+        "${CMAKE_CURRENT_SOURCE_DIR}/../include/syclinterface"
+    )
+endif()
+
 find_package(GTest REQUIRED)
 
 # We need thread support for gtest
@@ -29,6 +61,43 @@ file(GLOB_RECURSE
     sources ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 )
 
+set(_kernel_library_source ${CMAKE_CURRENT_SOURCE_DIR}/test_kernel_library.cpp)
+list(REMOVE_ITEM sources ${_kernel_library_source})
+if(DPCTL_SYCL_PROVIDER STREQUAL "AdaptiveCpp")
+    # AdaptiveCpp has no kernel bundles, kernel_id or free function kernels
+    list(REMOVE_ITEM sources
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_interface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_state_interface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_interface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_library_interface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit_local_accessor_arg.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit_raw_kernel_arg.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit_work_group_memory_arg.cpp
+    )
+else()
+    # Shared library with SYCL kernels loaded by the DPCTLKernelId_LoadLibrary tests
+    add_library(dpctl_test_kernel_library SHARED EXCLUDE_FROM_ALL
+        ${_kernel_library_source}
+    )
+    add_sycl_to_target(
+        TARGET dpctl_test_kernel_library
+        SOURCES ${_kernel_library_source}
+    )
+    if(_dpctl_sycl_targets)
+        target_compile_options(
+            dpctl_test_kernel_library
+            PRIVATE
+            ${_dpctl_sycl_target_compile_options}
+        )
+        target_link_options(
+            dpctl_test_kernel_library
+            PRIVATE
+            ${_dpctl_sycl_target_link_options}
+        )
+    endif()
+endif()
+
 # Add all dpctl sources into a single executable so that we can run coverage
 # analysis and generate a report.
 add_executable(dpctl_c_api_tests
@@ -51,6 +120,8 @@ add_sycl_to_target(
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_interface.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_bundle_state_interface.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_kernel_library_interface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_platform_invalid_filters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_manager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sycl_queue_submit.cpp
@@ -75,15 +146,23 @@ if(_dpctl_sycl_targets)
 endif()
 
 target_link_libraries(dpctl_c_api_tests
+    PRIVATE
     ${CMAKE_THREAD_LIBS_INIT}
     GTest::gtest_main
     GTest::GTest
     DPCTLSyclInterface
 )
+if(TARGET dpctl_test_kernel_library)
+    add_dependencies(dpctl_c_api_tests dpctl_test_kernel_library)
+    target_compile_definitions(dpctl_c_api_tests
+        PRIVATE
+        DPCTL_TEST_KERNEL_LIBRARY="$<TARGET_FILE:dpctl_test_kernel_library>"
+    )
+endif()
 target_include_directories(dpctl_c_api_tests
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../helper/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../include/syclinterface"
+    "${_dpctl_capi_include_dir}"
 )
 target_include_directories(dpctl_c_api_tests
     SYSTEM PRIVATE
@@ -180,11 +259,13 @@ endif()
 
 if(WIN32)
     # Windows has no rpath, and test discovery runs the executable after the
-    # link, so put DPCTLSyclInterface.dll next to it
+    # link, so put DPCTLSyclInterface.dll, and GTest's DLLs if it has any,
+    # next to it
     add_custom_command(TARGET dpctl_c_api_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:DPCTLSyclInterface>
+            $<TARGET_RUNTIME_DLLS:dpctl_c_api_tests>
             $<TARGET_FILE_DIR:dpctl_c_api_tests>
+        COMMAND_EXPAND_LISTS
     )
 endif()
 

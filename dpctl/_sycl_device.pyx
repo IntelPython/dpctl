@@ -242,6 +242,7 @@ cdef tuple _to_enum_tuple(
 
 
 cdef str _backend_type_to_filter_string_part(_backend_type BTy):
+    """ Returns the filter string part for the backend, or ``None``."""
     if BTy == _backend_type._CUDA:
         return "cuda"
     elif BTy == _backend_type._HIP:
@@ -253,20 +254,57 @@ cdef str _backend_type_to_filter_string_part(_backend_type BTy):
     elif BTy == _backend_type._OPENMP:
         return "openmp"
     else:
-        return "unknown"
+        return None
 
 
 cdef str _device_type_to_filter_string_part(_device_type DTy):
+    """ Returns the filter string part for the device type, or ``None``."""
     if DTy == _device_type._ACCELERATOR:
         return "accelerator"
-    elif DTy == _device_type._AUTOMATIC:
-        return "automatic"
     elif DTy == _device_type._CPU:
         return "cpu"
+    elif DTy == _device_type._CUSTOM:
+        return "custom"
     elif DTy == _device_type._GPU:
         return "gpu"
     else:
-        return "unknown"
+        return None
+
+
+cdef str _make_filter_string(
+    DPCTLSyclDeviceRef DRef,
+    bint include_backend,
+    bint include_device_type,
+    int64_t relId,
+):
+    """ Joins the requested parts of the filter string of a root device.
+
+    Raises ``ValueError`` if the backend or device type has no filter
+    string representation.
+    """
+    cdef list parts = []
+    if include_backend:
+        be_str = _backend_type_to_filter_string_part(
+            DPCTLDevice_GetBackend(DRef)
+        )
+        if be_str is None:
+            raise ValueError(
+                "The backend of this SyclDevice is not supported in filter "
+                "strings"
+            )
+        parts.append(be_str)
+    if include_device_type:
+        dt_str = _device_type_to_filter_string_part(
+            DPCTLDevice_GetDeviceType(DRef)
+        )
+        if dt_str is None:
+            raise ValueError(
+                "The device type of this SyclDevice is not supported in "
+                "filter strings"
+            )
+        parts.append(dt_str)
+    parts.append(str(relId))
+    return ":".join(parts)
 
 
 cdef void _init_helper(_SyclDevice device, DPCTLSyclDeviceRef DRef) except *:
@@ -324,22 +362,17 @@ cdef inline void _raise_invalid_peer_access(
     ]
     cdef _backend_type BTy1 = DPCTLDevice_GetBackend(dev._device_ref)
     cdef _backend_type BTy2 = DPCTLDevice_GetBackend(peer.get_device_ref())
+    be1 = _backend_type_to_filter_string_part(BTy1) or "unknown"
+    be2 = _backend_type_to_filter_string_part(BTy2) or "unknown"
     if (BTy1 != BTy2):
         raise ValueError(
-            f"Device with backend {_backend_type_to_filter_string_part(BTy1)} "
-            "cannot peer access device with backend "
-            f"{_backend_type_to_filter_string_part(BTy2)}"
+            f"Device with backend {be1} "
+            f"cannot peer access device with backend {be2}"
         )
     if (BTy1 not in _peer_access_backends):
-        raise ValueError(
-            "Peer access not supported for backend "
-            f"{_backend_type_to_filter_string_part(BTy1)}"
-        )
+        raise ValueError(f"Peer access not supported for backend {be1}")
     if (BTy2 not in _peer_access_backends):
-        raise ValueError(
-            "Peer access not supported for backend "
-            f"{_backend_type_to_filter_string_part(BTy2)}"
-        )
+        raise ValueError(f"Peer access not supported for backend {be2}")
     if (dev == peer):
         raise ValueError(
             "Peer access cannot be enabled between a device and itself"
@@ -347,7 +380,7 @@ cdef inline void _raise_invalid_peer_access(
     return
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _cached_filter_string(d : SyclDevice):
     """
     Internal utility to compute filter_string of input SyclDevice
@@ -362,20 +395,15 @@ def _cached_filter_string(d : SyclDevice):
             if the device is a root (unpartitioned) device.
 
     Raises:
-        ValueError: if the input device is a sub-device.
+        ValueError: if the input device is a sub-device, or its backend or
+        device type is not supported in filter strings.
     """
-    cdef _backend_type BTy
-    cdef _device_type DTy
     cdef int64_t relId = -1
     cdef SyclDevice cd = <SyclDevice> d
     relId = DPCTLDeviceMgr_GetRelativeId(cd._device_ref)
     if (relId == -1):
         raise ValueError("This SyclDevice is not a root device")
-    BTy = DPCTLDevice_GetBackend(cd._device_ref)
-    br_str = _backend_type_to_filter_string_part(BTy)
-    DTy = DPCTLDevice_GetDeviceType(cd._device_ref)
-    dt_str = _device_type_to_filter_string_part(DTy)
-    return ":".join((br_str, dt_str, str(relId)))
+    return _make_filter_string(cd._device_ref, True, True, relId)
 
 
 def _rebuild_device(str filter_string, str name):
@@ -406,7 +434,7 @@ cdef class SyclDevice(_SyclDevice):
 
     - by directly passing in a filter string to the class
       constructor. The filter string needs to conform to the
-      :oneapi_filter_selection:`DPC++ filter selector SYCL extension <>`.
+      :ref:`filter selector string <filter_selector_string>` syntax.
 
     :Example:
 
@@ -1152,7 +1180,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A one-tuple with the maximum allowed value for a 1D range
                 used to enqueue a kernel on the device.
         """
@@ -1175,7 +1203,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A two-tuple with the maximum allowed value for each
                 dimension of a 2D range used to enqueue a kernel on the device.
         """
@@ -1200,7 +1228,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A three-tuple with the maximum allowed value for
                 each dimension of a 3D range used to enqueue a kernel on
                 the device.
@@ -1219,7 +1247,7 @@ cdef class SyclDevice(_SyclDevice):
         :py:attr:`~has_aspect_custom`.
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 A three-tuple whose length depends on the number of
                 work-group dimensions supported by the device.
 
@@ -1295,7 +1323,7 @@ cdef class SyclDevice(_SyclDevice):
                 (4, 8, 16, 32, 64)
 
         Returns:
-            Tuple[int]:
+            tuple[int]:
                 Tuple of supported sub-group sizes.
         """
         cdef size_t *sg_sizes = NULL
@@ -1694,18 +1722,12 @@ cdef class SyclDevice(_SyclDevice):
         of the same name.
 
         Raises:
-            pickle.PicklingError: if the device is not a root device, or its
-                filter string has an ``unknown`` backend or device type.
+            pickle.PicklingError: if the device has no filter string.
         """
         try:
             filter_string = self.filter_string
         except ValueError as e:
             raise pickle.PicklingError(f"Cannot pickle {self!r}: {e}") from e
-        if "unknown" in filter_string.split(":")[:2]:
-            raise pickle.PicklingError(
-                f"Cannot pickle device '{self.name}': filter string "
-                f"'{filter_string}' can not select it"
-            )
         return _rebuild_device, (filter_string, self.name)
 
     def __copy__(self):
@@ -1729,7 +1751,7 @@ cdef class SyclDevice(_SyclDevice):
                 Number of sub-devices to partition into.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1755,7 +1777,7 @@ cdef class SyclDevice(_SyclDevice):
         with ``M`` compute units is created.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1801,7 +1823,7 @@ cdef class SyclDevice(_SyclDevice):
         affinity domain based on the ``domain`` parameter.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1845,7 +1867,7 @@ cdef class SyclDevice(_SyclDevice):
                     print("Device partitioning by affinity was not successful.")
 
         Args:
-            partition (Union[int, str, List[int]]):
+            partition (int | str | list[int]):
                 Specification to partition the device as follows:
 
                 - Specifying an int (``count``)
@@ -1866,7 +1888,7 @@ cdef class SyclDevice(_SyclDevice):
                     sub-device with ``M`` compute units is created.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Created sub-devices.
 
         Raises:
@@ -1961,7 +1983,7 @@ cdef class SyclDevice(_SyclDevice):
         device, i.e., if `is_composite` is ``False``.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 Tuple of component devices.
 
         Raises:
@@ -2451,7 +2473,7 @@ cdef class SyclDevice(_SyclDevice):
         describing half-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2473,7 +2495,7 @@ cdef class SyclDevice(_SyclDevice):
         describing single-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2495,7 +2517,7 @@ cdef class SyclDevice(_SyclDevice):
         describing double-precision floating-point capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.fp_config`]:
+            tuple[:class:`dpctl.fp_config`]:
                 Tuple of floating-point configuration flags.
 
         Raises:
@@ -2517,7 +2539,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic memory order capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported memory orders.
 
         Raises:
@@ -2538,7 +2560,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic fence order capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_order`]:
+            tuple[:class:`dpctl.memory_order`]:
                 Tuple of supported fence orders.
 
         Raises:
@@ -2559,7 +2581,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic memory scope capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported memory scopes.
 
         Raises:
@@ -2580,7 +2602,7 @@ cdef class SyclDevice(_SyclDevice):
         describing atomic fence scope capabilities of the device.
 
         Returns:
-            Tuple[:class:`dpctl.memory_scope`]:
+            tuple[:class:`dpctl.memory_scope`]:
                 Tuple of supported fence scopes.
 
         Raises:
@@ -2601,7 +2623,7 @@ cdef class SyclDevice(_SyclDevice):
         describing supported partition properties of the device.
 
         Returns:
-            Tuple[:class:`dpctl.partition_property`]:
+            tuple[:class:`dpctl.partition_property`]:
                 Tuple of supported partition properties.
 
         Raises:
@@ -2624,7 +2646,7 @@ cdef class SyclDevice(_SyclDevice):
         affinity domains of the device.
 
         Returns:
-            Tuple[str]:
+            tuple[str]:
                 Tuple of supported affinity domain names.
 
         Raises:
@@ -2701,6 +2723,9 @@ cdef class SyclDevice(_SyclDevice):
         Raises:
             ValueError:
                 If the device is a sub-device.
+
+                If the backend or device type of the device is not
+                supported in filter strings.
 
         :Example:
             .. code-block:: python
@@ -2808,6 +2833,9 @@ cdef class SyclDevice(_SyclDevice):
                 If no match for the device was found in the vector
                 returned by ``sycl::device::get_devices()``
 
+                If the requested backend or device type of the device is
+                not supported in filter strings.
+
         :Example:
             .. code-block:: python
 
@@ -2822,8 +2850,6 @@ cdef class SyclDevice(_SyclDevice):
         """
         cdef int relId = -1
         cdef DPCTLSyclDeviceRef pDRef = NULL
-        cdef _device_type DTy
-        cdef _backend_type BTy
 
         if include_backend:
             if include_device_type:
@@ -2845,22 +2871,9 @@ cdef class SyclDevice(_SyclDevice):
                 DPCTLDevice_Delete(pDRef)
                 raise ValueError("This SyclDevice is not a root device")
         else:
-            if include_backend:
-                BTy = DPCTLDevice_GetBackend(self._device_ref)
-                be_str = _backend_type_to_filter_string_part(BTy)
-                if include_device_type:
-                    DTy = DPCTLDevice_GetDeviceType(self._device_ref)
-                    dt_str = _device_type_to_filter_string_part(DTy)
-                    return ":".join((be_str, dt_str, str(relId)))
-                else:
-                    return ":".join((be_str, str(relId)))
-            else:
-                if include_device_type:
-                    DTy = DPCTLDevice_GetDeviceType(self._device_ref)
-                    dt_str = _device_type_to_filter_string_part(DTy)
-                    return ":".join((dt_str, str(relId)))
-                else:
-                    return str(relId)
+            return _make_filter_string(
+                self._device_ref, include_backend, include_device_type, relId
+            )
 
     def get_unpartitioned_parent_device(self):
         """ get_unpartitioned_parent_device()

@@ -26,6 +26,8 @@ import dpctl.compiler as dpc
 import dpctl.memory as dpm
 from dpctl.compiler.utils import parse_spirv_specializations
 
+from .helper import get_spirv_queue_or_skip
+
 
 def _get_opencl_queue_or_skip():
     try:
@@ -164,12 +166,12 @@ def _check_cpython_api_SyclKernel_Make(krn):
     )
     assert krn.get_function_name() == k2.get_function_name()
     assert krn.get_num_args() == k2.get_num_args()
-    assert krn.work_group_size == k2.work_group_size
+    assert krn.get_work_group_size() == k2.get_work_group_size()
 
     k3 = make_kernel_fn(krn.addressof_ref(), ctypes.c_void_p(None))
     assert k3.get_function_name() == "default_name"
     assert krn.get_num_args() == k3.get_num_args()
-    assert krn.work_group_size == k3.work_group_size
+    assert krn.get_work_group_size() == k3.get_work_group_size()
 
 
 def _check_multi_kernel_bundle(kb):
@@ -195,19 +197,19 @@ def _check_multi_kernel_bundle(kb):
 
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.get_work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.get_preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.get_private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.get_max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.get_max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.get_compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.get_compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(kb)
@@ -234,10 +236,7 @@ def test_create_kernel_bundle_from_source_ocl():
 
 @pytest.mark.unsupported_on_acpp
 def test_get_sycl_kernel_undefined_name():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
     spirv_file = get_spirv_abspath("multi_kernel.spv")
     with open(spirv_file, "rb") as fin:
         spirv = fin.read()
@@ -296,11 +295,30 @@ def test_create_kernel_bundle_from_invalid_src_ocl():
 
 
 @pytest.mark.unsupported_on_acpp
-def test_create_kernel_bundle_with_spec_const():
+def test_invalid_src_ocl_reports_build_log():
+    q = _get_opencl_queue_or_skip()
+    invalid_oclSrc = "kernel void add(global int* a) { a[0] = b; }"
+    with pytest.raises(dpc.SyclKernelBundleCompilationError) as e:
+        dpc.create_kernel_bundle_from_source(q, invalid_oclSrc)
+    assert "Build log:" in str(e.value)
+
+
+def test_create_kernel_bundle_from_non_contiguous_spirv():
     try:
         q = dpctl.SyclQueue()
     except dpctl.SyclQueueCreationError:
         pytest.skip("Could not create default queue")
+    spirv_file = get_spirv_abspath("multi_kernel.spv")
+    with open(spirv_file, "rb") as fin:
+        spirv = fin.read()
+    strided = np.frombuffer(spirv * 2, dtype=np.uint8)[::2]
+    with pytest.raises(ValueError):
+        dpc.create_kernel_bundle_from_spirv(q, strided)
+
+
+@pytest.mark.unsupported_on_acpp
+def test_create_kernel_bundle_with_spec_const():
+    q = get_spirv_queue_or_skip()
 
     spec_id = 0
     sp = dpc.SpecializationConstant(spec_id, "i4", 42)
@@ -332,10 +350,7 @@ def test_create_kernel_bundle_with_spec_const():
 
 @pytest.mark.unsupported_on_acpp
 def test_create_kernel_bundle_with_composite_spec_const():
-    try:
-        q = dpctl.SyclQueue()
-    except dpctl.SyclQueueCreationError:
-        pytest.skip("Could not create default queue")
+    q = get_spirv_queue_or_skip()
 
     # composite specialization constants are separated into individual
     # specialization constants with unique spec_ids
@@ -369,6 +384,109 @@ def test_create_kernel_bundle_with_composite_spec_const():
 
     # 1.0 * 10 + 2.5 = 12.5
     assert np.all(y == 12.5)
+
+
+def test_create_kernel_bundle_with_bfloat16_spec_const():
+    ml_dtypes = pytest.importorskip("ml_dtypes")
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Could not create default queue")
+
+    factor = ml_dtypes.bfloat16(1.5)
+    sp = dpc.SpecializationConstant(0, factor)
+
+    spirv_file = get_spirv_abspath("bfloat16_spec_const_kernel.spv")
+    with open(spirv_file, "br") as spv:
+        spv_bytes = spv.read()
+
+    kb = dpc.create_kernel_bundle_from_spirv(q, spv_bytes, specializations=[sp])
+    kernel = kb.get_sycl_kernel("_ZTS23Bfloat16SpecConstKernel")
+
+    n = 128
+    x = np.arange(1, n + 1, dtype="f4")
+    y = np.zeros_like(x)
+
+    x_usm = dpctl.memory.MemoryUSMDevice(x.nbytes, queue=q)
+    y_usm = dpctl.memory.MemoryUSMDevice(y.nbytes, queue=q)
+
+    e1 = q.memcpy_async(x_usm, x, x.nbytes)
+    e2 = q.submit(kernel, [x_usm, y_usm], [n], dEvents=[e1])
+    e3 = q.memcpy_async(y, y_usm, y.nbytes, [e2])
+
+    ht_e = q.keep_args_alive([x_usm], [e3])
+
+    e3.wait()
+    ht_e.wait()
+
+    assert np.array_equal(y, x * np.float32(factor))
+
+
+def test_spec_const_from_numpy_dtypes():
+    ml_dtypes = pytest.importorskip("ml_dtypes")
+    bf16 = dpc.SpecializationConstant(0, ml_dtypes.bfloat16(1.5))
+    assert bf16.size == 2
+    assert dpc.SpecializationConstant(0, "bfloat16", 1.5) == bf16
+    assert dpc.SpecializationConstant(0, ml_dtypes.bfloat16, 1.5) == bf16
+    assert dpc.SpecializationConstant(0, np.uint16(0x3FC0)) == bf16
+
+    assert dpc.SpecializationConstant(0, np.int32(42)) == (
+        dpc.SpecializationConstant(0, "i4", 42)
+    )
+    assert dpc.SpecializationConstant(0, np.float32, 2.5) == (
+        dpc.SpecializationConstant(0, "f4", 2.5)
+    )
+
+
+def test_spec_const_complex_half():
+    complex_half = np.dtype([("real", "f2"), ("imag", "f2")])
+    sp = dpc.SpecializationConstant(0, complex_half, (1.0, -2.0))
+    assert sp.size == 4
+    assert sp == dpc.SpecializationConstant(
+        0, np.array([1.0, -2.0], dtype="f2")
+    )
+    assert sp == dpc.SpecializationConstant(
+        0, np.array((1.0, -2.0), dtype=complex_half)[()]
+    )
+
+
+def test_spec_const_complex32():
+    ml_dtypes = pytest.importorskip("ml_dtypes", minversion="0.6")
+    sp = dpc.SpecializationConstant(0, ml_dtypes.complex32(1 - 2j))
+    assert sp.size == 4
+    assert sp == dpc.SpecializationConstant(0, "complex32", 1 - 2j)
+    assert sp == dpc.SpecializationConstant(
+        0, np.array([1.0, -2.0], dtype="f2")
+    )
+
+
+@pytest.mark.parametrize(
+    "value,dtype",
+    [(True, "?"), (42, "i8"), (2**63, "u8"), (2.5, "f8"), (1 - 2j, "c16")],
+)
+def test_spec_const_from_python_scalar(value, dtype):
+    sp = dpc.SpecializationConstant(0, value)
+    assert sp == dpc.SpecializationConstant(0, dtype, value)
+
+
+def test_spec_const_invalid_dtypes():
+    with pytest.raises(TypeError):
+        dpc.SpecializationConstant(0, object(), 42)
+    with pytest.raises(TypeError):
+        dpc.SpecializationConstant(0, "not_a_data_type", 42)
+    with pytest.raises(TypeError):
+        dpc.SpecializationConstant(0, "U4", "abc")
+
+
+def test_spirv_specializations_parser_bfloat16():
+    spirv_file = get_spirv_abspath("bfloat16_spec_const_kernel.spv")
+    with open(spirv_file, "rb") as spv:
+        spv_bytes = spv.read()
+    spec_consts = parse_spirv_specializations(spv_bytes)
+    assert len(spec_consts) == 1
+    # the parser reports the 16-bit member of the bfloat16
+    assert spec_consts[0].dtype == "u2"
+    assert spec_consts[0].itemsize == 2
 
 
 def test_specialization_constant_addressof_ref():
@@ -531,19 +649,19 @@ def test_create_kernel_bundle_from_sycl_source(queue_selector):
         assert 3 == krn.get_num_args()
         na = krn.num_args
         assert na == krn.get_num_args()
-        wgsz = krn.work_group_size
+        wgsz = krn.get_work_group_size()
         assert type(wgsz) is int
-        pwgszm = krn.preferred_work_group_size_multiple
+        pwgszm = krn.get_preferred_work_group_size_multiple()
         assert type(pwgszm) is int
-        pmsz = krn.private_mem_size
+        pmsz = krn.get_private_mem_size()
         assert type(pmsz) is int
-        vmnsg = krn.max_num_sub_groups
+        vmnsg = krn.get_max_num_sub_groups()
         assert type(vmnsg) is int
-        v = krn.max_sub_group_size
+        v = krn.get_max_sub_group_size()
         assert type(v) is int
-        cmnsg = krn.compile_num_sub_groups
+        cmnsg = krn.get_compile_num_sub_groups()
         assert type(cmnsg) is int
-        cmsgsz = krn.compile_sub_group_size
+        cmsgsz = krn.get_compile_sub_group_size()
         assert type(cmsgsz) is int
 
     _check_cpython_api_SyclKernelBundle_GetKernelBundleRef(prog)

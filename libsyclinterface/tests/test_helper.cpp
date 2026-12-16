@@ -79,6 +79,7 @@ TEST_F(TestHelperFns, ChkStrToDeviceType)
     EXPECT_THROW(DPCTL_StrToDeviceType("invalid"), std::runtime_error);
 }
 
+#ifndef __ADAPTIVECPP__
 TEST_F(TestHelperFns, ChkDPCTLBackendTypeToSyclBackend)
 {
     sycl::backend res = sycl::backend::ext_oneapi_level_zero;
@@ -128,6 +129,67 @@ TEST_F(TestHelperFns, ChkSyclBackendToDPCTLBackendType)
         DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::all));
     ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_UNKNOWN_BACKEND);
 }
+
+#else
+TEST_F(TestHelperFns, ChkDPCTLBackendTypeToSyclBackend)
+{
+    sycl::backend res = sycl::backend::level_zero;
+
+    EXPECT_NO_FATAL_FAILURE(res = DPCTL_DPCTLBackendTypeToSyclBackend(
+                                DPCTLSyclBackendType::DPCTL_CUDA));
+    ASSERT_TRUE(res == sycl::backend::cuda);
+
+    EXPECT_NO_FATAL_FAILURE(res = DPCTL_DPCTLBackendTypeToSyclBackend(
+                                DPCTLSyclBackendType::DPCTL_HIP));
+    ASSERT_TRUE(res == sycl::backend::hip);
+
+    EXPECT_NO_FATAL_FAILURE(res = DPCTL_DPCTLBackendTypeToSyclBackend(
+                                DPCTLSyclBackendType::DPCTL_OPENCL));
+    ASSERT_TRUE(res == sycl::backend::ocl);
+
+    EXPECT_NO_FATAL_FAILURE(res = DPCTL_DPCTLBackendTypeToSyclBackend(
+                                DPCTLSyclBackendType::DPCTL_LEVEL_ZERO));
+    ASSERT_TRUE(res == sycl::backend::level_zero);
+
+    EXPECT_NO_FATAL_FAILURE(res = DPCTL_DPCTLBackendTypeToSyclBackend(
+                                DPCTLSyclBackendType::DPCTL_OPENMP));
+    ASSERT_TRUE(res == sycl::backend::omp);
+
+    EXPECT_THROW(DPCTL_DPCTLBackendTypeToSyclBackend(
+                     DPCTLSyclBackendType::DPCTL_ALL_BACKENDS),
+                 std::runtime_error);
+
+    EXPECT_THROW(DPCTL_DPCTLBackendTypeToSyclBackend(
+                     DPCTLSyclBackendType::DPCTL_UNKNOWN_BACKEND),
+                 std::runtime_error);
+}
+
+TEST_F(TestHelperFns, ChkSyclBackendToDPCTLBackendType)
+{
+    DPCTLSyclBackendType DTy = DPCTLSyclBackendType::DPCTL_UNKNOWN_BACKEND;
+
+    EXPECT_NO_FATAL_FAILURE(
+        DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::level_zero));
+    ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_LEVEL_ZERO);
+
+    EXPECT_NO_FATAL_FAILURE(
+        DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::ocl));
+    ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_OPENCL);
+
+    EXPECT_NO_FATAL_FAILURE(
+        DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::cuda));
+    ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_CUDA);
+
+    EXPECT_NO_FATAL_FAILURE(
+        DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::hip));
+    ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_HIP);
+
+    EXPECT_NO_FATAL_FAILURE(
+        DTy = DPCTL_SyclBackendToDPCTLBackendType(sycl::backend::omp));
+    ASSERT_TRUE(DTy == DPCTLSyclBackendType::DPCTL_OPENMP);
+}
+
+#endif
 
 TEST_F(TestHelperFns, ChkDPCTLDeviceTypeToSyclDeviceType)
 {
@@ -187,6 +249,7 @@ TEST_F(TestHelperFns, SyclDeviceTypeToDPCTLDeviceType)
     ASSERT_TRUE(DTy == DPCTLSyclDeviceType::DPCTL_CUSTOM);
 }
 
+#ifndef __ADAPTIVECPP__
 TEST_F(TestHelperFns, ChkDPCTLPeerAccessTypeToSycl)
 {
     sycl::ext::oneapi::peer_access peer_type =
@@ -215,6 +278,7 @@ TEST_F(TestHelperFns, ChkSyclPeerAccessToDPCTLType)
             sycl::ext::oneapi::peer_access::atomics_supported));
     ASSERT_TRUE(PTy == DPCTLPeerAccessType::atomics_supported);
 }
+#endif
 
 TEST_F(TestHelperFns, ChkDPCTLAspectTypeToSupportedSyclAspect)
 {

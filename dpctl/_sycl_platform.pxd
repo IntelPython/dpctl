@@ -26,7 +26,10 @@ from libcpp cimport bool
 from ._backend cimport DPCTLSyclDeviceSelectorRef, DPCTLSyclPlatformRef
 
 
-cdef class _SyclPlatform:
+cdef public api class _SyclPlatform [
+    object Py_SyclPlatformObject,
+    type Py_SyclPlatformType
+]:
     ''' A helper metaclass to abstract a ``sycl::platform`` instance.
     '''
     cdef DPCTLSyclPlatformRef _platform_ref
@@ -35,7 +38,10 @@ cdef class _SyclPlatform:
     cdef const char *_version
 
 
-cdef class SyclPlatform(_SyclPlatform):
+cdef public api class SyclPlatform(_SyclPlatform) [
+    object PySyclPlatformObject,
+    type PySyclPlatformType
+]:
     @staticmethod
     cdef SyclPlatform _create(DPCTLSyclPlatformRef dref)
     cdef int _init_from_cstring(self, const char *string)

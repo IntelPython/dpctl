@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <string>
 #include <sycl/sycl.hpp>
 
 using namespace sycl;
@@ -181,6 +182,29 @@ TEST_P(TestDPCTLSyclKernelBundleInterface, ChkCreateFromSpirvWithCompileOpts)
     DPCTLKernelBundle_Delete(KB);
 }
 
+TEST_P(TestDPCTLSyclKernelBundleInterface, ChkCreateFromSpirvWithBuildLog)
+{
+    auto Log = DPCTLKernelBuildLog_Create();
+    auto KB = DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+        CRef, DRef, spirvBuffer.data(), spirvFileSize, nullptr, 0, nullptr,
+        Log);
+    ASSERT_TRUE(KB != nullptr);
+    EXPECT_TRUE(DPCTLKernelBundle_HasKernel(KB, "add"));
+    EXPECT_STREQ(DPCTLKernelBuildLog_Get(Log), "");
+    DPCTLKernelBundle_Delete(KB);
+
+    KB = DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+        CRef, DRef, spirvBuffer.data(), spirvFileSize, nullptr, 0, nullptr,
+        nullptr);
+    ASSERT_TRUE(KB != nullptr);
+    DPCTLKernelBundle_Delete(KB);
+
+    EXPECT_TRUE(DPCTLKernelBundle_CreateFromSpirvWithBuildLog(
+                    nullptr, DRef, spirvBuffer.data(), spirvFileSize, nullptr,
+                    0, nullptr, Log) == nullptr);
+    DPCTLKernelBuildLog_Delete(Log);
+}
+
 TEST_P(TestDPCTLSyclKernelBundleInterface, ChkHasKernelNullKernelBundle)
 {
 
@@ -308,6 +332,33 @@ TEST_P(TestOCLKernelBundleFromSource, CheckCreateFromOCLSourceNullCompileOpts)
     EXPECT_TRUE(DPCTLKernelBundle_HasKernel(KB, "add"));
     EXPECT_TRUE(DPCTLKernelBundle_HasKernel(KB, "axpy"));
     DPCTLKernelBundle_Delete(KB);
+}
+
+TEST_P(TestOCLKernelBundleFromSource, CheckCreateFromOCLSourceWithBuildLog)
+{
+    const char *InvalidCLProgramStr = R"CLC(
+        kernel void add(global int* a) { a[0] = b; }
+    )CLC";
+    auto Log = DPCTLKernelBuildLog_Create();
+    auto KB = DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+        CRef, DRef, InvalidCLProgramStr, CompileOpts, Log);
+    EXPECT_TRUE(KB == nullptr);
+    std::string LogStr = DPCTLKernelBuildLog_Get(Log);
+    EXPECT_NE(LogStr.find("Build log:"), std::string::npos);
+    DPCTLKernelBuildLog_Delete(Log);
+
+    Log = DPCTLKernelBuildLog_Create();
+    KB = DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+        CRef, DRef, CLProgramStr, CompileOpts, Log);
+    ASSERT_TRUE(KB != nullptr);
+    EXPECT_TRUE(DPCTLKernelBundle_HasKernel(KB, "add"));
+    EXPECT_STREQ(DPCTLKernelBuildLog_Get(Log), "");
+    DPCTLKernelBundle_Delete(KB);
+    DPCTLKernelBuildLog_Delete(Log);
+
+    KB = DPCTLKernelBundle_CreateFromOCLSourceWithBuildLog(
+        CRef, DRef, InvalidCLProgramStr, CompileOpts, nullptr);
+    EXPECT_TRUE(KB == nullptr);
 }
 
 TEST_P(TestOCLKernelBundleFromSource, CheckGetKernelOCLSource)

@@ -100,6 +100,7 @@ dpctl/_sycl_queue_manager.h
 dpctl/memory/_memory.h
 
 # moved cmake scripts
+dpctl/cmake
 dpctl/resources/cmake
 
 # asv artifacts

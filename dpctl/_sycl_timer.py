@@ -57,7 +57,7 @@ class QueueBarrierDeviceTimer(BaseDeviceTimer):
     __slots__ = []
 
     def __init__(self, sycl_queue):
-        super(QueueBarrierDeviceTimer, self).__init__(sycl_queue)
+        super().__init__(sycl_queue)
 
     def get_event(self):
         return self.queue.submit_barrier()
@@ -70,7 +70,7 @@ class OrderManagerDeviceTimer(BaseDeviceTimer):
         import dpctl.utils._seq_order_keeper as s_ok
         from dpctl.utils import SequentialOrderManager as seq_om
 
-        super(OrderManagerDeviceTimer, self).__init__(sycl_queue)
+        super().__init__(sycl_queue)
         self._order_manager = seq_om[self.queue]
         self._submit_empty_task_fn = s_ok._submit_empty_task
 
@@ -163,7 +163,7 @@ class SyclTimer:
             Default: :py:func:`timeit.default_timer`.
         device_timer (Literal["queue_barrier", "order_manager"], optional):
             Device timing method. Default: "queue_barrier".
-        time_scale (Union[int, float], optional):
+        time_scale (int | float, optional):
             Ratio of one second and the unit of time-scale of interest.
             Default: ``1``.
     """
@@ -181,7 +181,7 @@ class SyclTimer:
                 Default: :meth:`timeit.default_timer`.
             device_timer (Literal["queue_barrier", "order_manager"], optional):
                 Device timing method. Default: "queue_barrier"
-            time_scale (Union[int, float], optional):
+            time_scale (int | float, optional):
                 Scaling factor applied to durations measured by
                 the host_timer. Default: ``1``.
         """

@@ -347,7 +347,7 @@ cdef class SyclEvent(_SyclEvent):
         on this event. Transitive dependencies are not listed.
 
         Returns:
-            List[:class:`dpctl.SyclEvent`]:
+            list[:class:`dpctl.SyclEvent`]:
                 List of event objects that directly depend on this event.
         """
         cdef DPCTLEventVectorRef EVRef = DPCTLEvent_GetWaitList(

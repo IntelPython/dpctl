@@ -26,6 +26,7 @@ import dpctl
 from .helper import (
     create_invalid_capsule,
     get_sub_device_or_skip,
+    is_adaptivecpp,
     skip_if_usm_unsupported,
 )
 
@@ -82,6 +83,12 @@ def test_context_not_equals():
         ctx_gpu = dpctl.SyclContext("gpu")
     except dpctl.SyclContextCreationError:
         pytest.skip()
+    if is_adaptivecpp() and any(
+        d.backend == dpctl.backend_type.cuda for d in ctx_gpu.get_devices()
+    ):
+        pytest.skip(
+            "AdaptiveCpp hashes the contexts of cuda:0 and the CPU equally"
+        )
     try:
         ctx_cpu = dpctl.SyclContext("cpu")
     except dpctl.SyclContextCreationError:

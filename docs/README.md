@@ -17,6 +17,13 @@ The following tools are needed in order to build the documentation for dpctl:
 - `Doxyrest` [optional]
 - `Lua` [optional]
 
+The Python packages needed to build dpctl and its documentation are listed in
+`docs/requirements.txt`:
+
+```bash
+pip install -r docs/requirements.txt
+```
+
 `Doxyrest` and `Lua` are needed to generate `rst` files from the `Doxygen`
 output and add them to a consolidate `Sphinx` generated site. It is preferred
 that the latest `Doxyrest` binary is installed from
@@ -34,7 +41,7 @@ Generating The Documentation
 
 The helper script ``scripts/gen_docs.py`` is the preferred way to generate the
 documentation. The generated documentation HTML pages are installed to the
-``CMAKE_INSTALL_PREFIX/docs`` directory.
+``docs`` directory in the CMake build directory.
 
 ----------------------------
 ```bash

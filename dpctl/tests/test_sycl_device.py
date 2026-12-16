@@ -95,11 +95,10 @@ def test_filter_string_property():
     """
     devices = dpctl.get_devices()
     for d in devices:
-        if d.default_selector_score >= 0:
-            dev_id = d.filter_string
-            d_r = dpctl.SyclDevice(dev_id)
-            assert d == d_r
-            assert hash(d) == hash(d_r)
+        dev_id = d.filter_string
+        d_r = dpctl.SyclDevice(dev_id)
+        assert d == d_r
+        assert hash(d) == hash(d_r)
 
 
 def test_filter_string_method():
@@ -110,15 +109,14 @@ def test_filter_string_method():
     for d in devices:
         for be in [True, False]:
             for dt in [True, False]:
-                if d.default_selector_score >= 0:
-                    dev_id = d.get_filter_string(
-                        include_backend=be, include_device_type=dt
-                    )
-                    d_r = dpctl.SyclDevice(dev_id)
-                    assert d == d_r, "Failed "
-                    assert hash(d) == hash(
-                        d_r
-                    ), "Hash equality is inconsistent with __eq__"
+                dev_id = d.get_filter_string(
+                    include_backend=be, include_device_type=dt
+                )
+                d_r = dpctl.SyclDevice(dev_id)
+                assert d == d_r, "Failed "
+                assert hash(d) == hash(
+                    d_r
+                ), "Hash equality is inconsistent with __eq__"
 
 
 def test_hashing_of_device():

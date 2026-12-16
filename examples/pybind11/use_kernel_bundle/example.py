@@ -1,6 +1,6 @@
 #                      Data Parallel Control (dpctl)
 #
-# Copyright 2022 Intel Corporation
+# Copyright 2026 Intel Corporation
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,13 +14,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from skbuild import setup
+# coding: utf-8
 
-setup(
-    name="use_kernel",
-    version="0.0.1",
-    description="an example of SYCL-powered Python package (with pybind11)",
-    author="Intel Scripting",
-    license="Apache 2.0",
-    packages=["use_kernel"],
-)
+import numpy as np
+import use_kernel_bundle as ukb
+
+import dpctl
+import dpctl.compiler as dpc
+import dpctl.memory as dpm
+
+q = dpctl.SyclQueue()
+kid = ukb.scale_kernel_id()
+
+kb = dpc.get_kernel_bundle(q, kernel_ids=[kid], state="input")
+kb = ukb.set_scale_factor(kb, 3)
+exe = dpc.build(kb)
+
+x = np.arange(10, dtype="i4")
+mem = dpm.MemoryUSMDevice(x.nbytes, queue=q)
+mem.copy_from_host(x.view("u1"))
+ukb.scale(q, exe, mem).wait()
+mem.copy_to_host(x.view("u1"))
+print(x)

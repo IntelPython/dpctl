@@ -77,6 +77,10 @@ void check_platform_backend(__dpctl_keep const DPCTLSyclPlatformRef PRef)
             return true;
         case DPCTLSyclBackendType::DPCTL_OPENCL:
             return true;
+#ifdef __ADAPTIVECPP__
+        case DPCTLSyclBackendType::DPCTL_OPENMP:
+            return true;
+#endif
         default:
             return false;
         }

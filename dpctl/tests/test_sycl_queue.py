@@ -98,6 +98,10 @@ def test_context_not_equals():
         gpuQ = dpctl.SyclQueue("gpu")
     except dpctl.SyclQueueCreationError:
         pytest.skip()
+    if is_adaptivecpp() and gpuQ.sycl_device.backend == dpctl.backend_type.cuda:
+        pytest.skip(
+            "AdaptiveCpp hashes the contexts of cuda:0 and the CPU equally"
+        )
     ctx_gpu = gpuQ.get_sycl_context()
     try:
         cpuQ = dpctl.SyclQueue("cpu")

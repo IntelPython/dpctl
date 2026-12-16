@@ -43,12 +43,12 @@ and `pybind11` examples accept `-DDPCTL_SYCL_PROVIDER=AdaptiveCpp` to build with
 AdaptiveCpp rather than Intel DPC++:
 
 ```bash
-CC=clang CXX=acpp python setup.py build_ext --inplace -G Ninja -- \
-    -DDPCTL_SYCL_PROVIDER=AdaptiveCpp
+CC=clang CXX=acpp python -m pip install --no-build-isolation -e . \
+    --config-settings=cmake.define.DPCTL_SYCL_PROVIDER=AdaptiveCpp
 ```
 
-The `onemkl_gemv` and `use_dpctl_sycl_kernel` examples require Intel DPC++, see
-their READMEs.
+The `onemkl_gemv`, `use_dpctl_sycl_kernel` and `use_kernel_bundle` examples
+require Intel DPC++, see their READMEs.
 
 
 [platform]: https://intelpython.github.io/dpctl/latest/docfiles/user_guides/manual/dpctl/platforms.html

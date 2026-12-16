@@ -27,6 +27,7 @@
 #include "Config/dpctl_config.h"
 #include "dpctl_sycl_context_interface.h"
 #include "dpctl_sycl_device_interface.h"
+#include "dpctl_sycl_device_manager.h"
 #include "dpctl_sycl_device_selector_interface.h"
 #include "dpctl_sycl_kernel_bundle_interface.h"
 #include "dpctl_sycl_kernel_interface.h"
@@ -201,6 +202,66 @@ TEST_P(TestDPCTLSyclKernelInterface, CheckGetCompileSubGroupSize)
     EXPECT_TRUE(axpy_csg_sz >= 0);
 }
 
+TEST_P(TestDPCTLSyclKernelInterface, CheckGetDevices)
+{
+    auto DVRef = DPCTLKernel_GetDevices(AddKRef);
+    ASSERT_TRUE(DVRef);
+    ASSERT_EQ(DPCTLDeviceVector_Size(DVRef), 1ul);
+    auto D = DPCTLDeviceVector_GetAt(DVRef, 0);
+    EXPECT_TRUE(DPCTLDevice_AreEq(D, DRef));
+    DPCTLDevice_Delete(D);
+    DPCTLDeviceVector_Delete(DVRef);
+}
+
+TEST_P(TestDPCTLSyclKernelInterface, CheckQueriesForDevice)
+{
+    EXPECT_EQ(DPCTLKernel_GetWorkGroupSizeForDevice(AddKRef, DRef),
+              DPCTLKernel_GetWorkGroupSize(AddKRef));
+    EXPECT_EQ(
+        DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(AddKRef, DRef),
+        DPCTLKernel_GetPreferredWorkGroupSizeMultiple(AddKRef));
+    EXPECT_EQ(DPCTLKernel_GetPrivateMemSizeForDevice(AddKRef, DRef),
+              DPCTLKernel_GetPrivateMemSize(AddKRef));
+    EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroupsForDevice(AddKRef, DRef),
+              DPCTLKernel_GetMaxNumSubGroups(AddKRef));
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSizeForDevice(AddKRef, DRef),
+              DPCTLKernel_GetMaxSubGroupSize(AddKRef));
+    EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroupsForDevice(AddKRef, DRef),
+              DPCTLKernel_GetCompileNumSubGroups(AddKRef));
+    EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSizeForDevice(AddKRef, DRef),
+              DPCTLKernel_GetCompileSubGroupSize(AddKRef));
+    EXPECT_GT(DPCTLKernel_GetWorkGroupSizeForDevice(AddKRef, DRef), 0ul);
+    EXPECT_EQ(DPCTLKernel_GetWorkGroupSizeForDevice(AddKRef, nullptr), 0ul);
+}
+
+TEST_P(TestDPCTLSyclKernelInterface, CheckQueriesForForeignDevice)
+{
+    auto Devs = DPCTLDeviceMgr_GetDevices(DPCTLSyclDeviceType::DPCTL_ALL);
+    size_t N = DPCTLDeviceVector_Size(Devs);
+    size_t NumForeign = 0;
+    for (size_t i = 0; i < N; ++i) {
+        auto D = DPCTLDeviceVector_GetAt(Devs, i);
+        if (!DPCTLDevice_AreEq(D, DRef)) {
+            ++NumForeign;
+            EXPECT_EQ(DPCTLKernel_GetWorkGroupSizeForDevice(AddKRef, D), 0ul);
+            EXPECT_EQ(DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(
+                          AddKRef, D),
+                      0ul);
+            EXPECT_EQ(DPCTLKernel_GetPrivateMemSizeForDevice(AddKRef, D), 0ul);
+            EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroupsForDevice(AddKRef, D), 0u);
+            EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSizeForDevice(AddKRef, D), 0u);
+            EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroupsForDevice(AddKRef, D),
+                      0u);
+            EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSizeForDevice(AddKRef, D),
+                      0u);
+        }
+        DPCTLDevice_Delete(D);
+    }
+    DPCTLDeviceVector_Delete(Devs);
+    if (NumForeign == 0)
+        GTEST_SKIP_("Needs a second device");
+}
+
 INSTANTIATE_TEST_SUITE_P(TestKernelInterfaceFunctions,
                          TestDPCTLSyclKernelInterface,
                          ::testing::Values("opencl:gpu:0", "opencl:cpu:0"));
@@ -270,4 +331,26 @@ TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetCompileSubGroupSizeNullKRef)
     DPCTLSyclKernelRef NullKRef = nullptr;
 
     ASSERT_EQ(DPCTLKernel_GetCompileSubGroupSize(NullKRef), 0);
+}
+
+TEST_F(TestDPCTLSyclKernelNullArgs, CheckGetDevicesNullKRef)
+{
+    ASSERT_TRUE(DPCTLKernel_GetDevices(Null_KRef) == nullptr);
+}
+
+TEST_F(TestDPCTLSyclKernelNullArgs, CheckQueriesForDeviceNullArgs)
+{
+    auto DS = DPCTLDefaultSelector_Create();
+    auto DRef = DPCTLDevice_CreateFromSelector(DS);
+    DPCTLDeviceSelector_Delete(DS);
+    EXPECT_EQ(DPCTLKernel_GetWorkGroupSizeForDevice(Null_KRef, DRef), 0ul);
+    EXPECT_EQ(
+        DPCTLKernel_GetPreferredWorkGroupSizeMultipleForDevice(Null_KRef, DRef),
+        0ul);
+    EXPECT_EQ(DPCTLKernel_GetPrivateMemSizeForDevice(Null_KRef, DRef), 0ul);
+    EXPECT_EQ(DPCTLKernel_GetMaxNumSubGroupsForDevice(Null_KRef, DRef), 0u);
+    EXPECT_EQ(DPCTLKernel_GetMaxSubGroupSizeForDevice(Null_KRef, DRef), 0u);
+    EXPECT_EQ(DPCTLKernel_GetCompileNumSubGroupsForDevice(Null_KRef, DRef), 0u);
+    EXPECT_EQ(DPCTLKernel_GetCompileSubGroupSizeForDevice(Null_KRef, DRef), 0u);
+    DPCTLDevice_Delete(DRef);
 }

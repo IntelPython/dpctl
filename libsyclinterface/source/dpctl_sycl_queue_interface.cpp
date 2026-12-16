@@ -36,6 +36,7 @@
 #include <stdint.h>
 
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <optional>
 #include <sstream>
@@ -112,6 +113,12 @@ using namespace sycl;
         case DPCTL_FLOAT64_T:                                                  \
         {                                                                      \
             auto la = local_accessor<double, NDIM>(R, CGH);                    \
+            CGH.set_arg(IDX, la);                                              \
+            return true;                                                       \
+        }                                                                      \
+        case DPCTL_BYTES16_T:                                                  \
+        {                                                                      \
+            auto la = local_accessor<complexNumber, NDIM>(R, CGH);             \
             CGH.set_arg(IDX, la);                                              \
             return true;                                                       \
         }                                                                      \
@@ -223,6 +230,13 @@ bool set_kernel_arg(handler &cgh,
     case DPCTL_FLOAT64_T:
         cgh.set_arg(idx, *(double *)Arg);
         break;
+    case DPCTL_BYTES16_T:
+    {
+        complexNumber Val;
+        std::memcpy(&Val, Arg, sizeof(Val));
+        cgh.set_arg(idx, Val);
+        break;
+    }
     case DPCTL_VOID_PTR:
         cgh.set_arg(idx, Arg);
         break;
@@ -686,6 +700,11 @@ DPCTLQueue_Memcpy(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         sycl::event ev;
         try {
             ev = Q->memcpy(Dest, Src, Count);
@@ -713,6 +732,11 @@ DPCTLQueue_MemcpyWithEvents(__dpctl_keep const DPCTLSyclQueueRef QRef,
     event ev;
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         try {
             ev = Q->submit([&](handler &cgh) {
                 if (DepEvents)
@@ -746,6 +770,11 @@ DPCTLQueue_CopyData(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         sycl::event ev;
         try {
             // Copy uint8_t elements (1 byte each), so Count is a byte count.
@@ -774,6 +803,11 @@ DPCTLQueue_CopyDataWithEvents(__dpctl_keep const DPCTLSyclQueueRef QRef,
 {
     auto Q = unwrap<queue>(QRef);
     if (Q) {
+        if (Count != 0 && (!Dest || !Src)) {
+            error_handler("NULL pointer argument in memory copy operation.",
+                          __FILE__, __func__, __LINE__);
+            return nullptr;
+        }
         try {
             std::vector<event> dep_events;
             if (DepEvents) {

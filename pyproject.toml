@@ -1,16 +1,11 @@
 [build-system]
-build-backend = "setuptools.build_meta"
+build-backend = "scikit_build_core.build"
 requires = [
   # TODO: keep in sync with [project.dependencies]
-  "wheel>=0.43",
-  "build>=1.1",
-  "setuptools>=63.0.0",
-  "scikit-build>=0.17.0,<1.0",
-  "ninja>=1.11.1; platform_system!='Windows'",
-  "cmake>=3.29.0",
+  "scikit-build-core>=1.0",
+  "setuptools-scm>=8",
   "cython>=3.1.0",
-  # WARNING: check with doc how to upgrade
-  "versioneer[toml]==0.29"
+  "cython-cmake>=0.2"
 ]
 
 [project]
@@ -40,10 +35,8 @@ dependencies = [
   # TODO: keep in sync with [build-system.requires] and /conda-recipe/meta.yaml
   # This restrictions are for dependabot, actual restrictions are set with
   # conda.
-  # TODO: populate it during build process
-  # TODO: do we have to set sycl runtime dependencies here
-  # "dpcpp-cpp-rt>=0.59.0",
-  # "intel-cmplr-lib-rt>=0.59.0"
+  # The SYCL runtime is the dpcpp_rt extra, as source builds use the compiler's;
+  # the wheels require it, see [tool.gh-ci]
   "numpy>=2.0.0"
 ]
 description = "A lightweight Python wrapper for a subset of SYCL."
@@ -61,7 +54,7 @@ requires-python = ">=3.11"
 
 [project.optional-dependencies]
 benchmark = ["asv>=0.6", "numpy"]
-coverage = ["Cython>=3.1.0", "pytest", "coverage"]
+coverage = ["Cython>=3.1.0", "pytest", "coverage", "ml_dtypes"]
 docs = [
   "Cython>=3.1.0",
   "graphviz",
@@ -75,6 +68,7 @@ docs = [
   "sphinxcontrib-programoutput",
   "sphinxcontrib-spelling"
 ]
+dpcpp_rt = ["intel-cmplr-lib-rt>=2026.0", "intel-sycl-rt>=2026.0"]
 
 [project.urls]
 Changelog = "https://github.com/IntelPython/dpctl/blob/master/CHANGELOG.md"
@@ -84,7 +78,6 @@ Issues = "https://github.com/IntelPython/dpctl/issues"
 Repository = "https://github.com/IntelPython/dpctl.git"
 
 [tool.black]
-exclude = "dpctl/_version.py"
 line-length = 80
 
 [tool.cibuildwheel]
@@ -154,6 +147,9 @@ source = [
 [tool.cython-lint]
 max-line-length = 80
 
+[[tool.dynamic-metadata]]
+provider = { path = "scripts", module = "_version_provider" }
+
 [tool.gh-ci.pin-compatible]
 # What the wheels need at run time, which conda packages get from the recipe:
 # each >= the version the build installed of what it maps to, < its next major
@@ -166,13 +162,11 @@ force_grid_wrap = 0
 include_trailing_comma = true
 line_length = 80
 multi_line_output = 3
-skip = ["dpctl/_version.py"]
 use_parentheses = true
 
 [tool.pytest.ini_options]
 addopts = [
   "--junitxml=junit.xml",
-  "--ignore=setup.py",
   "--ignore=run_test.py",
   "--tb=native",
   "--strict-markers",
@@ -192,9 +186,73 @@ norecursedirs = [
   "conda-recipe"
 ]
 
-[tool.versioneer]
-VCS = "git"
-parentdir_prefix = "dpctl-"
-style = "pep440"
-versionfile_build = "dpctl/_version.py"
-versionfile_source = "dpctl/_version.py"
+[tool.scikit-build]
+build-dir = "build/{wheel_tag}"
+cmake.version = ">=3.29"
+minimum-version = "build-system.requires"
+sdist.include = [
+  "dpctl/apis/include/*.h",
+  "dpctl/tests/_c_ext.c"
+]
+wheel.exclude = [
+  "dpctl/**/CMakeLists.txt",
+  "dpctl/**/*.pyx",
+  "!dpctl/tests/*.pyx",
+  "dpctl/**/*.pxi",
+  "dpctl/**/*.hpp",
+  "!dpctl/include/**",
+  "dpctl/.gitignore",
+  "dpctl/apis/",
+  "dpctl/utils/src/"
+]
+wheel.packages = ["dpctl"]
+
+[[tool.scikit-build.generate]]
+path = "dpctl/_version.py"
+template = '''
+__version__ = version = "${version}"
+'''
+
+[tool.towncrier]
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+ignore = ["README.md", "_template.md"]
+issue_format = "[gh-{issue}](https://github.com/IntelPython/dpctl/pull/{issue})"
+start_string = "<!-- towncrier release notes start -->\n"
+template = "changelog.d/_template.md"
+title_format = "## [{version}] - {project_date}"
+
+[[tool.towncrier.type]]
+directory = "breaking"
+name = "Breaking changes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "maintenance"
+name = "Maintenance"
+showcontent = true

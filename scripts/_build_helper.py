@@ -15,6 +15,7 @@
 # limitations under the License.
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,14 +78,16 @@ def resolve_compilers(
     return c_compiler, cxx_compiler
 
 
-def run(cmd: list[str], env: dict[str, str] = None, cwd: str = None):
+def run(
+    cmd: list[str], env: dict[str, str] | None = None, cwd: str | None = None
+):
     print("+", " ".join(cmd))
     subprocess.check_call(
         cmd, env=env or os.environ.copy(), cwd=cwd or os.getcwd()
     )
 
 
-def capture_cmd_output(cmd: list[str], cwd: str = None):
+def capture_cmd_output(cmd: list[str], cwd: str | None = None):
     print("+", " ".join(cmd))
     return (
         subprocess.check_output(cmd, cwd=cwd or os.getcwd())
@@ -102,13 +105,13 @@ def log_cmake_args(cmake_args: list[str], script: str):
 
 
 def make_cmake_args(
-    c_compiler: str = None,
-    cxx_compiler: str = None,
+    c_compiler: str | None = None,
+    cxx_compiler: str | None = None,
     level_zero: bool = True,
     glog: bool = False,
     verbose: bool = False,
     sycl_provider: str = "Intel",
-    other_opts: str = None,
+    other_opts: str | None = None,
 ):
     args = [
         f"-DCMAKE_C_COMPILER:PATH={c_compiler}" if c_compiler else "",
@@ -127,55 +130,49 @@ def make_cmake_args(
     return args
 
 
-def build_extension(
+def build_and_install(
     setup_dir: str,
     env: dict[str, str],
     cmake_args: list[str],
-    cmake_executable: str = None,
-    generator: str = None,
-    build_type: str = None,
+    build_dir: str | None = None,
+    cmake_executable: str | None = None,
+    generator: str | None = None,
+    build_type: str | None = None,
+    editable: bool = True,
 ):
-    cmd = [sys.executable, "setup.py", "build_ext", "--inplace"]
-    if cmake_executable:
-        cmd.append(f"--cmake-executable={cmake_executable}")
-    if generator:
-        cmd.append(f"--generator={generator}")
+    cmd = [sys.executable, "-m", "pip", "install", "--no-build-isolation", "-v"]
+    if editable:
+        cmd.append("-e")
+    cmd.append(".")
+    if build_dir:
+        cmd.append(f"--config-settings=build-dir={build_dir}")
     if build_type:
-        cmd.append(f"--build-type={build_type}")
+        cmd.append(f"--config-settings=cmake.build-type={build_type}")
+    cmake_args = [arg for arg in cmake_args if arg]
     if cmake_args:
-        cmd.append("--")
-        cmd += cmake_args
-    run(
-        cmd,
-        env=env,
-        cwd=setup_dir,
-    )
+        # cmake.args is split on ";", which breaks CMake lists
+        env["CMAKE_ARGS"] = " ".join(
+            filter(None, [env.get("CMAKE_ARGS", ""), shlex.join(cmake_args)])
+        )
+    if cmake_executable:
+        env["CMAKE_EXECUTABLE"] = cmake_executable
+    if generator:
+        env["CMAKE_GENERATOR"] = generator
+        if not generator.startswith("Visual Studio"):
+            # set by the VS activation, but not supported by other generators
+            env.pop("CMAKE_GENERATOR_PLATFORM", None)
+            env.pop("CMAKE_GENERATOR_TOOLSET", None)
+    run(cmd, env=env, cwd=setup_dir)
 
 
-def install_editable(setup_dir: str, env: dict[str, str]):
-    run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "-e",
-            ".",
-            "--no-build-isolation",
-        ],
-        env=env,
-        cwd=setup_dir,
-    )
-
-
-def clean_build_dir(setup_dir: str):
+def clean_build_dir(setup_dir: str, build_dir: str = "build"):
     if (
         not isinstance(setup_dir, str)
         or not setup_dir
         or not os.path.isdir(setup_dir)
     ):
         raise RuntimeError(f"Invalid setup directory provided: '{setup_dir}'")
-    target = os.path.join(setup_dir, "_skbuild")
+    target = os.path.join(setup_dir, build_dir)
     if os.path.exists(target):
         print(f"Cleaning build directory: {target}")
         try:

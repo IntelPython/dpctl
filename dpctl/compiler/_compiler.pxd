@@ -22,7 +22,14 @@
 """
 
 
-from .._backend cimport DPCTLSyclKernelBundleRef, DPCTLSyclKernelRef
+from .._backend cimport (
+    DPCTLSyclDeviceImageRef,
+    DPCTLSyclInputKernelBundleRef,
+    DPCTLSyclKernelBundleRef,
+    DPCTLSyclKernelIdRef,
+    DPCTLSyclKernelRef,
+    DPCTLSyclObjectKernelBundleRef,
+)
 from .._sycl_context cimport SyclContext
 from .._sycl_device cimport SyclDevice
 from .._sycl_queue cimport SyclQueue
@@ -40,7 +47,28 @@ cdef api class SyclKernel [object PySyclKernelObject, type PySyclKernelType]:
     cdef SyclKernel _create (DPCTLSyclKernelRef kref, str name)
 
 
-cdef api class SyclKernelBundle [
+cdef api class SyclKernelId [
+    object PySyclKernelIdObject, type PySyclKernelIdType
+]:
+    """ Wraps a ``sycl::kernel_id`` object.
+    """
+    cdef DPCTLSyclKernelIdRef _kernel_id_ref
+    cdef DPCTLSyclKernelIdRef get_kernel_id_ref(self)
+
+    @staticmethod
+    cdef SyclKernelId _create(DPCTLSyclKernelIdRef kid_ref)
+
+
+cdef api class _SyclKernelBundleBase [
+    object PySyclKernelBundleBaseObject, type PySyclKernelBundleBaseType
+]:
+    """ Base class of the kernel bundle classes. Has no fields, so that
+    SyclKernelBundle keeps its layout.
+    """
+    pass
+
+
+cdef api class SyclKernelBundle(_SyclKernelBundleBase) [
     object PySyclKernelBundleObject, type PySyclKernelBundleType
 ]:
     """
@@ -61,12 +89,45 @@ cdef api class SyclKernelBundle [
     cpdef SyclKernel get_sycl_kernel(self, str kernel_name)
 
 
+cdef api class SyclInputKernelBundle(_SyclKernelBundleBase) [
+    object PySyclInputKernelBundleObject, type PySyclInputKernelBundleType
+]:
+    """ Wraps a sycl::kernel_bundle<sycl::bundle_state::input> object.
+    """
+    cdef DPCTLSyclInputKernelBundleRef _kernel_bundle_ref
+
+    @staticmethod
+    cdef SyclInputKernelBundle _create (DPCTLSyclInputKernelBundleRef kbref)
+    cdef DPCTLSyclInputKernelBundleRef get_kernel_bundle_ref (self)
+
+
+cdef api class SyclObjectKernelBundle(_SyclKernelBundleBase) [
+    object PySyclObjectKernelBundleObject, type PySyclObjectKernelBundleType
+]:
+    """ Wraps a sycl::kernel_bundle<sycl::bundle_state::object> object.
+    """
+    cdef DPCTLSyclObjectKernelBundleRef _kernel_bundle_ref
+
+    @staticmethod
+    cdef SyclObjectKernelBundle _create (DPCTLSyclObjectKernelBundleRef kbref)
+    cdef DPCTLSyclObjectKernelBundleRef get_kernel_bundle_ref (self)
+
+
+cdef class SyclDeviceImage:
+    """ A device image of a :class:`SyclKernelBundle`.
+    """
+    cdef _SyclKernelBundleBase _kernel_bundle
+    cdef size_t _index
+    cdef DPCTLSyclDeviceImageRef _image_ref
+    cdef int _state
+
+
 cpdef create_kernel_bundle_from_source (
     SyclQueue q, unicode source, unicode copts=*
 )
 cpdef create_kernel_bundle_from_spirv (
     SyclQueue q,
-    const unsigned char[:] IL,
+    const unsigned char[::1] IL,
     unicode copts=*,
     list specializations=*,
 )
@@ -77,3 +138,7 @@ cpdef create_kernel_bundle_from_sycl_source(SyclQueue q, unicode source,
                                             list copts=*)
 
 cpdef bint is_sycl_source_compilation_available()
+
+cpdef tuple get_kernel_ids()
+
+cpdef bint is_compatible(object kernel_ids, SyclDevice device)

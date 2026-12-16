@@ -720,7 +720,7 @@ cdef class SyclPlatform(_SyclPlatform):
                 Default: ``dpctl.device_type.all``.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 A tuple of :class:`dpctl.SyclDevice` objects
                 that belong to this platform.
 
@@ -792,7 +792,7 @@ cdef class SyclPlatform(_SyclPlatform):
         associated with :class:`dpctl.SyclPlatform` instance.
 
         Returns:
-            Tuple[:class:`dpctl.SyclDevice`]:
+            tuple[:class:`dpctl.SyclDevice`]:
                 A tuple of composite :class:`dpctl.SyclDevice` objects
                 that belong to this platform.
 
@@ -927,7 +927,7 @@ cpdef tuple get_platforms():
     Returns a tuple of all available SYCL platforms on the system.
 
     Returns:
-        Tuple[:class:`.SyclPlatform`]:
+        tuple[:class:`.SyclPlatform`]:
             A tuple of SYCL platforms on the system.
     """
     cdef list platforms = []
@@ -944,3 +944,20 @@ cpdef tuple get_platforms():
 
     DPCTLPlatformVector_Delete(PVRef)
     return tuple(platforms)
+
+
+cdef api DPCTLSyclPlatformRef SyclPlatform_GetPlatformRef(SyclPlatform pl):
+    """
+    C-API function to get opaque platform reference from
+    :class:`dpctl.SyclPlatform` instance.
+    """
+    return pl.get_platform_ref()
+
+
+cdef api SyclPlatform SyclPlatform_Make(DPCTLSyclPlatformRef PRef):
+    """
+    C-API function to create :class:`dpctl.SyclPlatform` instance
+    from the given opaque platform reference.
+    """
+    cdef DPCTLSyclPlatformRef copied_PRef = DPCTLPlatform_Copy(PRef)
+    return SyclPlatform._create(copied_PRef)

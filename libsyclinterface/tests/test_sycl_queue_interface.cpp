@@ -464,6 +464,7 @@ TEST_P(TestDPCTLQueueMemberFunctions, CheckGetBackend)
     auto Backend = q->get_device().get_platform().get_backend();
     auto Bty = DPCTLQueue_GetBackend(QRef);
     switch (Bty) {
+#ifndef __ADAPTIVECPP__
     case DPCTL_CUDA:
         EXPECT_TRUE(Backend == backend::ext_oneapi_cuda);
         break;
@@ -476,6 +477,23 @@ TEST_P(TestDPCTLQueueMemberFunctions, CheckGetBackend)
     case DPCTL_OPENCL:
         EXPECT_TRUE(Backend == backend::opencl);
         break;
+#else
+    case DPCTL_CUDA:
+        EXPECT_TRUE(Backend == backend::cuda);
+        break;
+    case DPCTL_HIP:
+        EXPECT_TRUE(Backend == backend::hip);
+        break;
+    case DPCTL_LEVEL_ZERO:
+        EXPECT_TRUE(Backend == backend::level_zero);
+        break;
+    case DPCTL_OPENCL:
+        EXPECT_TRUE(Backend == backend::ocl);
+        break;
+    case DPCTL_OPENMP:
+        EXPECT_TRUE(Backend == backend::omp);
+        break;
+#endif
     default:
         FAIL();
     }

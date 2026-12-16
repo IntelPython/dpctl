@@ -63,6 +63,8 @@ public:
 
     ~DynamicLibHelper()
     {
+        if (!_handle)
+            return;
 #ifdef __linux__
         dlclose(_handle);
 #elif defined(_WIN32) || defined(_WIN64)

@@ -6,9 +6,12 @@ artifacts:
   wheel: "dpctl {platform} Wheels Python {python}"
 test:
   # The compilers build the extensions two tests compile; intel-opencl-rt is the OpenCL CPU device.
-  requires: [pytest, cython, setuptools, intel-opencl-rt, c-compiler, cxx-compiler]
+  # An entry {spec: SPEC, skip: [VERSION, ...]} is left out on those Python versions.
+  # conda-forge has no ml_dtypes for 3.15t.
+  requires:
+    [pytest, cython, setuptools, intel-opencl-rt, c-compiler, cxx-compiler, {spec: ml_dtypes, skip: ["3.15t"]}]
   # A wheel's environment has the system's compilers only, and the SYCL runtime comes with the wheel.
-  wheel_requires: [pytest, cython, setuptools, intel-opencl-rt]
+  wheel_requires: [pytest, cython, setuptools, intel-opencl-rt, ml_dtypes]
 benchmark:
   # PyYAML, which asv needs, has no PyPI wheel for every Python the recipe declares.
   requires: [numpy, intel-opencl-rt, pyyaml]
