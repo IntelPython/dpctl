@@ -196,15 +196,19 @@ DPCTLUSM_GetPointerType(__dpctl_keep const DPCTLSyclUSMRef MRef,
     auto Ptr = unwrap<void>(MRef);
     auto C = unwrap<context>(CRef);
 
-    auto kind = get_pointer_type(Ptr, *C);
-    switch (kind) {
-    case usm::alloc::host:
-        return DPCTLSyclUSMType::DPCTL_USM_HOST;
-    case usm::alloc::device:
-        return DPCTLSyclUSMType::DPCTL_USM_DEVICE;
-    case usm::alloc::shared:
-        return DPCTLSyclUSMType::DPCTL_USM_SHARED;
-    default:
+    try {
+        switch (get_pointer_type(Ptr, *C)) {
+        case usm::alloc::host:
+            return DPCTLSyclUSMType::DPCTL_USM_HOST;
+        case usm::alloc::device:
+            return DPCTLSyclUSMType::DPCTL_USM_DEVICE;
+        case usm::alloc::shared:
+            return DPCTLSyclUSMType::DPCTL_USM_SHARED;
+        default:
+            return DPCTLSyclUSMType::DPCTL_USM_UNKNOWN;
+        }
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
         return DPCTLSyclUSMType::DPCTL_USM_UNKNOWN;
     }
 }
@@ -225,7 +229,10 @@ DPCTLUSM_GetPointerDevice(__dpctl_keep const DPCTLSyclUSMRef MRef,
     auto Ptr = unwrap<void>(MRef);
     auto C = unwrap<context>(CRef);
 
-    const auto &Dev = get_pointer_device(Ptr, *C);
-
-    return wrap<device>(new device(Dev));
+    try {
+        return wrap<device>(new device(get_pointer_device(Ptr, *C)));
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
 }
