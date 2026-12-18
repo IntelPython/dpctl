@@ -1,0 +1,30 @@
+﻿dpctl.compiler.SyclDeviceImage
+==============================
+
+.. currentmodule:: dpctl.compiler
+
+
+
+.. autoclass:: SyclDeviceImage
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SyclDeviceImage.__init__
+      ~SyclDeviceImage.has_kernel
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SyclDeviceImage.state
+   
+   
