@@ -158,7 +158,7 @@ Reference PRs to copy from:
   `numpy.dtype` accepts whose values are plain bytes, not a fixed list of type strings.
 - Keep Python objects and USM used by asynchronous work alive with
   `SyclQueue.keep_args_alive` (`dpctl::utils::keep_args_alive` in pybind11),
-  called on the queue running the work; do not add a `host_task` for lifetimes.
+  called on the queue running the work; do not add a SYCL host task for lifetimes.
 - Free-threaded CPython (3.14t, 3.15t) is supported; do not rely on the GIL for
   thread safety of shared state. New `.pyx` files need
   `# cython: freethreading_compatible = True`, like the existing ones.
