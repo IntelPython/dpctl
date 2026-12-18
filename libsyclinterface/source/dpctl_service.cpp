@@ -35,6 +35,16 @@
 #include <glog/logging.h>
 #endif
 
+#ifndef __ADAPTIVECPP__
+#include <sycl/sycl.hpp>
+
+#ifndef __SYCL_COMPILER_VERSION
+#error "__SYCL_COMPILER_VERSION is not defined, DPC++ is required"
+#endif
+static_assert(__SYCL_COMPILER_VERSION >= DPCTL_SYCL_COMPILER_VERSION_REQUIRED,
+              "The compiler does not meet minimum version requirement");
+#endif
+
 __dpctl_give const char *DPCTLService_GetDPCPPVersion(void)
 {
     std::string version = DPCTL_DPCPP_VERSION;

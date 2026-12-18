@@ -22,6 +22,12 @@ elseif(DPCTL_SYCL_PROVIDER STREQUAL "AdaptiveCpp")
     if(NOT DEFINED AdaptiveCpp_FOUND OR NOT AdaptiveCpp_FOUND)
        find_package(AdaptiveCpp CONFIG REQUIRED)
     endif()
+    # the package version file only accepts requests of the same major version
+    if(AdaptiveCpp_VERSION VERSION_LESS 23.10)
+        message(FATAL_ERROR
+            "AdaptiveCpp ${AdaptiveCpp_VERSION} found, 23.10 or later is required"
+        )
+    endif()
 endif()
 
 # Option to turn on support for creating Level Zero interoperability kernel
@@ -182,6 +188,26 @@ if(DPCTL_ENABLE_IPC_MEMORY)
     unset(CMAKE_REQUIRED_LIBRARIES)
 else()
     message(STATUS "SYCL IPC memory support: DISABLED (DPCTL_ENABLE_IPC_MEMORY=OFF)")
+endif()
+
+# release part of the dpctl version, e.g. 0.24.0 for 0.24.0.dev1+101.g1234abcd
+if(DEFINED SKBUILD_PROJECT_VERSION)
+    set(_dpctl_version ${SKBUILD_PROJECT_VERSION})
+elseif(DEFINED dpctl_VERSION)
+    set(_dpctl_version ${dpctl_VERSION})
+else()
+    # standalone build
+    set(_dpctl_version 0.0.0)
+endif()
+if(NOT _dpctl_version MATCHES "^([0-9]+)\\.([0-9]+)(\\.([0-9]+))?")
+    message(FATAL_ERROR "Cannot parse dpctl version '${_dpctl_version}'")
+endif()
+set(DPCTL_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(DPCTL_VERSION_MINOR ${CMAKE_MATCH_2})
+if(CMAKE_MATCH_4)
+    set(DPCTL_VERSION_PATCH ${CMAKE_MATCH_4})
+else()
+    set(DPCTL_VERSION_PATCH 0)
 endif()
 
 configure_file(
