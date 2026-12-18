@@ -172,7 +172,7 @@ cdef class _USMBufferData:
         if not ary_data_tuple or len(ary_data_tuple) != 2:
             raise ValueError("__sycl_usm_array_interface__ is malformed:"
                              " 'data' field is required, and must be a tuple"
-                             " (usm_pointer, is_writable_boolean).")
+                             " (usm_pointer, is_read_only_boolean).")
         arr_data_ptr = <size_t>ary_data_tuple[0]
         writable = 0 if ary_data_tuple[1] else 1
         # Check that memory and syclobj are consistent:

@@ -28,6 +28,7 @@ use in other Python modules.
 import dpctl
 
 from cpython cimport Py_buffer, pycapsule
+from cpython.buffer cimport PyBUF_WRITABLE
 from cpython.bytes cimport PyBytes_AS_STRING, PyBytes_FromStringAndSize
 from cpython.pyport cimport PY_SSIZE_T_MAX
 from libc.stdint cimport SIZE_MAX
@@ -213,6 +214,7 @@ cdef class _Memory:
         self.nbytes = 0
         self.queue = None
         self.refobj = None
+        self._readonly = False
 
     cdef _cinit_alloc(self, Py_ssize_t alignment, Py_ssize_t nbytes,
                       bytes ptr_type, SyclQueue queue):
@@ -261,6 +263,7 @@ cdef class _Memory:
             other_mem = <_Memory> other
             self.nbytes = other_mem.nbytes
             self.queue = other_mem.queue
+            self._readonly = other_mem._readonly
             if other_mem._opaque_ptr is NULL:
                 self._memory_ptr = other_mem._memory_ptr
                 self._opaque_ptr = NULL
@@ -278,6 +281,7 @@ cdef class _Memory:
                 self.nbytes = other_buf.nbytes
                 self.queue = other_buf.queue
                 self.refobj = other
+                self._readonly = not other_buf.writable
             else:
                 raise ValueError(
                     f"Argument {other} does not correctly expose"
@@ -308,6 +312,8 @@ cdef class _Memory:
         )
         if UsmTy == _usm_type._USM_DEVICE:
             raise ValueError("USM Device memory is not host accessible")
+        if self._readonly and (flags & PyBUF_WRITABLE):
+            raise BufferError("USM memory is read-only")
         buffer.buf = <void *>self._memory_ptr
         buffer.format = "B"                     # byte
         buffer.internal = NULL                  # see References
@@ -315,7 +321,7 @@ cdef class _Memory:
         buffer.len = self.nbytes
         buffer.ndim = 1
         buffer.obj = self
-        buffer.readonly = 0
+        buffer.readonly = self._readonly
         buffer.shape = &self.nbytes
         buffer.strides = &buffer.itemsize
         buffer.suboffsets = NULL                # for pointer arrays only
@@ -410,8 +416,8 @@ cdef class _Memory:
 
             * ``"data"`` (tuple[int, bool])
                 unified address space pointer presented as Python integer
-                and a Boolean read-only flag. Always ``False``, as the
-                allocation is writable.
+                and a Boolean read-only flag, ``True`` if this object was
+                made from a read-only object.
             * ``"shape"`` (tuple[int])
                 Extent of array in bytes. Shape is always 1-tuple for
                 this object.
@@ -428,7 +434,7 @@ cdef class _Memory:
 
         """
         cdef dict iface = {
-            "data": (<size_t>(<void *>self._memory_ptr), False),
+            "data": (<size_t>(<void *>self._memory_ptr), self._readonly),
             "shape": (self.nbytes,),
             "strides": None,
             "typestr": "|u1",

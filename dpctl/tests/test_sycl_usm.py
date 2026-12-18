@@ -590,6 +590,30 @@ def test_suai_invalid_suai_extent():
             MemoryUSMShared(v)
 
 
+def test_suai_read_only():
+    mobj = _create_memory()
+
+    def read_only(suai_iface):
+        suai_iface["data"] = (suai_iface["data"][0], True)
+        return suai_iface
+
+    v = View(mobj, shape=(mobj.nbytes,), strides=None, offset=0)
+    assert as_usm_memory(v).__sycl_usm_array_interface__["data"][1] is False
+
+    v = View(
+        mobj, shape=(mobj.nbytes,), strides=None, offset=0, transf_fn=read_only
+    )
+    m = as_usm_memory(v)
+    assert m.__sycl_usm_array_interface__["data"][1] is True
+    # copies keep the flag
+    m2 = type(m)(m)
+    assert m2.__sycl_usm_array_interface__["data"][1] is True
+    mv = memoryview(m)
+    assert mv.readonly
+    with pytest.raises(TypeError):
+        mv[0] = 1
+
+
 def test_suai_pointer_not_in_context():
     try:
         q = dpctl.SyclQueue()
