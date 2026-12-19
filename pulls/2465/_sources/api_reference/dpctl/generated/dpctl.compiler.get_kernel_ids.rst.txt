@@ -1,6 +1,0 @@
-﻿dpctl.compiler.get\_kernel\_ids
-===============================
-
-.. currentmodule:: dpctl.compiler
-
-.. autofunction:: get_kernel_ids
