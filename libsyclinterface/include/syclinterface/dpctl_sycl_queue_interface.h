@@ -405,6 +405,52 @@ DPCTLQueue_MemAdvise(__dpctl_keep DPCTLSyclQueueRef QRef,
                      int Advice);
 
 /*!
+ * @brief C-API wrapper for ``sycl::queue::prefetch`` with dependent events.
+ *
+ * @param    QRef           An opaque pointer to the ``sycl::queue``.
+ * @param    Ptr            An USM pointer to memory.
+ * @param    Count          A number of bytes to prefetch.
+ * @param    DepEvents      A pointer to array of DPCTLSyclEventRef opaque
+ *                          pointers to dependent events.
+ * @param    DepEventsCount A number of dependent events.
+ * @return   An opaque pointer to the ``sycl::event`` returned by the
+ *           ``sycl::queue::prefetch`` function.
+ * @ingroup QueueInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclEventRef
+DPCTLQueue_PrefetchWithEvents(__dpctl_keep DPCTLSyclQueueRef QRef,
+                              const void *Ptr,
+                              size_t Count,
+                              __dpctl_keep const DPCTLSyclEventRef *DepEvents,
+                              size_t DepEventsCount);
+
+/*!
+ * @brief C-API wrapper for ``sycl::queue::mem_advise`` with dependent events.
+ *
+ * @param    QRef           An opaque pointer to the ``sycl::queue``.
+ * @param    Ptr            An USM pointer to memory.
+ * @param    Count          A number of bytes to advise on.
+ * @param    Advice         Device-defined advice for the specified allocation.
+ *                          A value of 0 reverts the advice for Ptr to the
+ *                          default behavior.
+ * @param    DepEvents      A pointer to array of DPCTLSyclEventRef opaque
+ *                          pointers to dependent events.
+ * @param    DepEventsCount A number of dependent events.
+ * @return   An opaque pointer to the ``sycl::event`` returned by the
+ *           ``sycl::queue::mem_advise`` function.
+ * @ingroup QueueInterface
+ */
+DPCTL_API
+__dpctl_give DPCTLSyclEventRef
+DPCTLQueue_MemAdviseWithEvents(__dpctl_keep DPCTLSyclQueueRef QRef,
+                               const void *Ptr,
+                               size_t Count,
+                               int Advice,
+                               __dpctl_keep const DPCTLSyclEventRef *DepEvents,
+                               size_t DepEventsCount);
+
+/*!
  * @brief C-API wrapper for sycl::queue::is_in_order that indicates whether
  * the referenced queue is in-order or out-of-order.
  *

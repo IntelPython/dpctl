@@ -126,6 +126,10 @@ cdef public api class SyclQueue (_SyclQueue) [
     cpdef SyclEvent submit_barrier(self, dependent_events=*)
     # after existing methods, to keep their vtable slots
     cpdef SyclEvent keep_args_alive(self, object args, object depends=*)
+    cpdef SyclEvent prefetch_async(self, mem, size_t count=*, list dEvents=*)
+    cpdef SyclEvent mem_advise_async(
+        self, mem, size_t count, int advice, list dEvents=*
+    )
 
 cdef public api class _WorkGroupMemory [
     object Py_WorkGroupMemoryObject, type Py_WorkGroupMemoryType

@@ -984,6 +984,19 @@ cdef extern from "syclinterface/dpctl_sycl_queue_interface.h":
         const void *Src,
         size_t Count,
         int Advice)
+    cdef DPCTLSyclEventRef DPCTLQueue_PrefetchWithEvents(
+        const DPCTLSyclQueueRef Q,
+        const void *Src,
+        size_t Count,
+        const DPCTLSyclEventRef *depEvents,
+        size_t depEventsCount)
+    cdef DPCTLSyclEventRef DPCTLQueue_MemAdviseWithEvents(
+        const DPCTLSyclQueueRef Q,
+        const void *Src,
+        size_t Count,
+        int Advice,
+        const DPCTLSyclEventRef *depEvents,
+        size_t depEventsCount)
     cdef bool DPCTLQueue_IsInOrder(const DPCTLSyclQueueRef QRef)
     cdef bool DPCTLQueue_GetLastEvent_Available()
     cdef DPCTLSyclEventRef DPCTLQueue_GetLastEvent(const DPCTLSyclQueueRef QRef)

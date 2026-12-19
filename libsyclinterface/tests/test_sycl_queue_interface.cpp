@@ -541,6 +541,10 @@ TEST_P(TestDPCTLQueueMemberFunctions, CheckMemOpsNullPtr)
         ERef = nullptr;
     }
 
+    ASSERT_NO_FATAL_FAILURE(
+        ERef = DPCTLQueue_PrefetchWithEvents(QRef, p1, n_bytes, NULL, 0));
+    ASSERT_FALSE(bool(ERef));
+
     ASSERT_NO_FATAL_FAILURE(ERef = DPCTLQueue_MemAdvise(QRef, p1, n_bytes, 0));
     if (ERef) {
         ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Wait(ERef));
@@ -667,6 +671,87 @@ TEST_P(TestDPCTLQueueMemberFunctions, CheckMemsetWithEvents)
         ASSERT_TRUE(host_arr[i] == val2);
     }
     delete[] host_arr;
+}
+
+TEST(TestDPCTLSyclQueueInterface, CheckPrefetchMemAdviseNullQRef)
+{
+    DPCTLSyclQueueRef QRef = nullptr;
+    int x = 0;
+    DPCTLSyclEventRef ERef = nullptr;
+
+    ASSERT_NO_FATAL_FAILURE(
+        ERef = DPCTLQueue_PrefetchWithEvents(QRef, &x, sizeof(x), NULL, 0));
+    ASSERT_FALSE(bool(ERef));
+
+    ASSERT_NO_FATAL_FAILURE(
+        ERef = DPCTLQueue_MemAdviseWithEvents(QRef, &x, sizeof(x), 0, NULL, 0));
+    ASSERT_FALSE(bool(ERef));
+}
+
+TEST_P(TestDPCTLQueueMemberFunctions, CheckPrefetchWithEvents)
+{
+    DPCTLSyclUSMRef p = nullptr;
+    DPCTLSyclEventRef Memset_ERef = nullptr;
+    DPCTLSyclEventRef Prefetch_ERef = nullptr;
+    uint8_t val = 42;
+    size_t nbytes = 256;
+
+    ASSERT_NO_FATAL_FAILURE(p = DPCTLmalloc_shared(nbytes, QRef));
+    ASSERT_FALSE(p == nullptr);
+
+    ASSERT_NO_FATAL_FAILURE(
+        Memset_ERef = DPCTLQueue_Memset(QRef, (void *)p, val, nbytes));
+    ASSERT_FALSE(Memset_ERef == nullptr);
+
+    ASSERT_NO_FATAL_FAILURE(Prefetch_ERef = DPCTLQueue_PrefetchWithEvents(
+                                QRef, (void *)p, nbytes, &Memset_ERef, 1));
+    ASSERT_FALSE(Prefetch_ERef == nullptr);
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Wait(Prefetch_ERef));
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Wait(Memset_ERef));
+
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Delete(Memset_ERef));
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Delete(Prefetch_ERef));
+
+    auto host_view = reinterpret_cast<uint8_t *>(p);
+    for (size_t i = 0; i < nbytes; ++i) {
+        ASSERT_TRUE(host_view[i] == val);
+    }
+    ASSERT_NO_FATAL_FAILURE(DPCTLfree_with_queue(p, QRef));
+}
+
+TEST_P(TestDPCTLQueueMemberFunctions, CheckMemAdviseWithEvents)
+{
+    DPCTLSyclUSMRef p = nullptr;
+    DPCTLSyclEventRef Memset_ERef = nullptr;
+    DPCTLSyclEventRef MemAdvise_ERef = nullptr;
+    uint8_t val = 42;
+    size_t nbytes = 256;
+
+    ASSERT_NO_FATAL_FAILURE(p = DPCTLmalloc_shared(nbytes, QRef));
+    ASSERT_FALSE(p == nullptr);
+
+    ASSERT_NO_FATAL_FAILURE(
+        Memset_ERef = DPCTLQueue_Memset(QRef, (void *)p, val, nbytes));
+    ASSERT_FALSE(Memset_ERef == nullptr);
+
+    ASSERT_NO_FATAL_FAILURE(MemAdvise_ERef = DPCTLQueue_MemAdviseWithEvents(
+                                QRef, (void *)p, nbytes, 0, &Memset_ERef, 1));
+#ifdef __ADAPTIVECPP__
+    // AdaptiveCpp has no mem_advise
+    ASSERT_TRUE(MemAdvise_ERef == nullptr);
+#else
+    ASSERT_FALSE(MemAdvise_ERef == nullptr);
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Wait(MemAdvise_ERef));
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Delete(MemAdvise_ERef));
+#endif
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Wait(Memset_ERef));
+    ASSERT_NO_FATAL_FAILURE(DPCTLEvent_Delete(Memset_ERef));
+
+    auto host_view = reinterpret_cast<uint8_t *>(p);
+    for (size_t i = 0; i < nbytes; ++i) {
+        ASSERT_TRUE(host_view[i] == val);
+    }
+    ASSERT_NO_FATAL_FAILURE(DPCTLfree_with_queue(p, QRef));
 }
 
 TEST(TestDPCTLSyclQueueInterface, CheckFillNullQRef)

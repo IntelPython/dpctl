@@ -841,29 +841,7 @@ DPCTLQueue_Prefetch(__dpctl_keep DPCTLSyclQueueRef QRef,
                     const void *Ptr,
                     size_t Count)
 {
-    auto Q = unwrap<queue>(QRef);
-    if (Q) {
-        if (Ptr) {
-            sycl::event ev;
-            try {
-                ev = Q->prefetch(Ptr, Count);
-            } catch (std::exception const &e) {
-                error_handler(e, __FILE__, __func__, __LINE__);
-                return nullptr;
-            }
-            return wrap<event>(new event(std::move(ev)));
-        }
-        else {
-            error_handler("Attempt to prefetch USM-allocation at nullptr.",
-                          __FILE__, __func__, __LINE__);
-            return nullptr;
-        }
-    }
-    else {
-        error_handler("QRef passed to prefetch was NULL.", __FILE__, __func__,
-                      __LINE__);
-        return nullptr;
-    }
+    return DPCTLQueue_PrefetchWithEvents(QRef, Ptr, Count, nullptr, 0);
 }
 
 __dpctl_give DPCTLSyclEventRef
@@ -872,22 +850,77 @@ DPCTLQueue_MemAdvise(__dpctl_keep DPCTLSyclQueueRef QRef,
                      size_t Count,
                      int Advice)
 {
+    return DPCTLQueue_MemAdviseWithEvents(QRef, Ptr, Count, Advice, nullptr, 0);
+}
+
+__dpctl_give DPCTLSyclEventRef
+DPCTLQueue_PrefetchWithEvents(__dpctl_keep DPCTLSyclQueueRef QRef,
+                              const void *Ptr,
+                              size_t Count,
+                              __dpctl_keep const DPCTLSyclEventRef *DepEvents,
+                              size_t DepEventsCount)
+{
     auto Q = unwrap<queue>(QRef);
-    if (Q) {
-        sycl::event ev;
-        try {
-            ev = Q->mem_advise(Ptr, Count, Advice);
-        } catch (std::exception const &e) {
-            error_handler(e, __FILE__, __func__, __LINE__);
-            return nullptr;
-        }
-        return wrap<event>(new event(std::move(ev)));
-    }
-    else {
+    if (!Q) {
         error_handler("QRef passed to prefetch was NULL.", __FILE__, __func__,
                       __LINE__);
         return nullptr;
     }
+    if (!Ptr) {
+        error_handler("Attempt to prefetch USM-allocation at nullptr.",
+                      __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+    sycl::event ev;
+    try {
+        ev = Q->submit([&](handler &cgh) {
+            if (DepEvents)
+                for (size_t i = 0; i < DepEventsCount; ++i) {
+                    event *ei = unwrap<event>(DepEvents[i]);
+                    if (ei)
+                        cgh.depends_on(*ei);
+                }
+
+            cgh.prefetch(Ptr, Count);
+        });
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+    return wrap<event>(new event(std::move(ev)));
+}
+
+__dpctl_give DPCTLSyclEventRef
+DPCTLQueue_MemAdviseWithEvents(__dpctl_keep DPCTLSyclQueueRef QRef,
+                               const void *Ptr,
+                               size_t Count,
+                               int Advice,
+                               __dpctl_keep const DPCTLSyclEventRef *DepEvents,
+                               size_t DepEventsCount)
+{
+    auto Q = unwrap<queue>(QRef);
+    if (!Q) {
+        error_handler("QRef passed to mem_advise was NULL.", __FILE__, __func__,
+                      __LINE__);
+        return nullptr;
+    }
+    sycl::event ev;
+    try {
+        ev = Q->submit([&](handler &cgh) {
+            if (DepEvents)
+                for (size_t i = 0; i < DepEventsCount; ++i) {
+                    event *ei = unwrap<event>(DepEvents[i]);
+                    if (ei)
+                        cgh.depends_on(*ei);
+                }
+
+            cgh.mem_advise(Ptr, Count, Advice);
+        });
+    } catch (std::exception const &e) {
+        error_handler(e, __FILE__, __func__, __LINE__);
+        return nullptr;
+    }
+    return wrap<event>(new event(std::move(ev)));
 }
 
 bool DPCTLQueue_IsInOrder(__dpctl_keep const DPCTLSyclQueueRef QRef)
