@@ -1,0 +1,6 @@
+dpctl.SyclQueue.mem\_advise\_async
+==================================
+
+.. currentmodule:: dpctl
+
+.. automethod:: SyclQueue.mem_advise_async

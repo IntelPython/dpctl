@@ -1,0 +1,6 @@
+dpctl.SyclQueue.prefetch\_async
+===============================
+
+.. currentmodule:: dpctl
+
+.. automethod:: SyclQueue.prefetch_async
