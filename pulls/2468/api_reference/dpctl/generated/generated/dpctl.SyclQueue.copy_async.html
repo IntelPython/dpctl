@@ -774,6 +774,12 @@ Defaults to <code class="docutils literal notranslate"><span class="pre">&quot;u
     or <code class="docutils literal notranslate"><span class="pre">dest</span></code>.</p>
 </dd>
 </dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Neither <code class="docutils literal notranslate"><span class="pre">src</span></code> nor <code class="docutils literal notranslate"><span class="pre">dest</span></code> is kept alive while the copy runs.
+Pass them to <a class="reference internal" href="dpctl.SyclQueue.keep_args_alive.html#dpctl.SyclQueue.keep_args_alive" title="dpctl.SyclQueue.keep_args_alive"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.keep_args_alive()</span></code></a> with the
+returned event, or wait on the event, before releasing them.</p>
+</div>
 </dd></dl>
 
 </section>

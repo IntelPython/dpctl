@@ -743,6 +743,12 @@
 <dt class="sig sig-object py" id="dpctl.SyclQueue.memcpy_async">
 <span class="sig-prename descclassname"><span class="pre">SyclQueue.</span></span><span class="sig-name descname"><span class="pre">memcpy_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dest</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">src</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dEvents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dpctl.SyclQueue.memcpy_async" title="Permalink to this definition">¶</a></dt>
 <dd><p>Copy memory from <code class="docutils literal notranslate"><span class="pre">src</span></code> to <code class="docutils literal notranslate"><span class="pre">dst</span></code></p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Neither <code class="docutils literal notranslate"><span class="pre">src</span></code> nor <code class="docutils literal notranslate"><span class="pre">dest</span></code> is kept alive while the copy runs.
+Pass them to <a class="reference internal" href="dpctl.SyclQueue.keep_args_alive.html#dpctl.SyclQueue.keep_args_alive" title="dpctl.SyclQueue.keep_args_alive"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.keep_args_alive()</span></code></a> with the
+returned event, or wait on the event, before releasing them.</p>
+</div>
 </dd></dl>
 
 </section>
