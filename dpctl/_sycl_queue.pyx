@@ -1885,7 +1885,13 @@ cdef class SyclQueue(_SyclQueue):
     cpdef SyclEvent memcpy_async(
         self, dest, src, size_t count, list dEvents=None
     ):
-        """Copy memory from ``src`` to ``dst``"""
+        """Copy memory from ``src`` to ``dst``
+
+        .. note::
+            Neither ``src`` nor ``dest`` is kept alive while the copy runs.
+            Pass them to :meth:`dpctl.SyclQueue.keep_args_alive` with the
+            returned event, or wait on the event, before releasing them.
+        """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef size_t nDE = 0
@@ -1997,6 +2003,11 @@ cdef class SyclQueue(_SyclQueue):
             ValueError:
                 If ``count`` elements of ``dtype`` do not fit in ``src``
                 or ``dest``.
+
+        .. note::
+            Neither ``src`` nor ``dest`` is kept alive while the copy runs.
+            Pass them to :meth:`dpctl.SyclQueue.keep_args_alive` with the
+            returned event, or wait on the event, before releasing them.
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
