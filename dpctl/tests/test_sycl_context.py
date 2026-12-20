@@ -328,7 +328,12 @@ def test_context_backend(valid_filter):
     be = ctx.backend
     assert isinstance(be, dpctl.backend_type)
     assert be == ctx.sycl_platform.backend
-    for d in ctx.get_devices():
+    devs = ctx.get_devices()
+    # AdaptiveCpp adds its OpenMP host device to every context
+    if be != dpctl.backend_type.openmp:
+        devs = [d for d in devs if d.backend != dpctl.backend_type.openmp]
+    assert devs
+    for d in devs:
         assert d.backend == be
 
 
