@@ -316,6 +316,35 @@ def test_context_sycl_platform(valid_filter):
         assert d.sycl_platform == plat
 
 
+def test_context_backend(valid_filter):
+    """
+    Test that :attr:`dpctl.SyclContext.backend` matches the backend of the
+    context's platform and devices.
+    """
+    try:
+        ctx = dpctl.SyclContext(valid_filter)
+    except dpctl.SyclContextCreationError:
+        pytest.skip()
+    be = ctx.backend
+    assert isinstance(be, dpctl.backend_type)
+    assert be == ctx.sycl_platform.backend
+    devs = ctx.get_devices()
+    # AdaptiveCpp adds its OpenMP host device to every context
+    if be != dpctl.backend_type.openmp:
+        devs = [d for d in devs if d.backend != dpctl.backend_type.openmp]
+    assert devs
+    for d in devs:
+        assert d.backend == be
+
+
+def test_context_backend_matches_queue():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default queue could not be created")
+    assert q.sycl_context.backend == q.backend
+
+
 @pytest.mark.unsupported_on_acpp
 def test_context_atomic_memory_order_capabilities(valid_filter):
     try:
