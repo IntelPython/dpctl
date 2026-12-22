@@ -237,7 +237,8 @@ def test_queue_submit_barrier_iterates_events_once():
 )
 def test_queue_async_events_changed_by_other_thread(method):
     try:
-        q = dpctl.SyclQueue()
+        # in order, so that the operations do not write a at the same time
+        q = dpctl.SyclQueue(property="in_order")
     except dpctl.SyclQueueCreationError:
         pytest.skip("Default queue could not be created")
     a = dpctl.memory.MemoryUSMDevice(64, queue=q)
