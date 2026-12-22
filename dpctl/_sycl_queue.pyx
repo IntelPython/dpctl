@@ -1639,7 +1639,7 @@ cdef class SyclQueue(_SyclQueue):
         cdef size_t nLS = len(lS) if lS is not None else 0
         cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
         cdef size_t nDE = len(dep_events)
-        cdef size_t nArgs = len(args)
+        cdef size_t nArgs = 0
         cdef size_t nKA = 0
         cdef size_t nLA = 0
         cdef size_t i
@@ -1650,6 +1650,10 @@ cdef class SyclQueue(_SyclQueue):
                 "The kernel can not be submitted, as it does not reference a "
                 "``sycl::kernel``."
             )
+        # a copy, so that another thread changing the caller's list can not
+        # change the number of arguments while the arrays are filled
+        args = list(args)
+        nArgs = len(args)
 
         # Create the array of dependent events if any
         depEvents = _event_refs(dep_events)
