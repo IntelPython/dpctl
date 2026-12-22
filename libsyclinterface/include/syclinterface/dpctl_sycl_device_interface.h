@@ -1119,4 +1119,22 @@ bool DPCTLDevice_CanCompileOpenCL(__dpctl_keep const DPCTLSyclDeviceRef DRef);
 DPCTL_API
 bool DPCTLDevice_CanCompileSYCL(__dpctl_keep const DPCTLSyclDeviceRef DRef);
 
+/*!
+ * @brief Wrapper over
+ * device.get_info<ext::intel::info::device::uuid>().
+ *
+ * The UUID identifies the physical device: it does not depend on
+ * ``ONEAPI_DEVICE_SELECTOR`` and is the same for the device on every backend.
+ *
+ * @param    DRef           Opaque pointer to a ``sycl::device``
+ * @param    res            Pointer to a buffer of 16 bytes the UUID is written
+ *                          to.
+ * @return   True if the device has the ``ext_intel_device_info_uuid`` aspect
+ * and its UUID was written to ``res``, false otherwise.
+ * @ingroup DeviceInterface
+ */
+DPCTL_API
+bool DPCTLDevice_GetUUID(__dpctl_keep const DPCTLSyclDeviceRef DRef,
+                         uint8_t *res);
+
 DPCTL_C_EXTERN_C_END

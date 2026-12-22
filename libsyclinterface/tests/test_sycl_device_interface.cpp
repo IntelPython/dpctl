@@ -27,9 +27,11 @@
 #include "dpctl_sycl_device_interface.h"
 #include "dpctl_sycl_device_selector_interface.h"
 #include "dpctl_sycl_platform_interface.h"
+#include "dpctl_sycl_type_casters.hpp"
 #include "dpctl_utils.h"
 #include "dpctl_utils_helper.h"
 
+#include <algorithm>
 #include <stddef.h>
 
 #include <gtest/gtest.h>
@@ -823,6 +825,24 @@ TEST_P(TestDPCTLSyclDeviceInterface, ChkGetPartitionTypeAffinityDomain)
                 ptad == DPCTLPartitionAffinityDomainType::next_partitionable);
 }
 
+TEST_P(TestDPCTLSyclDeviceInterface, ChkGetUUID)
+{
+    uint8_t uuid[16] = {};
+    bool found = false;
+    EXPECT_NO_FATAL_FAILURE(found = DPCTLDevice_GetUUID(DRef, uuid));
+#ifdef __ADAPTIVECPP__
+    EXPECT_FALSE(found);
+#else
+    auto D = dpctl::syclinterface::unwrap<device>(DRef);
+    EXPECT_EQ(found, D->has(aspect::ext_intel_device_info_uuid));
+    if (found) {
+        auto expected = D->get_info<ext::intel::info::device::uuid>();
+        EXPECT_TRUE(std::equal(expected.begin(), expected.end(), uuid));
+    }
+#endif
+    EXPECT_FALSE(DPCTLDevice_GetUUID(DRef, nullptr));
+}
+
 INSTANTIATE_TEST_SUITE_P(DPCTLDeviceFns,
                          TestDPCTLSyclDeviceInterface,
                          ::testing::Values("opencl",
@@ -1372,4 +1392,12 @@ TEST_F(TestDPCTLSyclDeviceNullArgs, ChkGetPartitionProperties)
         arr = DPCTLDevice_GetPartitionProperties(Null_DRef, &len));
     ASSERT_TRUE(arr == nullptr);
     ASSERT_TRUE(len == 0);
+}
+
+TEST_F(TestDPCTLSyclDeviceNullArgs, ChkGetUUID)
+{
+    uint8_t uuid[16] = {};
+    bool found = true;
+    EXPECT_NO_FATAL_FAILURE(found = DPCTLDevice_GetUUID(Null_DRef, uuid));
+    ASSERT_FALSE(found);
 }
