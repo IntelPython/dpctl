@@ -17,7 +17,10 @@
 """Defines unit test cases for the SyclDevice class."""
 
 import copy
+import os
 import pickle
+import subprocess
+import sys
 
 import pytest
 
@@ -514,6 +517,50 @@ def test_device_uuid():
         uuid = dev.uuid
         assert uuid is None or (isinstance(uuid, bytes) and len(uuid) == 16)
         assert dpctl.SyclDevice(dev.filter_string).uuid == uuid
+
+
+def test_device_unpickling_by_uuid():
+    from dpctl._sycl_device import _rebuild_device
+
+    devs = [d for d in dpctl.get_devices() if d.uuid is not None]
+    if not devs:
+        pytest.skip("No device has a UUID")
+    for dev in devs:
+        backend, device_type, _ = dev.filter_string.split(":")
+        # the loading process numbers the device differently
+        other_fs = f"{backend}:{device_type}:999"
+        assert _rebuild_device(other_fs, dev.name, dev.uuid) == dev
+        with pytest.raises(pickle.UnpicklingError, match="UUID"):
+            _rebuild_device(dev.filter_string, dev.name, bytes(16))
+
+
+def test_device_unpickling_under_device_selector():
+    devs = [
+        d
+        for d in dpctl.get_devices(backend="level_zero")
+        if d.uuid is not None and not d.filter_string.endswith(":0")
+    ]
+    if not devs:
+        pytest.skip("Needs a second Level Zero device with a UUID")
+    dev = devs[0]
+    dev_num = dev.filter_string.rsplit(":", 1)[1]
+    env = dict(os.environ, ONEAPI_DEVICE_SELECTOR=f"level_zero:{dev_num}")
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import pickle, sys; "
+            "d = pickle.loads(sys.stdin.buffer.read()); "
+            "print(d.filter_string, d.uuid.hex())",
+        ],
+        input=pickle.dumps(dev),
+        capture_output=True,
+        env=env,
+    )
+    assert res.returncode == 0, res.stderr.decode()
+    fs, uuid = res.stdout.decode().split()
+    assert fs.endswith(":0")
+    assert uuid == dev.uuid.hex()
 
 
 def test_device_copy():
