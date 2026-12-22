@@ -506,6 +506,16 @@ def test_device_unpickling_missing_device():
         _rebuild_device("opencl:gpu:999", "Missing device")
 
 
+def test_device_uuid():
+    devs = dpctl.get_devices()
+    if not devs:
+        pytest.skip("No devices available")
+    for dev in devs:
+        uuid = dev.uuid
+        assert uuid is None or (isinstance(uuid, bytes) and len(uuid) == 16)
+        assert dpctl.SyclDevice(dev.filter_string).uuid == uuid
+
+
 def test_device_copy():
     try:
         dev = dpctl.SyclDevice()

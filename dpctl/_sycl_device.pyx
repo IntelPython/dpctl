@@ -103,6 +103,7 @@ from ._backend cimport (  # noqa: E211
     DPCTLDevice_GetProfilingTimerResolution,
     DPCTLDevice_GetSingleFPConfig,
     DPCTLDevice_GetSubGroupSizes,
+    DPCTLDevice_GetUUID,
     DPCTLDevice_GetVendor,
     DPCTLDevice_GetVendorId,
     DPCTLDevice_GetVersion,
@@ -148,7 +149,7 @@ from .enum_types import (
     partition_property,
 )
 
-from libc.stdint cimport int64_t, uint32_t, uint64_t
+from libc.stdint cimport int64_t, uint8_t, uint32_t, uint64_t
 from libc.stdlib cimport free, malloc
 
 from ._sycl_platform cimport SyclPlatform
@@ -2380,6 +2381,23 @@ cdef class SyclDevice(_SyclDevice):
         cdef str ver_str = ver.decode()
         DPCTLCString_Delete(ver)
         return ver_str
+
+    @property
+    def uuid(self):
+        """ Returns the universally unique identifier of the device.
+
+        Unlike the device number in :attr:`filter_string`, the UUID does not
+        depend on ``ONEAPI_DEVICE_SELECTOR``.
+
+        Returns:
+            bytes | None:
+                The 16 bytes of the UUID, or ``None`` if the device does not
+                have the ``ext_intel_device_info_uuid`` aspect.
+        """
+        cdef uint8_t uuid[16]
+        if not DPCTLDevice_GetUUID(self._device_ref, uuid):
+            return None
+        return (<char *>uuid)[:16]
 
     @property
     def local_mem_type(self):
