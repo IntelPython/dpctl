@@ -511,6 +511,30 @@ cdef bint _is_buffer(object o):
     return PyObject_CheckBuffer(o)
 
 
+cdef object _host_buffer_view(object o):
+    """
+    Return a ``memoryview`` of ``o`` if it is a host buffer, else ``o``.
+    While the view is alive, the buffer stays exported, so its memory is
+    neither freed nor moved by a resize.
+    """
+    if not isinstance(o, _Memory) and _is_buffer(o):
+        return memoryview(o)
+    return o
+
+
+cdef SyclEvent _keep_host_buffers_alive(
+    SyclQueue q, object dst, object src, SyclEvent ev
+):
+    """
+    Keep the views made by ``_host_buffer_view`` alive until the copy
+    behind ``ev`` completes, and return ``ev``.
+    """
+    cdef list views = [o for o in (dst, src) if isinstance(o, memoryview)]
+    if views:
+        q.keep_args_alive(tuple(views), [ev])
+    return ev
+
+
 # Function pointer typedefs for the C API queue copy functions
 ctypedef DPCTLSyclEventRef (*queue_copy_fn)(
     const DPCTLSyclQueueRef, void*, const void*, size_t
@@ -1840,10 +1864,19 @@ cdef class SyclQueue(_SyclQueue):
     cpdef SyclEvent memcpy_async(
         self, dest, src, size_t count, list dEvents=None
     ):
-        """Copy memory from ``src`` to ``dst``"""
+        """Copy memory from ``src`` to ``dst`` asynchronously.
+
+        A host buffer passed as ``src`` or ``dest`` is kept alive, and
+        cannot be resized, until the copy completes. It is released shortly
+        after that, as by :meth:`dpctl.SyclQueue.keep_args_alive`.
+        """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef size_t nDE = 0
+
+        # views of host buffers, taken before the copy uses the buffers
+        cdef object dest_view = _host_buffer_view(dest)
+        cdef object src_view = _host_buffer_view(src)
 
         if dEvents is None:
             ERef = _memcpy_impl(<SyclQueue>self, dest, src, count, NULL, 0)
@@ -1871,7 +1904,9 @@ cdef class SyclQueue(_SyclQueue):
                 "SyclQueue.memcpy operation encountered an error"
             )
 
-        return SyclEvent._create(ERef)
+        return _keep_host_buffers_alive(
+            self, dest_view, src_view, SyclEvent._create(ERef)
+        )
 
     cpdef copy(self, dest, src, size_t count, dtype="u1"):
         """Copy ``count`` elements of type ``dtype`` from ``src`` to
@@ -1952,10 +1987,18 @@ cdef class SyclQueue(_SyclQueue):
             ValueError:
                 If ``count`` elements of ``dtype`` do not fit in ``src``
                 or ``dest``.
+
+        A host buffer passed as ``src`` or ``dest`` is kept alive, and
+        cannot be resized, until the copy completes. It is released shortly
+        after that, as by :meth:`dpctl.SyclQueue.keep_args_alive`.
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef size_t nDE = 0
+
+        # views of host buffers, taken before the copy uses the buffers
+        cdef object dest_view = _host_buffer_view(dest)
+        cdef object src_view = _host_buffer_view(src)
 
         if dEvents is None:
             ERef = _copy_impl(<SyclQueue>self, dest, src, count, NULL, 0, dtype)
@@ -1983,7 +2026,9 @@ cdef class SyclQueue(_SyclQueue):
                 "SyclQueue.copy operation encountered an error"
             )
 
-        return SyclEvent._create(ERef)
+        return _keep_host_buffers_alive(
+            self, dest_view, src_view, SyclEvent._create(ERef)
+        )
 
     cpdef fill(self, dest, value, size_t count, dtype="u1"):
         """Fill ``dest`` with ``count`` copies of ``value`` and wait.
