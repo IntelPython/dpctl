@@ -19,6 +19,7 @@
 from ._use_kernel_bundle import (
     compile_bundle,
     get_scale_factor,
+    get_state,
     object_bundle_has_kernel,
     scale,
     scale_kernel_id,
@@ -28,6 +29,7 @@ from ._use_kernel_bundle import (
 __all__ = [
     "compile_bundle",
     "get_scale_factor",
+    "get_state",
     "object_bundle_has_kernel",
     "scale",
     "scale_kernel_id",

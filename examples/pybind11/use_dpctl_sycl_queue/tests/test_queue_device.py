@@ -129,3 +129,23 @@ def test_platform_caster_rejects_other_types():
     d = dpctl.SyclDevice()
     with pytest.raises(TypeError):
         uqd.get_platform_devices(d)
+
+
+def test_get_name_of_device_or_platform():
+    d = dpctl.SyclDevice()
+    assert uqd.get_name(d) == d.name
+    assert uqd.get_name(d.sycl_platform) == d.sycl_platform.name
+    with pytest.raises(TypeError):
+        uqd.get_name(dpctl.SyclQueue(d))
+
+
+def test_casters_allow_overloads():
+    q = dpctl.SyclQueue()
+    assert uqd.get_type_name(q) == "queue"
+    assert uqd.get_type_name(q.sycl_device) == "device"
+    assert uqd.get_type_name(q.sycl_device.sycl_platform) == "platform"
+    assert uqd.get_type_name(q.sycl_context) == "context"
+    assert uqd.get_type_name(q.submit_barrier()) == "event"
+    assert uqd.get_type_name("abc") == "str"
+    with pytest.raises(TypeError):
+        uqd.get_type_name(1)
