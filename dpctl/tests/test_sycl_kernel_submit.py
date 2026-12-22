@@ -554,6 +554,7 @@ def test_submit_wrong_number_of_args_opencl_source():
         q.submit_async(krn, [x_usm, ctypes.c_int(1), ctypes.c_int(2)], [1])
 
 
+@pytest.mark.unsupported_on_acpp
 def test_submit_async_args_changed_by_other_thread():
     try:
         q = dpctl.SyclQueue("opencl")
