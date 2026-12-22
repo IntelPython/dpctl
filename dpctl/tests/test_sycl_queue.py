@@ -16,11 +16,13 @@
 
 """Defines unit test cases for the SyclQueue class."""
 
+import collections.abc
 import copy
 import ctypes
 import pickle
 import subprocess
 import sys
+import threading
 import weakref
 
 import pytest
@@ -200,6 +202,77 @@ def test_queue_submit_barrier(valid_filter):
     ev2.wait()
     with pytest.raises(TypeError):
         q.submit_barrier(range(3))
+
+
+def test_queue_submit_barrier_iterates_events_once():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default queue could not be created")
+    ev = q.submit_barrier()
+
+    class Events(collections.abc.Sequence):
+        # the events checked must be the events submitted, so the sequence
+        # is read once
+        def __init__(self):
+            self.passes = 0
+
+        def __len__(self):
+            return 2
+
+        def __getitem__(self, i):
+            return (ev, ev)[i]
+
+        def __iter__(self):
+            self.passes += 1
+            yield from (ev, ev)
+
+    events = Events()
+    q.submit_barrier(events).wait()
+    assert events.passes == 1
+
+
+@pytest.mark.parametrize(
+    "method", ["memcpy", "copy", "fill", "memset", "submit_barrier"]
+)
+def test_queue_async_events_changed_by_other_thread(method):
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default queue could not be created")
+    a = dpctl.memory.MemoryUSMDevice(64, queue=q)
+    b = dpctl.memory.MemoryUSMDevice(64, queue=q)
+    ev = q.submit_barrier()
+    ev.wait()
+    events = [ev]
+    more_events = [ev] * 64
+    stop = threading.Event()
+
+    def change_events():
+        while not stop.is_set():
+            events.extend(more_events)
+            del events[1:]
+
+    calls = {
+        "memcpy": lambda: q.memcpy_async(a, b, 64, events),
+        "copy": lambda: q.copy_async(a, b, 64, events),
+        "fill": lambda: q.fill_async(a, 0, 64, events),
+        "memset": lambda: q.memset_async(a, 0, 64, events),
+        "submit_barrier": lambda: q.submit_barrier(events),
+    }
+    t = threading.Thread(target=change_events)
+    t.start()
+    try:
+        # on a free-threaded build, the events are read while the other
+        # thread changes the list
+        for i in range(1000):
+            calls[method]()
+            if i % 100 == 0:
+                q.wait()
+    finally:
+        stop.set()
+        t.join()
+    q.wait()
 
 
 def test_queue_is_get_last_event_available():
