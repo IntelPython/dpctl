@@ -280,9 +280,11 @@ def test_platform_get_devices_str_device_type():
         for p in platforms:
             for dty in dtys:
                 devices = p.get_devices(device_type=dty)
-                if len(devices):
+                if dty == "all":
+                    assert len(devices) == len(p.get_devices())
+                else:
                     dty_enum = _str_device_type_to_enum(dty)
-                    assert (d.device_type == dty_enum for d in devices)
+                    assert all(d.device_type == dty_enum for d in devices)
 
 
 def test_platform_get_devices_enum_device_type():
@@ -297,8 +299,10 @@ def test_platform_get_devices_enum_device_type():
         for p in platforms:
             for dty in dtys:
                 devices = p.get_devices(device_type=dty)
-                if len(devices):
-                    assert (d.device_type == dty for d in devices)
+                if dty == device_type.all:
+                    assert len(devices) == len(p.get_devices())
+                else:
+                    assert all(d.device_type == dty for d in devices)
 
 
 @pytest.mark.parametrize("dty", ["custom", device_type.custom])
