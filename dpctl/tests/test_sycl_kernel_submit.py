@@ -557,7 +557,8 @@ def test_submit_wrong_number_of_args_opencl_source():
 @pytest.mark.unsupported_on_acpp
 def test_submit_async_args_changed_by_other_thread():
     try:
-        q = dpctl.SyclQueue("opencl")
+        # in order, so that the kernels do not write x_usm at the same time
+        q = dpctl.SyclQueue("opencl", property="in_order")
     except dpctl.SyclQueueCreationError:
         pytest.skip("OpenCL queue could not be created")
     kb = dpc.create_kernel_bundle_from_source(
