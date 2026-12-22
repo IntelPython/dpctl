@@ -36,6 +36,21 @@ def test_spv_file_exists():
     assert os.path.exists(_get_spv_path())
 
 
+def test_spv_uses_physical64_addressing():
+    # USM pointers are 64-bit, so the kernel must be compiled for spir64:
+    # a Physical32 module reads truncated pointers on GPU devices
+    with open(_get_spv_path(), "br") as f:
+        words = np.frombuffer(f.read(), dtype="<u4")
+    i = 5  # skip the header
+    while i < words.size:
+        word_count, opcode = words[i] >> 16, words[i] & 0xFFFF
+        if opcode == 14:  # OpMemoryModel
+            assert words[i + 1] == 2  # Physical64
+            return
+        i += word_count
+    pytest.fail("OpMemoryModel not found")
+
+
 def test_kernel_can_be_found():
     fn = _get_spv_path()
     with open(fn, "br") as f:
