@@ -1,0 +1,6 @@
+﻿dpctl.compiler.is\_compatible
+=============================
+
+.. currentmodule:: dpctl.compiler
+
+.. autofunction:: is_compatible
