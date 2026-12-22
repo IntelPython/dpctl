@@ -389,7 +389,7 @@ if(DPCTL_ENABLE_GLOG)
 endif()
 
 
-set(buld_so_version 0)
+set(build_so_version 0)
 if (build_so_version)
     include(GetProjectVersion)
     # the get_version function is defined in the GetProjectVersion module and
