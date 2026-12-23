@@ -1,0 +1,6 @@
+dpctl.SyclDevice.uuid
+=====================
+
+.. currentmodule:: dpctl
+
+.. autoattribute:: SyclDevice.uuid
