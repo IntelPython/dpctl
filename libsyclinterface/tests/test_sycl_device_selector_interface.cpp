@@ -194,7 +194,9 @@ TEST_F(TestDeviceSelectorInterface, ChkDPCTLGPUSelectorScore)
     ASSERT_TRUE(DRef != nullptr);
     EXPECT_TRUE(DPCTLDevice_IsCPU(DRef));
     EXPECT_TRUE(DPCTLDeviceSelector_Score(DSRef_GPU, DRef) < 0);
-    EXPECT_TRUE(DPCTLDeviceSelector_Score(DSRef_CPU, DRef) > 0);
+    // SYCL rejects a device only with a negative score; AdaptiveCpp 26.10
+    // gives its OpenMP host device 0 so that an OpenCL CPU wins over it
+    EXPECT_TRUE(DPCTLDeviceSelector_Score(DSRef_CPU, DRef) >= 0);
     EXPECT_NO_FATAL_FAILURE(DPCTLDeviceSelector_Delete(DSRef_GPU));
     EXPECT_NO_FATAL_FAILURE(DPCTLDeviceSelector_Delete(DSRef_CPU));
     EXPECT_NO_FATAL_FAILURE(DPCTLDevice_Delete(DRef));
