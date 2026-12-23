@@ -1,0 +1,6 @@
+﻿dpctl.compiler.get\_kernel\_bundle
+==================================
+
+.. currentmodule:: dpctl.compiler
+
+.. autofunction:: get_kernel_bundle
