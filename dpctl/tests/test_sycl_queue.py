@@ -432,15 +432,7 @@ def test_queue_memops():
     with pytest.raises(TypeError):
         q.memcpy([], m2, 512)
 
-    # AdaptiveCpp prefetches by migrating the allocation to the device, which
-    # the OpenCL CPU runtime rejects with CL_INVALID_VALUE
-    acpp_opencl_cpu = (
-        is_adaptivecpp()
-        and q.sycl_device.backend == dpctl.backend_type.opencl
-        and q.sycl_device.has_aspect_cpu
-    )
-    acpp_skip = is_adaptivecpp() and (is_wsl_or_windows() or acpp_opencl_cpu)
-    if not acpp_skip:
+    if _prefetch_supported(q):
         q.prefetch(m1, 512)
         with pytest.raises(TypeError):
             q.prefetch([], 512)
@@ -450,6 +442,67 @@ def test_queue_memops():
         q.mem_advise(m1, 512, 0)
     with pytest.raises(TypeError):
         q.mem_advise([], 512, 0)
+
+
+def _prefetch_supported(q):
+    if not is_adaptivecpp():
+        return True
+    # AdaptiveCpp prefetches by migrating the allocation to the device, which
+    # the OpenCL CPU runtime rejects with CL_INVALID_VALUE
+    acpp_opencl_cpu = (
+        q.sycl_device.backend == dpctl.backend_type.opencl
+        and q.sycl_device.has_aspect_cpu
+    )
+    return not (is_wsl_or_windows() or acpp_opencl_cpu)
+
+
+def test_queue_prefetch_async():
+    q = get_queue_or_skip()
+    from dpctl.memory import MemoryUSMShared
+
+    skip_if_usm_unsupported(MemoryUSMShared, q)
+    if not _prefetch_supported(q):
+        pytest.skip("prefetch is not supported on this device")
+    nbytes = 512
+    m = MemoryUSMShared(nbytes, queue=q)
+
+    e1 = q.memset_async(m, 0x2A)
+    e2 = q.prefetch_async(m, dEvents=[e1])
+    assert isinstance(e2, dpctl.SyclEvent)
+    q.prefetch_async(m, nbytes // 2)
+    q.wait()
+    assert bytes(memoryview(m)) == b"\x2a" * nbytes
+
+    with pytest.raises(TypeError):
+        q.prefetch_async([], nbytes)
+    with pytest.raises(TypeError):
+        q.prefetch_async(m, nbytes, [None])
+
+
+def test_queue_mem_advise_async():
+    q = get_queue_or_skip()
+    from dpctl.memory import MemoryUSMShared
+
+    skip_if_usm_unsupported(MemoryUSMShared, q)
+    nbytes = 512
+    m = MemoryUSMShared(nbytes, queue=q)
+
+    with pytest.raises(TypeError):
+        q.mem_advise_async([], nbytes, 0)
+    with pytest.raises(TypeError):
+        q.mem_advise_async(m, nbytes, 0, [None])
+
+    # AdaptiveCpp does not implement mem_advise
+    if is_adaptivecpp():
+        with pytest.raises(RuntimeError):
+            q.mem_advise_async(m, nbytes, 0)
+        return
+    e1 = q.memset_async(m, 0x2A)
+    e2 = q.mem_advise_async(m, nbytes, 0, [e1])
+    assert isinstance(e2, dpctl.SyclEvent)
+    e2.wait()
+    e1.wait()
+    assert bytes(memoryview(m)) == b"\x2a" * nbytes
 
 
 @pytest.fixture(scope="session")

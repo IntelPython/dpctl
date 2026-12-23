@@ -60,12 +60,12 @@ from ._backend cimport (  # noqa: E211
     DPCTLQueue_HasEnableProfiling,
     DPCTLQueue_Hash,
     DPCTLQueue_IsInOrder,
-    DPCTLQueue_MemAdvise,
+    DPCTLQueue_MemAdviseWithEvents,
     DPCTLQueue_Memcpy,
     DPCTLQueue_MemcpyWithEvents,
     DPCTLQueue_Memset,
     DPCTLQueue_MemsetWithEvents,
-    DPCTLQueue_Prefetch,
+    DPCTLQueue_PrefetchWithEvents,
     DPCTLQueue_SubmitBarrierForEvents,
     DPCTLQueue_SubmitNDRange,
     DPCTLQueue_SubmitRange,
@@ -777,6 +777,51 @@ cdef DPCTLSyclEventRef _memset_impl(
         )
 
     return ERef
+
+
+cdef DPCTLSyclEventRef _prefetch_impl(
+     SyclQueue q,
+     object mem,
+     size_t count,
+     DPCTLSyclEventRef *dep_events,
+     size_t dep_events_count,
+) except *:
+    cdef void *ptr = NULL
+
+    if isinstance(mem, _Memory):
+        ptr = <void*>(<_Memory>mem).get_data_ptr()
+    else:
+        raise TypeError("Parameter `mem` should have type _Memory")
+
+    if count <= 0 or count > mem.nbytes:
+        count = mem.nbytes
+
+    return DPCTLQueue_PrefetchWithEvents(
+        q._queue_ref, ptr, count, dep_events, dep_events_count
+    )
+
+
+cdef DPCTLSyclEventRef _mem_advise_impl(
+     SyclQueue q,
+     object mem,
+     size_t count,
+     int advice,
+     DPCTLSyclEventRef *dep_events,
+     size_t dep_events_count,
+) except *:
+    cdef void *ptr = NULL
+
+    if isinstance(mem, _Memory):
+        ptr = <void*>(<_Memory>mem).get_data_ptr()
+    else:
+        raise TypeError("Parameter `mem` should have type _Memory")
+
+    if count <= 0 or count > mem.nbytes:
+        count = mem.nbytes
+
+    return DPCTLQueue_MemAdviseWithEvents(
+        q._queue_ref, ptr, count, advice, dep_events, dep_events_count
+    )
 
 
 def _rebuild_queue(SyclContext ctx, SyclDevice dev, tuple props):
@@ -1840,7 +1885,13 @@ cdef class SyclQueue(_SyclQueue):
     cpdef SyclEvent memcpy_async(
         self, dest, src, size_t count, list dEvents=None
     ):
-        """Copy memory from ``src`` to ``dst``"""
+        """Copy memory from ``src`` to ``dst``
+
+        .. note::
+            Neither ``src`` nor ``dest`` is kept alive while the copy runs.
+            Pass them to :meth:`dpctl.SyclQueue.keep_args_alive` with the
+            returned event, or wait on the event, before releasing them.
+        """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef size_t nDE = 0
@@ -1952,6 +2003,11 @@ cdef class SyclQueue(_SyclQueue):
             ValueError:
                 If ``count`` elements of ``dtype`` do not fit in ``src``
                 or ``dest``.
+
+        .. note::
+            Neither ``src`` nor ``dest`` is kept alive while the copy runs.
+            Pass them to :meth:`dpctl.SyclQueue.keep_args_alive` with the
+            returned event, or wait on the event, before releasing them.
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
@@ -2241,37 +2297,143 @@ cdef class SyclQueue(_SyclQueue):
         return SyclEvent._create(ERef)
 
     cpdef prefetch(self, mem, size_t count=0):
-        cdef void *ptr
+        """Prefetch ``count`` bytes of USM allocation ``mem`` to the device
+        of this queue and wait.
+
+        Internally, this dispatches ``sycl::queue::prefetch``.
+
+        This is a synchronizing variant corresponding to
+        :meth:`dpctl.SyclQueue.prefetch_async`.
+
+        Args:
+            mem:
+                USM allocation to prefetch, an instance of
+                :class:`dpctl.memory._Memory`.
+            count (int, optional):
+                Number of bytes to prefetch. If ``0`` or greater than the
+                size of ``mem``, the whole allocation is prefetched.
+                Default: ``0``.
+
+        Raises:
+            TypeError:
+                If ``mem`` is not an instance of :class:`dpctl.memory._Memory`.
+            OverflowError:
+                If ``count`` is negative.
+            RuntimeError:
+                If the prefetch operation encountered an error.
+        """
         cdef DPCTLSyclEventRef ERef = NULL
 
-        if isinstance(mem, _Memory):
-            ptr = <void*>(<_Memory>mem).get_data_ptr()
-        else:
-            raise TypeError("Parameter `mem` should have type _Memory")
-
-        if (count <=0 or count > mem.nbytes):
-            count = mem.nbytes
-
-        ERef = DPCTLQueue_Prefetch(self._queue_ref, ptr, count)
+        ERef = _prefetch_impl(<SyclQueue>self, mem, count, NULL, 0)
         if (ERef is NULL):
             raise RuntimeError("SyclQueue.prefetch encountered an error")
         with nogil:
             DPCTLEvent_Wait(ERef)
         DPCTLEvent_Delete(ERef)
 
+    cpdef SyclEvent prefetch_async(
+        self, mem, size_t count=0, list dEvents=None
+    ):
+        """Prefetch ``count`` bytes of USM allocation ``mem`` to the device
+        of this queue asynchronously.
+
+        Internally, this dispatches ``sycl::queue::prefetch``.
+
+        Note:
+            The returned event does not keep ``mem`` alive. Keep ``mem``
+            alive until the event completes, otherwise its USM allocation
+            may be freed mid-operation, causing a use-after-free.
+
+        Args:
+            mem:
+                USM allocation to prefetch, an instance of
+                :class:`dpctl.memory._Memory`.
+            count (int, optional):
+                Number of bytes to prefetch. If ``0`` or greater than the
+                size of ``mem``, the whole allocation is prefetched.
+                Default: ``0``.
+            dEvents (list[dpctl.SyclEvent], optional):
+                Events that this operation depends on.
+
+        Returns:
+            dpctl.SyclEvent:
+                Event associated with the prefetch operation.
+
+        Raises:
+            TypeError:
+                If ``mem`` is not an instance of :class:`dpctl.memory._Memory`,
+                or ``dEvents`` is not a sequence of :class:`dpctl.SyclEvent`.
+            OverflowError:
+                If ``count`` is negative.
+            RuntimeError:
+                If the prefetch operation encountered an error.
+        """
+        cdef DPCTLSyclEventRef ERef = NULL
+        cdef DPCTLSyclEventRef *depEvents = NULL
+        cdef size_t nDE = 0
+
+        if dEvents is None:
+            ERef = _prefetch_impl(<SyclQueue>self, mem, count, NULL, 0)
+        else:
+            nDE = len(dEvents)
+            depEvents = (
+                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
+            )
+            if depEvents is NULL:
+                raise MemoryError()
+            try:
+                for idx, de in enumerate(dEvents):
+                    if isinstance(de, SyclEvent):
+                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
+                    else:
+                        raise TypeError(
+                            "A sequence of dpctl.SyclEvent is expected"
+                        )
+                ERef = _prefetch_impl(
+                    <SyclQueue>self, mem, count, depEvents, nDE
+                )
+            finally:
+                free(depEvents)
+
+        if (ERef is NULL):
+            raise RuntimeError(
+                "SyclQueue.prefetch_async operation encountered an error"
+            )
+
+        return SyclEvent._create(ERef)
+
     cpdef mem_advise(self, mem, size_t count, int advice):
-        cdef void *ptr
+        """Give the device of this queue the advice ``advice`` about
+        ``count`` bytes of USM allocation ``mem`` and wait.
+
+        Internally, this dispatches ``sycl::queue::mem_advise``.
+
+        This is a synchronizing variant corresponding to
+        :meth:`dpctl.SyclQueue.mem_advise_async`.
+
+        Args:
+            mem:
+                USM allocation to advise on, an instance of
+                :class:`dpctl.memory._Memory`.
+            count (int):
+                Number of bytes to advise on. If ``0`` or greater than the
+                size of ``mem``, the advice applies to the whole allocation.
+            advice (int):
+                Device-defined advice. ``0`` reverts the allocation to the
+                default behavior.
+
+        Raises:
+            TypeError:
+                If ``mem`` is not an instance of :class:`dpctl.memory._Memory`.
+            OverflowError:
+                If ``count`` is negative or ``advice`` does not fit in a C
+                ``int``.
+            RuntimeError:
+                If the ``mem_advise`` operation encountered an error.
+        """
         cdef DPCTLSyclEventRef ERef = NULL
 
-        if isinstance(mem, _Memory):
-            ptr = <void*>(<_Memory>mem).get_data_ptr()
-        else:
-            raise TypeError("Parameter `mem` should have type _Memory")
-
-        if (count <=0 or count > mem.nbytes):
-            count = mem.nbytes
-
-        ERef = DPCTLQueue_MemAdvise(self._queue_ref, ptr, count, advice)
+        ERef = _mem_advise_impl(<SyclQueue>self, mem, count, advice, NULL, 0)
         if (ERef is NULL):
             raise RuntimeError(
                 "SyclQueue.mem_advise operation encountered an error"
@@ -2279,6 +2441,82 @@ cdef class SyclQueue(_SyclQueue):
         with nogil:
             DPCTLEvent_Wait(ERef)
         DPCTLEvent_Delete(ERef)
+
+    cpdef SyclEvent mem_advise_async(
+        self, mem, size_t count, int advice, list dEvents=None
+    ):
+        """Give the device of this queue the advice ``advice`` about
+        ``count`` bytes of USM allocation ``mem`` asynchronously.
+
+        Internally, this dispatches ``sycl::queue::mem_advise``.
+
+        Note:
+            The returned event does not keep ``mem`` alive. Keep ``mem``
+            alive until the event completes, otherwise its USM allocation
+            may be freed mid-operation, causing a use-after-free.
+
+        Args:
+            mem:
+                USM allocation to advise on, an instance of
+                :class:`dpctl.memory._Memory`.
+            count (int):
+                Number of bytes to advise on. If ``0`` or greater than the
+                size of ``mem``, the advice applies to the whole allocation.
+            advice (int):
+                Device-defined advice. ``0`` reverts the allocation to the
+                default behavior.
+            dEvents (list[dpctl.SyclEvent], optional):
+                Events that this operation depends on.
+
+        Returns:
+            dpctl.SyclEvent:
+                Event associated with the ``mem_advise`` operation.
+
+        Raises:
+            TypeError:
+                If ``mem`` is not an instance of :class:`dpctl.memory._Memory`,
+                or ``dEvents`` is not a sequence of :class:`dpctl.SyclEvent`.
+            OverflowError:
+                If ``count`` is negative or ``advice`` does not fit in a C
+                ``int``.
+            RuntimeError:
+                If the ``mem_advise`` operation encountered an error.
+        """
+        cdef DPCTLSyclEventRef ERef = NULL
+        cdef DPCTLSyclEventRef *depEvents = NULL
+        cdef size_t nDE = 0
+
+        if dEvents is None:
+            ERef = _mem_advise_impl(
+                <SyclQueue>self, mem, count, advice, NULL, 0
+            )
+        else:
+            nDE = len(dEvents)
+            depEvents = (
+                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
+            )
+            if depEvents is NULL:
+                raise MemoryError()
+            try:
+                for idx, de in enumerate(dEvents):
+                    if isinstance(de, SyclEvent):
+                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
+                    else:
+                        raise TypeError(
+                            "A sequence of dpctl.SyclEvent is expected"
+                        )
+                ERef = _mem_advise_impl(
+                    <SyclQueue>self, mem, count, advice, depEvents, nDE
+                )
+            finally:
+                free(depEvents)
+
+        if (ERef is NULL):
+            raise RuntimeError(
+                "SyclQueue.mem_advise_async operation encountered an error"
+            )
+
+        return SyclEvent._create(ERef)
 
     @property
     def is_in_order(self):
