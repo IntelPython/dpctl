@@ -41,3 +41,33 @@ def test__DeviceDefaultQueueCache():
     assert q1 == q2
     q3 = get_device_cached_queue(d.filter_string)
     assert q3 == q1
+
+
+def test_device_cached_in_order_queue():
+    import copy
+
+    from dpctl._sycl_queue_manager import (
+        _global_device_queue_cache,
+        get_device_cached_in_order_queue,
+        get_device_cached_queue,
+    )
+
+    try:
+        d = dpctl.SyclDevice()
+    except dpctl.SyclDeviceCreationError:
+        pytest.skip("Could not create default device")
+
+    q1 = get_device_cached_in_order_queue(d)
+    assert q1.is_in_order
+    assert q1 != get_device_cached_queue(d)
+    assert not get_device_cached_queue(d).is_in_order
+    assert get_device_cached_in_order_queue(d.filter_string) == q1
+    assert get_device_cached_in_order_queue((q1.sycl_context, d)) == q1
+    assert dpctl.get_device_cached_in_order_queue(d) == q1
+    cache_copy = copy.copy(_global_device_queue_cache)
+    assert cache_copy.get_or_create(d, in_order=True) == q1
+
+
+def test_device_cached_in_order_queue_bad_key():
+    with pytest.raises(TypeError):
+        dpctl.get_device_cached_in_order_queue(1)

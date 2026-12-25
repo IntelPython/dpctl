@@ -40,6 +40,13 @@ from ._memory import (
     SyclIPCOpenMemHandle,
     USMAllocationError,
     as_usm_memory,
+    empty_cache,
+    get_cache_limit,
+    get_max_split_size,
+    get_pool_stats,
+    reset_peak_pool_stats,
+    set_cache_limit,
+    set_max_split_size,
 )
 
 __all__ = [
@@ -53,4 +60,11 @@ __all__ = [
     "SyclIPCGetMemHandle",
     "SyclIPCOpenMemHandle",
     "SyclIPCCloseMemHandle",
+    "empty_cache",
+    "get_cache_limit",
+    "set_cache_limit",
+    "get_max_split_size",
+    "set_max_split_size",
+    "get_pool_stats",
+    "reset_peak_pool_stats",
 ]

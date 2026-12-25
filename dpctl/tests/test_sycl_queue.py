@@ -27,7 +27,10 @@ import pytest
 
 import dpctl
 import dpctl.memory
-from dpctl._sycl_queue_manager import get_device_cached_queue
+from dpctl._sycl_queue_manager import (
+    get_device_cached_in_order_queue,
+    get_device_cached_queue,
+)
 
 from .helper import (
     create_invalid_capsule,
@@ -570,6 +573,9 @@ def test_queue_pickling(props):
     assert q2.is_in_order == ("in_order" in props)
     assert q2.has_enable_profiling == ("enable_profiling" in props)
     assert (q2 == get_device_cached_queue(q.sycl_device)) == (not props)
+    assert (q2 == get_device_cached_in_order_queue(q.sycl_device)) == (
+        props == ("in_order",)
+    )
 
 
 def test_queue_unpickling_cached_queue():
@@ -579,8 +585,12 @@ def test_queue_unpickling_cached_queue():
     assert q0 != q1
     assert pickle.loads(pickle.dumps(q0)) == cached
     assert pickle.loads(pickle.dumps(q1)) == cached
+    in_order = get_device_cached_in_order_queue(dev)
     q2 = dpctl.SyclQueue(dev, property="in_order")
-    assert pickle.loads(pickle.dumps(q2)) != pickle.loads(pickle.dumps(q2))
+    assert q2 != in_order
+    assert pickle.loads(pickle.dumps(q2)) == in_order
+    q3 = dpctl.SyclQueue(dev, property=("in_order", "enable_profiling"))
+    assert pickle.loads(pickle.dumps(q3)) != pickle.loads(pickle.dumps(q3))
 
 
 def test_queue_pickling_non_default_context():

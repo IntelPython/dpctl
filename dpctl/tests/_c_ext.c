@@ -27,6 +27,7 @@
 // clang-format off
 #include "Python.h"
 #include "dpctl_capi.h"
+#include <stdint.h>
 // clang-format on
 
 PyObject *py_is_sycl_queue(PyObject *self_unused, PyObject *args)
@@ -72,11 +73,137 @@ PyObject *py_check_queue_ref(PyObject *self_unused, PyObject *args)
     return Py_NewRef((qref != NULL) ? Py_True : Py_False);
 }
 
+PyObject *py_pool_roundtrip(PyObject *self_unused, PyObject *args)
+{
+    PyObject *arg = NULL;
+    Py_ssize_t nbytes = 0;
+    int status = -1;
+    DPCTLSyclQueueRef qref = NULL;
+    void *first = NULL;
+    void *second = NULL;
+    size_t first_ptr = 0;
+    size_t second_ptr = 0;
+
+    (void)(self_unused); // avoid unused arguments warning
+    status = PyArg_ParseTuple(args, "O!n", &PySyclQueueType, &arg, &nbytes);
+    if (!status) {
+        return NULL;
+    }
+    qref = SyclQueue_GetQueueRef((struct PySyclQueueObject *)arg);
+
+    if (Memory_PoolAllocate(0, DPCTL_USM_DEVICE, qref) != NULL) {
+        PyErr_SetString(PyExc_RuntimeError, "Allocated zero bytes");
+        return NULL;
+    }
+    // the size overflows when rounded up to whole allocations
+    if (Memory_PoolAllocate(SIZE_MAX - 511, DPCTL_USM_DEVICE, qref) != NULL) {
+        PyErr_SetString(PyExc_RuntimeError, "Allocated an overflowing size");
+        return NULL;
+    }
+
+    first = Memory_PoolAllocate((size_t)nbytes, DPCTL_USM_DEVICE, qref);
+    if (first == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    first_ptr = (size_t)Memory_PoolGetPointer(first);
+    Memory_PoolRelease(first);
+
+    second = Memory_PoolAllocate((size_t)nbytes, DPCTL_USM_DEVICE, qref);
+    if (second == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    second_ptr = (size_t)Memory_PoolGetPointer(second);
+    Memory_PoolRelease(second);
+    Memory_PoolEmptyCache();
+
+    return Py_BuildValue("(nn)", (Py_ssize_t)first_ptr, (Py_ssize_t)second_ptr);
+}
+
+static PyObject *py_pool_record_use(PyObject *self_unused, PyObject *args)
+{
+    PyObject *q_arg = NULL;
+    PyObject *ev_arg = NULL;
+    Py_ssize_t nbytes = 0;
+    int status = -1;
+    DPCTLSyclQueueRef qref = NULL;
+    DPCTLSyclEventRef eref = NULL;
+    void *opaque = NULL;
+    int owns = 0;
+    int submitted = 0;
+    int recorded = 0;
+
+    (void)(self_unused); // avoid unused arguments warning
+    status = PyArg_ParseTuple(args, "O!O!n", &PySyclQueueType, &q_arg,
+                              &PySyclEventType, &ev_arg, &nbytes);
+    if (!status) {
+        return NULL;
+    }
+    qref = SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg);
+    eref = SyclEvent_GetEventRef((struct PySyclEventObject *)ev_arg);
+
+    opaque = Memory_PoolAllocate((size_t)nbytes, DPCTL_USM_DEVICE, qref);
+    if (opaque == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    owns = Memory_PoolOwns(opaque);
+    submitted = (SyclQueue_SubmitKeepAliveMarker(qref, NULL, 0, eref) == 0);
+    recorded = Memory_PoolRecordUse(opaque, eref);
+    Memory_PoolRelease(opaque);
+
+    return Py_BuildValue("(iii)", owns, submitted, recorded);
+}
+
+static PyObject *py_pool_is_owned_by(PyObject *self_unused, PyObject *args)
+{
+    PyObject *alloc_q_arg = NULL;
+    PyObject *q_arg = NULL;
+    Py_ssize_t nbytes = 0;
+    int status = -1;
+    void *opaque = NULL;
+    int owned = 0;
+    int recorded = 0;
+
+    (void)(self_unused); // avoid unused arguments warning
+    status = PyArg_ParseTuple(args, "O!O!n", &PySyclQueueType, &alloc_q_arg,
+                              &PySyclQueueType, &q_arg, &nbytes);
+    if (!status) {
+        return NULL;
+    }
+
+    opaque = Memory_PoolAllocate(
+        (size_t)nbytes, DPCTL_USM_DEVICE,
+        SyclQueue_GetQueueRef((struct PySyclQueueObject *)alloc_q_arg));
+    if (opaque == NULL) {
+        PyErr_SetString(PyExc_MemoryError, "Pool allocation failed");
+        return NULL;
+    }
+    owned = Memory_PoolIsOwnedBy(
+        opaque, SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg));
+    recorded = Memory_PoolRecordQueue(
+        opaque, SyclQueue_GetQueueRef((struct PySyclQueueObject *)q_arg));
+    Memory_PoolRelease(opaque);
+
+    return Py_BuildValue("(ii)", owned, recorded);
+}
+
 static PyMethodDef CExtMethods[] = {
     {"is_sycl_queue", py_is_sycl_queue, METH_VARARGS,
      "Checks if input object is a dpctl.SyclQueue instance"},
     {"check_queue_ref", py_check_queue_ref, METH_VARARGS,
      "Checks that queue ref obtained via C-API is not NULL"},
+    {"pool_roundtrip", py_pool_roundtrip, METH_VARARGS,
+     "Allocates from the memory pool twice, releasing in between, and "
+     "returns both pointers"},
+    {"pool_record_use", py_pool_record_use, METH_VARARGS,
+     "Allocates from the memory pool, records a use of it by an empty kernel "
+     "whose event is assigned to the given event, and releases it"},
+    {"pool_is_owned_by", py_pool_is_owned_by, METH_VARARGS,
+     "Allocates device memory from the memory pool for the first queue, and "
+     "returns whether the second queue owns it and whether recording a use "
+     "by the second queue succeeded"},
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 
