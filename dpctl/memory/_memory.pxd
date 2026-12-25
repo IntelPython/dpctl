@@ -38,6 +38,7 @@ cdef public api class _Memory [object Py_MemoryObject, type Py_MemoryType]:
     cdef Py_ssize_t nbytes
     cdef SyclQueue queue
     cdef object refobj
+    cdef bint _readonly
 
     cdef _cinit_empty(self)
     cdef _cinit_alloc(self, Py_ssize_t alignment, Py_ssize_t nbytes,
