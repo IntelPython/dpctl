@@ -741,7 +741,18 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="dpctl.SyclQueue.memcpy_async">
 <span class="sig-prename descclassname"><span class="pre">SyclQueue.</span></span><span class="sig-name descname"><span class="pre">memcpy_async</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dest</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">src</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dEvents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dpctl.SyclQueue.memcpy_async" title="Permalink to this definition">¶</a></dt>
-<dd><p>Copy memory from <code class="docutils literal notranslate"><span class="pre">src</span></code> to <code class="docutils literal notranslate"><span class="pre">dst</span></code></p>
+<dd><p>Copy <code class="docutils literal notranslate"><span class="pre">count</span></code> bytes from <code class="docutils literal notranslate"><span class="pre">src</span></code> to <code class="docutils literal notranslate"><span class="pre">dest</span></code> asynchronously.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The returned event does not keep <code class="docutils literal notranslate"><span class="pre">src</span></code> or <code class="docutils literal notranslate"><span class="pre">dest</span></code> alive. Keep
+them alive, and do not resize a host buffer passed as either,
+until the event completes, otherwise the copy may use freed
+memory. One way is <a class="reference internal" href="dpctl.SyclQueue.keep_args_alive.html#dpctl.SyclQueue.keep_args_alive" title="dpctl.SyclQueue.keep_args_alive"><code class="xref py py-meth docutils literal notranslate"><span class="pre">dpctl.SyclQueue.keep_args_alive()</span></code></a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">e</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">memcpy_async</span><span class="p">(</span><span class="n">dest</span><span class="p">,</span> <span class="n">src</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+<span class="n">q</span><span class="o">.</span><span class="n">keep_args_alive</span><span class="p">((</span><span class="n">dest</span><span class="p">,</span> <span class="n">src</span><span class="p">),</span> <span class="p">[</span><span class="n">e</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
 </dd></dl>
 
 </section>
