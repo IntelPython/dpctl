@@ -11,6 +11,7 @@ The package ``dpctl`` provides
    - :ref:`API objects <dpctl_memory_pyapi>` in :py:mod:`dpctl.memory` namespace
    - :ref:`API objects <dpctl_compiler_pyapi>` in :py:mod:`dpctl.compiler` namespace
    - :ref:`API objects <dpctl_utils_pyapi>` in :py:mod:`dpctl.utils` namespace
+   - ``dpctl.tensor`` was removed in 0.22.0: :ref:`where it went <dpctl_tensor_pyapi>`
 * Python C API
    - :ref:`C API <dpctl_capi>` for working with Python classes defined in :mod:`dpctl`
 * Extension generators
@@ -33,6 +34,7 @@ The package ``dpctl`` provides
    dpctl/memory
    dpctl/compiler
    dpctl/utils
+   dpctl/tensor
    libsyclinterface/index
    dpctl_capi
    dpctl_cython
