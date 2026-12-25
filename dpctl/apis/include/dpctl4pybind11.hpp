@@ -450,10 +450,7 @@ public:
                 *(reinterpret_cast<sycl::queue *>(QRef)));
             return true;
         }
-        else {
-            throw py::type_error(
-                "Input is of unexpected type, expected dpctl.SyclQueue");
-        }
+        return false;
     }
 
     static handle cast(sycl::queue src, return_value_policy, handle)
@@ -485,10 +482,7 @@ public:
                 *(reinterpret_cast<sycl::device *>(DRef)));
             return true;
         }
-        else {
-            throw py::type_error(
-                "Input is of unexpected type, expected dpctl.SyclDevice");
-        }
+        return false;
     }
 
     static handle cast(sycl::device src, return_value_policy, handle)
@@ -520,10 +514,7 @@ public:
                 *(reinterpret_cast<sycl::platform *>(PRef)));
             return true;
         }
-        else {
-            throw py::type_error(
-                "Input is of unexpected type, expected dpctl.SyclPlatform");
-        }
+        return false;
     }
 
     static handle cast(sycl::platform src, return_value_policy, handle)
@@ -555,10 +546,7 @@ public:
                 *(reinterpret_cast<sycl::context *>(CRef)));
             return true;
         }
-        else {
-            throw py::type_error(
-                "Input is of unexpected type, expected dpctl.SyclContext");
-        }
+        return false;
     }
 
     static handle cast(sycl::context src, return_value_policy, handle)
@@ -590,10 +578,7 @@ public:
                 *(reinterpret_cast<sycl::event *>(ERef)));
             return true;
         }
-        else {
-            throw py::type_error(
-                "Input is of unexpected type, expected dpctl.SyclEvent");
-        }
+        return false;
     }
 
     static handle cast(sycl::event src, return_value_policy, handle)
@@ -625,10 +610,7 @@ public:
                 *(reinterpret_cast<sycl::kernel *>(KRef)));
             return true;
         }
-        else {
-            throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclKernel");
-        }
+        return false;
     }
 
     static handle cast(sycl::kernel src, return_value_policy, handle)
@@ -672,10 +654,7 @@ public:
                     KBRef)));
             return true;
         }
-        else {
-            throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclKernelBundle");
-        }
+        return false;
     }
 
     static handle cast(sycl::kernel_bundle<sycl::bundle_state::executable> src,
@@ -718,10 +697,7 @@ public:
                     sycl::kernel_bundle<sycl::bundle_state::input> *>(KBRef)));
             return true;
         }
-        else {
-            throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclInputKernelBundle");
-        }
+        return false;
     }
 
     static handle cast(sycl::kernel_bundle<sycl::bundle_state::input> src,
@@ -764,10 +740,7 @@ public:
                     sycl::kernel_bundle<sycl::bundle_state::object> *>(KBRef)));
             return true;
         }
-        else {
-            throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclObjectKernelBundle");
-        }
+        return false;
     }
 
     static handle cast(sycl::kernel_bundle<sycl::bundle_state::object> src,
@@ -806,10 +779,7 @@ public:
                 *(reinterpret_cast<sycl::kernel_id *>(KIdRef)));
             return true;
         }
-        else {
-            throw py::type_error("Input is of unexpected type, expected "
-                                 "dpctl.compiler.SyclKernelId");
-        }
+        return false;
     }
 
     static handle cast(sycl::kernel_id src, return_value_policy, handle)

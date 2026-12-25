@@ -31,7 +31,9 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <string>
 #include <sycl/sycl.hpp>
+#include <variant>
 
 namespace py = pybind11;
 
@@ -163,6 +165,16 @@ std::vector<sycl::device> get_platform_devices(const sycl::platform &p)
     return p.get_devices();
 }
 
+std::string
+get_name(const std::variant<sycl::device, sycl::platform> &device_or_platform)
+{
+    if (auto *d = std::get_if<sycl::device>(&device_or_platform)) {
+        return d->get_info<sycl::info::device::name>();
+    }
+    return std::get<sycl::platform>(device_or_platform)
+        .get_info<sycl::info::platform::name>();
+}
+
 PYBIND11_MODULE(_use_queue_device, m, py::mod_gil_not_used())
 {
     m.def(
@@ -199,4 +211,15 @@ PYBIND11_MODULE(_use_queue_device, m, py::mod_gil_not_used())
           "Gets the platform of given dpctl.SyclDevice");
     m.def("get_platform_devices", &get_platform_devices,
           "Gets the devices of given dpctl.SyclPlatform");
+    m.def("get_name", &get_name,
+          "Gets the name of given dpctl.SyclDevice or dpctl.SyclPlatform");
+    // the type casters reject other types, so pybind11 tries the next overload
+    m.def(
+        "get_type_name", [](const sycl::queue &) { return "queue"; },
+        "Gets the name of the SYCL type given object is bound to");
+    m.def("get_type_name", [](const sycl::device &) { return "device"; });
+    m.def("get_type_name", [](const sycl::platform &) { return "platform"; });
+    m.def("get_type_name", [](const sycl::context &) { return "context"; });
+    m.def("get_type_name", [](const sycl::event &) { return "event"; });
+    m.def("get_type_name", [](const std::string &) { return "str"; });
 }
