@@ -84,6 +84,27 @@ def test_get_include():
     )
 
 
+def test_capi_version_macros():
+    config = os.path.join(
+        dpctl.get_include(), "syclinterface", "Config", "dpctl_config.h"
+    )
+    with open(config) as f:
+        text = f.read()
+    macros = {
+        k: int(v)
+        for k, v in re.findall(
+            r"^#define DPCTL_VERSION_(\w+) (\d+)\s*$", text, re.M
+        )
+    }
+    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", dpctl.__version__)
+    assert m is not None
+    assert macros == {
+        "MAJOR": int(m.group(1)),
+        "MINOR": int(m.group(2)),
+        "PATCH": int(m.group(3) or 0),
+    }
+
+
 def test_sycl_provider():
     provider = sycl_provider()
     assert provider in ("Intel", "AdaptiveCpp")
