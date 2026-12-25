@@ -530,6 +530,33 @@ cdef size_t _get_dtype_size(object dtype) except *:
     return <size_t>(as_dtype(dtype).itemsize)
 
 
+cdef DPCTLSyclEventRef *_event_refs(tuple dep_events) except? NULL:
+    """
+    Return an array, allocated with ``malloc``, of the references of the
+    events in ``dep_events``, or ``NULL`` if it is empty. The caller frees it.
+
+    ``dep_events`` is a tuple, not the caller's list, so that on a
+    free-threaded build another thread changing the list can not change
+    the number of events while the array is filled, and the events stay
+    alive while the array is in use.
+    """
+    cdef size_t nDE = len(dep_events)
+    cdef DPCTLSyclEventRef *depEvents = NULL
+
+    if nDE == 0:
+        return NULL
+    depEvents = <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
+    if not depEvents:
+        raise MemoryError()
+    for idx, de in enumerate(dep_events):
+        if isinstance(de, SyclEvent):
+            depEvents[idx] = (<SyclEvent>de).get_event_ref()
+        else:
+            free(depEvents)
+            raise TypeError("A sequence of dpctl.SyclEvent is expected")
+    return depEvents
+
+
 cdef DPCTLSyclEventRef _copy_memcpy_impl(
      SyclQueue q,
      object dst,
@@ -1610,8 +1637,9 @@ cdef class SyclQueue(_SyclQueue):
         cdef size_t lRange[3]
         cdef size_t nGS = len(gS)
         cdef size_t nLS = len(lS) if lS is not None else 0
-        cdef size_t nDE = len(dEvents) if dEvents is not None else 0
-        cdef size_t nArgs = len(args)
+        cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
+        cdef size_t nDE = len(dep_events)
+        cdef size_t nArgs = 0
         cdef size_t nKA = 0
         cdef size_t nLA = 0
         cdef size_t i
@@ -1622,37 +1650,25 @@ cdef class SyclQueue(_SyclQueue):
                 "The kernel can not be submitted, as it does not reference a "
                 "``sycl::kernel``."
             )
+        # a copy, so that another thread changing the caller's list can not
+        # change the number of arguments while the arrays are filled
+        args = list(args)
+        nArgs = len(args)
 
+        # Create the array of dependent events if any
+        depEvents = _event_refs(dep_events)
         # Allocate the arrays to be sent to DPCTLQueue_Submit
         kargs = <void**>malloc(len(args) * sizeof(void*))
         if not kargs:
+            free(depEvents)
             raise MemoryError()
         kargty = (
             <_arg_data_type*>malloc(len(args)*sizeof(_arg_data_type))
         )
         if not kargty:
             free(kargs)
+            free(depEvents)
             raise MemoryError()
-        # Create the array of dependent events if any
-        if dEvents is not None and nDE > 0:
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
-            )
-            if not depEvents:
-                free(kargs)
-                free(kargty)
-                raise MemoryError()
-            else:
-                for idx, de in enumerate(dEvents):
-                    if isinstance(de, SyclEvent):
-                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
-                    else:
-                        free(kargs)
-                        free(kargty)
-                        free(depEvents)
-                        raise TypeError(
-                            "A sequence of dpctl.SyclEvent is expected"
-                        )
 
         # populate the args and argstype arrays
         ret = self._populate_args(args, kargs, kargty, _converted)
@@ -1855,28 +1871,14 @@ cdef class SyclQueue(_SyclQueue):
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
-        cdef size_t nDE = 0
+        cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
+        cdef size_t nDE = len(dep_events)
 
-        if dEvents is None:
-            ERef = _memcpy_impl(<SyclQueue>self, dest, src, count, NULL, 0)
-        else:
-            nDE = len(dEvents)
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
-            )
-            if depEvents is NULL:
-                raise MemoryError()
-            try:
-                for idx, de in enumerate(dEvents):
-                    if isinstance(de, SyclEvent):
-                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
-                    else:
-                        raise TypeError(
-                            "A sequence of dpctl.SyclEvent is expected"
-                        )
-                ERef = _memcpy_impl(self, dest, src, count, depEvents, nDE)
-            finally:
-                free(depEvents)
+        depEvents = _event_refs(dep_events)
+        try:
+            ERef = _memcpy_impl(self, dest, src, count, depEvents, nDE)
+        finally:
+            free(depEvents)
 
         if (ERef is NULL):
             raise RuntimeError(
@@ -1978,28 +1980,14 @@ cdef class SyclQueue(_SyclQueue):
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
-        cdef size_t nDE = 0
+        cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
+        cdef size_t nDE = len(dep_events)
 
-        if dEvents is None:
-            ERef = _copy_impl(<SyclQueue>self, dest, src, count, NULL, 0, dtype)
-        else:
-            nDE = len(dEvents)
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
-            )
-            if depEvents is NULL:
-                raise MemoryError()
-            try:
-                for idx, de in enumerate(dEvents):
-                    if isinstance(de, SyclEvent):
-                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
-                    else:
-                        raise TypeError(
-                            "A sequence of dpctl.SyclEvent is expected"
-                        )
-                ERef = _copy_impl(self, dest, src, count, depEvents, nDE, dtype)
-            finally:
-                free(depEvents)
+        depEvents = _event_refs(dep_events)
+        try:
+            ERef = _copy_impl(self, dest, src, count, depEvents, nDE, dtype)
+        finally:
+            free(depEvents)
 
         if (ERef is NULL):
             raise RuntimeError(
@@ -2110,32 +2098,16 @@ cdef class SyclQueue(_SyclQueue):
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
-        cdef size_t nDE = 0
+        cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
+        cdef size_t nDE = len(dep_events)
 
-        if dEvents is None:
+        depEvents = _event_refs(dep_events)
+        try:
             ERef = _fill_impl(
-                <SyclQueue>self, dest, value, count, dtype, NULL, 0
+                <SyclQueue>self, dest, value, count, dtype, depEvents, nDE
             )
-        else:
-            nDE = len(dEvents)
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
-            )
-            if depEvents is NULL:
-                raise MemoryError()
-            try:
-                for idx, de in enumerate(dEvents):
-                    if isinstance(de, SyclEvent):
-                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
-                    else:
-                        raise TypeError(
-                            "A sequence of dpctl.SyclEvent is expected"
-                        )
-                ERef = _fill_impl(
-                    <SyclQueue>self, dest, value, count, dtype, depEvents, nDE
-                )
-            finally:
-                free(depEvents)
+        finally:
+            free(depEvents)
 
         if (ERef is NULL):
             raise RuntimeError(
@@ -2230,31 +2202,17 @@ cdef class SyclQueue(_SyclQueue):
         """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
-        cdef size_t nDE = 0
+        cdef tuple dep_events = () if dEvents is None else tuple(dEvents)
+        cdef size_t nDE = len(dep_events)
         cdef uint8_t byte_val = <uint8_t>val
 
-        if dEvents is None:
-            ERef = _memset_impl(<SyclQueue>self, mem, byte_val, count, NULL, 0)
-        else:
-            nDE = len(dEvents)
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
+        depEvents = _event_refs(dep_events)
+        try:
+            ERef = _memset_impl(
+                <SyclQueue>self, mem, byte_val, count, depEvents, nDE
             )
-            if depEvents is NULL:
-                raise MemoryError()
-            try:
-                for idx, de in enumerate(dEvents):
-                    if isinstance(de, SyclEvent):
-                        depEvents[idx] = (<SyclEvent>de).get_event_ref()
-                    else:
-                        raise TypeError(
-                            "A sequence of dpctl.SyclEvent is expected"
-                        )
-                ERef = _memset_impl(
-                    <SyclQueue>self, mem, byte_val, count, depEvents, nDE
-                )
-            finally:
-                free(depEvents)
+        finally:
+            free(depEvents)
 
         if (ERef is NULL):
             raise RuntimeError(
@@ -2460,31 +2418,25 @@ cdef class SyclQueue(_SyclQueue):
         """
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef DPCTLSyclEventRef ERef = NULL
+        cdef tuple dep_events = ()
         cdef size_t nDE = 0
-        # Create the array of dependent events if any
-        if (dependent_events is None or
-            (isinstance(dependent_events, collections.abc.Sequence) and
-             all([type(de) is SyclEvent for de in dependent_events]))):
-            nDE = 0 if dependent_events is None else len(dependent_events)
-        else:
+        if isinstance(dependent_events, collections.abc.Sequence):
+            # a copy, so that the events checked are the events submitted
+            dep_events = tuple(dependent_events)
+        if (dependent_events is not None and
+            (not isinstance(dependent_events, collections.abc.Sequence) or
+             not all([type(de) is SyclEvent for de in dep_events]))):
             raise TypeError(
                 "dependent_events must either None, or a sequence of "
                 "`dpctl.SyclEvent` objects"
             )
-        if nDE > 0:
-            depEvents = (
-                <DPCTLSyclEventRef*>malloc(nDE*sizeof(DPCTLSyclEventRef))
-            )
-            if not depEvents:
-                raise MemoryError()
-            else:
-                for idx, de in enumerate(dependent_events):
-                    depEvents[idx] = (<SyclEvent>de).get_event_ref()
+        nDE = len(dep_events)
+        # Create the array of dependent events if any
+        depEvents = _event_refs(dep_events)
 
         ERef = DPCTLQueue_SubmitBarrierForEvents(
             self.get_queue_ref(), depEvents, nDE)
-        if (depEvents is not NULL):
-            free(depEvents)
+        free(depEvents)
         if ERef is NULL:
             raise SyclKernelSubmitError(
                 "Barrier submission to Sycl queue failed."

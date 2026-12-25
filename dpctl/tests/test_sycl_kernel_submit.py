@@ -18,6 +18,7 @@
 
 import ctypes
 import os
+import threading
 
 import numpy as np
 import pytest
@@ -551,3 +552,43 @@ def test_submit_wrong_number_of_args_opencl_source():
         q.submit_async(krn, [x_usm], [1])
     with pytest.raises(ValueError):
         q.submit_async(krn, [x_usm, ctypes.c_int(1), ctypes.c_int(2)], [1])
+
+
+@pytest.mark.unsupported_on_acpp
+def test_submit_async_args_changed_by_other_thread():
+    try:
+        # in order, so that the kernels do not write x_usm at the same time
+        q = dpctl.SyclQueue("opencl", property="in_order")
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("OpenCL queue could not be created")
+    kb = dpc.create_kernel_bundle_from_source(
+        q, "kernel void set(global int *a, int v) { a[0] = v; }"
+    )
+    krn = kb.get_sycl_kernel("set")
+    x_usm = dpm.MemoryUSMDevice(4, queue=q)
+    args = [x_usm, ctypes.c_int(1)]
+    more_args = [ctypes.c_int(2)] * 64
+    stop = threading.Event()
+
+    def change_args():
+        while not stop.is_set():
+            args.extend(more_args)
+            del args[2:]
+
+    t = threading.Thread(target=change_args)
+    t.start()
+    try:
+        # on a free-threaded build, the arguments are read while the other
+        # thread changes the list
+        for i in range(1000):
+            try:
+                q.submit_async(krn, args, [1])
+            except ValueError:
+                # submitted while the other thread had added arguments
+                pass
+            if i % 100 == 0:
+                q.wait()
+    finally:
+        stop.set()
+        t.join()
+    q.wait()
