@@ -17,6 +17,7 @@
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -165,6 +166,19 @@ def build_and_install(
     run(cmd, env=env, cwd=setup_dir)
 
 
+def _remove_readonly(func, path, exc):
+    # git makes its object files read-only, which rmtree cannot remove on
+    # Windows (e.g. the Level Zero clone of GetLevelZeroHeaders.cmake)
+    if (
+        os.name != "nt"
+        or func not in (os.unlink, os.rmdir)
+        or os.access(path, os.W_OK)
+    ):
+        raise exc
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
 def clean_build_dir(setup_dir: str, build_dir: str = "build"):
     if (
         not isinstance(setup_dir, str)
@@ -176,7 +190,13 @@ def clean_build_dir(setup_dir: str, build_dir: str = "build"):
     if os.path.exists(target):
         print(f"Cleaning build directory: {target}")
         try:
-            shutil.rmtree(target)
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(target, onexc=_remove_readonly)
+            else:
+                shutil.rmtree(
+                    target,
+                    onerror=lambda f, p, ei: _remove_readonly(f, p, ei[1]),
+                )
         except Exception as e:
             print(f"Failed to remove build directory: '{target}'")
             raise e
