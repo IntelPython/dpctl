@@ -18,7 +18,9 @@
 
 import copy
 import ctypes
+import os
 import pickle
+import shutil
 import subprocess
 import sys
 import weakref
@@ -406,6 +408,47 @@ def test_constructor_invalid_capsule():
     cap = create_invalid_capsule()
     with pytest.raises(TypeError):
         dpctl.SyclQueue(cap)
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="Uses LD_PRELOAD"
+)
+def test_default_constructor_queue_creation_error(tmp_path):
+    """SyclQueue() raises SyclQueueCreationError when the queue for the
+    default device cannot be created."""
+    try:
+        dpctl.SyclDevice()
+    except dpctl.SyclDeviceCreationError:
+        pytest.skip("No default device is available")
+    cc = shutil.which("cc") or shutil.which("gcc")
+    if cc is None:
+        pytest.skip("No C compiler is available to build the shim")
+    shim_src = tmp_path / "shim.c"
+    shim_src.write_text(
+        "void *DPCTLQueue_Create(void *c, void *d, void *h, int p)\n"
+        "{ return 0; }\n"
+    )
+    shim = tmp_path / "shim.so"
+    res = subprocess.run(
+        [cc, "-shared", "-fPIC", "-o", str(shim), str(shim_src)],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        pytest.skip(f"Could not build the shim: {res.stderr}")
+    code = (
+        "import dpctl\n"
+        "try:\n"
+        "    dpctl.SyclQueue()\n"
+        "except dpctl.SyclQueueCreationError as e:\n"
+        "    print(e)\n"
+    )
+    env = dict(os.environ, LD_PRELOAD=str(shim))
+    res = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, env=env
+    )
+    assert res.returncode == 0, res.stderr
+    assert "default constructor" in res.stdout
 
 
 def test_queue_wait():
