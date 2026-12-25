@@ -219,6 +219,9 @@ cdef class _Memory:
         cdef DPCTLSyclUSMRef p = NULL
         cdef DPCTLSyclQueueRef QRef = NULL
 
+        # release what an earlier _cinit_other may hold (copy=True)
+        if not (self._opaque_ptr is NULL):
+            OpaqueSmartPtr_Delete(self._opaque_ptr)
         self._cinit_empty()
 
         if (nbytes > 0):
