@@ -103,6 +103,7 @@ from ._backend cimport (  # noqa: E211
     DPCTLDevice_GetProfilingTimerResolution,
     DPCTLDevice_GetSingleFPConfig,
     DPCTLDevice_GetSubGroupSizes,
+    DPCTLDevice_GetUUID,
     DPCTLDevice_GetVendor,
     DPCTLDevice_GetVendorId,
     DPCTLDevice_GetVersion,
@@ -148,7 +149,7 @@ from .enum_types import (
     partition_property,
 )
 
-from libc.stdint cimport int64_t, uint32_t, uint64_t
+from libc.stdint cimport int64_t, uint8_t, uint32_t, uint64_t
 from libc.stdlib cimport free, malloc
 
 from ._sycl_platform cimport SyclPlatform
@@ -406,19 +407,39 @@ def _cached_filter_string(d : SyclDevice):
     return _make_filter_string(cd._device_ref, True, True, relId)
 
 
-def _rebuild_device(str filter_string, str name):
+def _rebuild_device(str filter_string, str name, bytes uuid=None):
     """Unpickles a :class:`dpctl.SyclDevice`.
 
+    A device pickled with its UUID is looked up by the UUID among the root
+    devices of the same backend and type, so it is found even if the
+    loading process numbers the devices differently. Otherwise, the device
+    is selected by ``filter_string``.
+
     Raises:
-        pickle.UnpicklingError: if no device matches ``filter_string``, or
-            the device it selects is not named ``name``.
+        pickle.UnpicklingError: if no device has ``uuid``, or no device
+            matches ``filter_string``, or the device it selects is not named
+            ``name``.
     """
+    dev, err = None, None
     try:
         dev = SyclDevice(filter_string)
     except SyclDeviceCreationError as e:
+        err = e
+    if uuid is not None and (dev is None or dev.uuid != uuid):
+        from ._sycl_device_factory import get_devices
+
+        backend, dev_type, _ = filter_string.split(":")
+        for d in get_devices(backend, dev_type):
+            if d.uuid == uuid:
+                return d
+        if dev is not None and dev.uuid is not None:
+            raise pickle.UnpicklingError(
+                f"Device '{name}' with UUID {uuid.hex()} is not available"
+            )
+    if dev is None:
         raise pickle.UnpicklingError(
             f"Device '{filter_string}' ('{name}') is not available"
-        ) from e
+        ) from err
     if dev.name != name:
         raise pickle.UnpicklingError(
             f"Device '{filter_string}' is '{dev.name}', expected '{name}'"
@@ -1714,12 +1735,13 @@ cdef class SyclDevice(_SyclDevice):
         return DPCTLDevice_Hash(self._device_ref)
 
     def __reduce__(self):
-        """Pickles a root device by its filter string and name.
+        """Pickles a root device by its filter string, name and UUID.
 
         The filter string's device id is relative to the devices visible
-        under ``ONEAPI_DEVICE_SELECTOR``. If the loading process sees a
-        different set of devices, the pickle may load onto another device
-        of the same name.
+        under ``ONEAPI_DEVICE_SELECTOR``, so a device with a
+        :attr:`uuid` is loaded by its UUID. A device without one may load
+        onto another device of the same name if the loading process sees a
+        different set of devices.
 
         Raises:
             pickle.PicklingError: if the device has no filter string.
@@ -1728,7 +1750,7 @@ cdef class SyclDevice(_SyclDevice):
             filter_string = self.filter_string
         except ValueError as e:
             raise pickle.PicklingError(f"Cannot pickle {self!r}: {e}") from e
-        return _rebuild_device, (filter_string, self.name)
+        return _rebuild_device, (filter_string, self.name, self.uuid)
 
     def __copy__(self):
         return self
@@ -2380,6 +2402,23 @@ cdef class SyclDevice(_SyclDevice):
         cdef str ver_str = ver.decode()
         DPCTLCString_Delete(ver)
         return ver_str
+
+    @property
+    def uuid(self):
+        """ Returns the universally unique identifier of the device.
+
+        Unlike the device number in :attr:`filter_string`, the UUID does not
+        depend on ``ONEAPI_DEVICE_SELECTOR``.
+
+        Returns:
+            bytes | None:
+                The 16 bytes of the UUID, or ``None`` if the device does not
+                have the ``ext_intel_device_info_uuid`` aspect.
+        """
+        cdef uint8_t uuid[16]
+        if not DPCTLDevice_GetUUID(self._device_ref, uuid):
+            return None
+        return (<char *>uuid)[:16]
 
     @property
     def local_mem_type(self):
