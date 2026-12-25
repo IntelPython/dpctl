@@ -204,9 +204,13 @@ def test_memcpy_releases_buffers_on_error():
     # read-only destination
     with pytest.raises(BufferError):
         q.memcpy(bytes(4), src, 4)
+    with pytest.raises(BufferError):
+        q.memcpy_async(bytes(4), src, 4)
     # count too large
     with pytest.raises(ValueError):
         q.memcpy(dst, src, 8)
+    with pytest.raises(ValueError):
+        q.memcpy_async(dst, src, 8)
     # resizing fails while a buffer is exported
     src.extend(b"\0")
     dst.extend(b"\0")

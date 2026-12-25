@@ -1840,7 +1840,19 @@ cdef class SyclQueue(_SyclQueue):
     cpdef SyclEvent memcpy_async(
         self, dest, src, size_t count, list dEvents=None
     ):
-        """Copy memory from ``src`` to ``dst``"""
+        """Copy ``count`` bytes from ``src`` to ``dest`` asynchronously.
+
+        Note:
+            The returned event does not keep ``src`` or ``dest`` alive. Keep
+            them alive, and do not resize a host buffer passed as either,
+            until the event completes, otherwise the copy may use freed
+            memory. One way is :meth:`dpctl.SyclQueue.keep_args_alive`:
+
+            .. code-block:: python
+
+                e = q.memcpy_async(dest, src, n)
+                q.keep_args_alive((dest, src), [e])
+        """
         cdef DPCTLSyclEventRef ERef = NULL
         cdef DPCTLSyclEventRef *depEvents = NULL
         cdef size_t nDE = 0
@@ -1926,6 +1938,17 @@ cdef class SyclQueue(_SyclQueue):
         bytes transferred is ``count`` multiplied by the size of ``dtype``.
         The default ``dtype`` of ``"u1"`` (a single byte) makes the default
         a byte-wise copy.
+
+        Note:
+            The returned event does not keep ``src`` or ``dest`` alive. Keep
+            them alive, and do not resize a host buffer passed as either,
+            until the event completes, otherwise the copy may use freed
+            memory. One way is :meth:`dpctl.SyclQueue.keep_args_alive`:
+
+            .. code-block:: python
+
+                e = q.copy_async(dest, src, n)
+                q.keep_args_alive((dest, src), [e])
 
         Args:
             dest:
