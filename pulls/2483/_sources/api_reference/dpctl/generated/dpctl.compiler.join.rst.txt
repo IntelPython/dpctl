@@ -1,0 +1,6 @@
+﻿dpctl.compiler.join
+===================
+
+.. currentmodule:: dpctl.compiler
+
+.. autofunction:: join
