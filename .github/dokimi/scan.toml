@@ -2,6 +2,9 @@
 # A name that starts with a dependency pyproject.toml declares (numpy.dtype) is in that package,
 # which the scan cannot check, so count it as ignored
 dependencies = "ignore"
+# A path a build file declares as an output (a CMake executable, or dpctl/_version.py, which
+# pyproject.toml has scikit-build-core write into the install) is not in the tree, so ignore it too
+generated = "ignore"
 # A path a tracked .gitignore ignores is a build output, so count it as ignored rather than unresolved
 gitignored = "ignore"
 # A backticked name that no tracked non-doc file has (a renamed function or module) is a failed
@@ -17,3 +20,7 @@ reason = "a recipe directory the ci/ scripts support and this repository does no
 kind = "path"
 pattern = "[0-9]*.md"
 reason = "an example changelog fragment name in changelog.d/README.md; towncrier deletes the fragments at each release"
+
+[[unscanned]]
+path = "CHANGELOG.md"
+reason = "release history, which names old paths on purpose"
