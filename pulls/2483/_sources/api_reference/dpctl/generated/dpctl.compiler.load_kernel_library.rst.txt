@@ -1,6 +1,0 @@
-﻿dpctl.compiler.load\_kernel\_library
-====================================
-
-.. currentmodule:: dpctl.compiler
-
-.. autofunction:: load_kernel_library

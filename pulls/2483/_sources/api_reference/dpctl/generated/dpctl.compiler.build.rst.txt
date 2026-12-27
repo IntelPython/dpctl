@@ -1,6 +1,0 @@
-﻿dpctl.compiler.build
-====================
-
-.. currentmodule:: dpctl.compiler
-
-.. autofunction:: build
