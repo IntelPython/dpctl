@@ -23,9 +23,9 @@ elseif(DPCTL_SYCL_PROVIDER STREQUAL "AdaptiveCpp")
        find_package(AdaptiveCpp CONFIG REQUIRED)
     endif()
     # the package version file only accepts requests of the same major version
-    if(AdaptiveCpp_VERSION VERSION_LESS 23.10)
+    if(AdaptiveCpp_VERSION VERSION_LESS 25.02)
         message(FATAL_ERROR
-            "AdaptiveCpp ${AdaptiveCpp_VERSION} found, 23.10 or later is required"
+            "AdaptiveCpp ${AdaptiveCpp_VERSION} found, 25.02 or later is required"
         )
     endif()
 endif()

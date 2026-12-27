@@ -28,6 +28,7 @@
 // Ordering of includes is important here. dpctl_sycl_types and
 // dpctl_sycl_extension_interface define types used by dpctl's Python
 // C-API headers.
+#include "syclinterface/Config/dpctl_config.h"
 #include "syclinterface/dpctl_sycl_types.h"
 #include "syclinterface/dpctl_sycl_extension_interface.h"
 #ifdef __cplusplus
