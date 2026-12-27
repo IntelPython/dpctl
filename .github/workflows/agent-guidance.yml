@@ -7,6 +7,7 @@ name: Check agent guidance (dokimi)
 # The commit before the change is scanned too, so a name that resolved there and resolves nowhere
 # now, such as a path under a renamed directory, fails as well. A pull request fails only on the
 # failed claims it brings, a push to master on every failed claim.
+# A dead external link (404 or 410) in the scanned files is a warning, which never fails the job.
 
 on:
   push:
@@ -34,3 +35,4 @@ jobs:
       manifest: .github/dokimi/repo.yaml
       scan-fail-on: fail
       scan-baseline: base
+      scan-online: 'true'
