@@ -1,6 +1,0 @@
-dpctl.SyclContext.backend
-=========================
-
-.. currentmodule:: dpctl
-
-.. autoattribute:: SyclContext.backend
