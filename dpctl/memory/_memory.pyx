@@ -29,6 +29,7 @@ import dpctl
 
 from cpython cimport Py_buffer, pycapsule
 from cpython.bytes cimport PyBytes_AS_STRING, PyBytes_FromStringAndSize
+from libc.stdint cimport SIZE_MAX
 
 from dpctl._backend cimport (  # noqa: E211
     DPCTLaligned_alloc_device,
@@ -44,9 +45,6 @@ from dpctl._backend cimport (  # noqa: E211
     DPCTLIPCMem_FreeHandleData,
     DPCTLIPCMem_GetHandle,
     DPCTLIPCMem_OpenHandle,
-    DPCTLmalloc_device,
-    DPCTLmalloc_host,
-    DPCTLmalloc_shared,
     DPCTLQueue_Copy,
     DPCTLQueue_Create,
     DPCTLQueue_Delete,
@@ -66,11 +64,19 @@ from dpctl._backend cimport (  # noqa: E211
 
 from .._sycl_context cimport SyclContext
 from .._sycl_device cimport SyclDevice
-from .._sycl_queue cimport SyclQueue, drain_releases
+from .._sycl_queue cimport (
+    SyclQueue,
+    drain_releases,
+    set_pool_use_hooks,
+    wait_for_releases,
+)
 from .._sycl_queue_manager cimport get_device_cached_queue
 
+import atexit
 import collections
 import numbers
+import os
+import warnings
 
 import numpy as np
 
@@ -84,15 +90,80 @@ __all__ = [
     "SyclIPCGetMemHandle",
     "SyclIPCOpenMemHandle",
     "SyclIPCCloseMemHandle",
+    "empty_cache",
+    "get_cache_limit",
+    "set_cache_limit",
+    "get_max_split_size",
+    "set_max_split_size",
+    "get_pool_stats",
+    "reset_peak_pool_stats",
 ]
 
 include "_sycl_usm_array_interface_utils.pxi"
 
+cdef extern from "Python.h":
+    # safe to call without the GIL
+    int PyGILState_Check() nogil
+
+
+cdef extern from "memory_pool.hpp" namespace "dpctl::memory":
+    const size_t block_granularity
+    cdef struct MemoryPoolStats:
+        size_t used_bytes
+        size_t pending_bytes
+        size_t cached_bytes
+        size_t reserved_bytes
+        size_t peak_used_bytes
+        size_t peak_reserved_bytes
+        size_t free_blocks
+        size_t allocations
+        size_t frees
+        size_t failed_allocations
+
+
 cdef extern from "_opaque_smart_ptr.hpp":
+    void MemoryPool_GetStats(MemoryPoolStats *) nogil
+    void MemoryPool_GetPoolStats(
+        DPCTLSyclQueueRef, _usm_type, MemoryPoolStats *
+    ) nogil
+    void MemoryPool_ResetPeakStats() nogil
     void * OpaqueSmartPtr_Make(void *, DPCTLSyclQueueRef) nogil
+    void * OpaqueSmartPtr_Allocate(
+        size_t, _usm_type, DPCTLSyclQueueRef, bint
+    ) nogil
+    void * OpaqueSmartPtr_AllocateAfterReleased(
+        size_t, _usm_type, DPCTLSyclQueueRef
+    ) nogil
+    bint OpaqueSmartPtr_FailsFast(
+        size_t, _usm_type, DPCTLSyclQueueRef
+    ) noexcept nogil
     void * OpaqueSmartPtr_Copy(void *) nogil
     void OpaqueSmartPtr_Delete(void *) nogil
     void * OpaqueSmartPtr_Get(void *) nogil
+    bint OpaqueSmartPtr_IsPooled(void *) nogil
+    bint OpaqueSmartPtr_RecordUse(void *, DPCTLSyclEventRef) noexcept nogil
+    bint OpaqueSmartPtr_IsOwnedBy(void *, DPCTLSyclQueueRef) noexcept nogil
+    bint OpaqueSmartPtr_RecordQueue(void *, DPCTLSyclQueueRef) noexcept nogil
+    void * OpaqueSmartPtr_OwnerAt(
+        const void *, DPCTLSyclQueueRef
+    ) noexcept nogil
+    void MemoryPool_EmptyCache(bint) nogil
+    void MemoryPool_Shutdown() nogil
+    size_t MemoryPool_GetCacheLimit() nogil
+    void MemoryPool_SetCacheLimit(size_t) nogil
+    size_t MemoryPool_GetMaxSplitSize() nogil
+    void MemoryPool_SetMaxSplitSize(size_t) nogil
+    size_t MemoryPool_Count() nogil
+    double MemoryPool_GetPendingRatio() nogil
+    void MemoryPool_SetPendingRatio(double) nogil
+    size_t MemoryPool_GetPendingFloor() nogil
+    void MemoryPool_SetPendingFloor(size_t) nogil
+    double MemoryPool_GetPendingHeadroom() nogil
+    void MemoryPool_SetPendingHeadroom(double) nogil
+    double MemoryPool_GetGcThreshold() nogil
+    void MemoryPool_SetGcThreshold(double) nogil
+    bint MemoryPool_GetFailFast() nogil
+    void MemoryPool_SetFailFast(bint) nogil
 
 
 class USMAllocationError(Exception):
@@ -164,43 +235,80 @@ def _to_memory(unsigned char[::1] b, str usm_kind, SyclQueue queue=None):
     return res
 
 
-cdef DPCTLSyclUSMRef _usm_alloc(Py_ssize_t alignment, Py_ssize_t nbytes,
-                                bytes ptr_type, DPCTLSyclQueueRef QRef):
+cdef bint _is_pooled_alignment(Py_ssize_t alignment) noexcept nogil:
+    """Whether allocations with ``alignment``, if any, come from the memory
+    pool"""
+    return alignment <= 0 or (
+        <size_t>alignment <= block_granularity
+        and (alignment & (alignment - 1)) == 0
+    )
+
+
+cdef void *_check_alignment(void *opaque, Py_ssize_t alignment) noexcept nogil:
+    """Returns ``opaque``, or NULL after deleting it if its allocation is not
+    aligned to ``alignment``"""
+    if opaque is NULL or alignment <= 0:
+        return opaque
+    if (<size_t>OpaqueSmartPtr_Get(opaque)) % (<size_t>alignment) == 0:
+        return opaque
+    OpaqueSmartPtr_Delete(opaque)
+    return NULL
+
+
+cdef void *_usm_alloc(Py_ssize_t alignment, Py_ssize_t nbytes,
+                      _usm_type kind, DPCTLSyclQueueRef QRef) noexcept nogil:
     """
-    Allocates `nbytes` of USM of `ptr_type`, returning NULL if it could not
-    be done. `ptr_type` must be one of b"shared", b"host" or b"device".
+    Allocates `nbytes` of USM of `kind`, returning the opaque pointer owning
+    it, or NULL if it could not be done. Allocations with no alignment, or a
+    power of two up to the pool's block granularity, come from the memory
+    pool.
     """
     cdef DPCTLSyclUSMRef p = NULL
+    cdef void *opaque = NULL
 
-    if (ptr_type == b"shared"):
-        if alignment > 0:
-            with nogil:
-                p = DPCTLaligned_alloc_shared(
-                    alignment, nbytes, QRef
-                )
-        else:
-            with nogil:
-                p = DPCTLmalloc_shared(nbytes, QRef)
-    elif (ptr_type == b"host"):
-        if alignment > 0:
-            with nogil:
-                p = DPCTLaligned_alloc_host(
-                    alignment, nbytes, QRef
-                )
-        else:
-            with nogil:
-                p = DPCTLmalloc_host(nbytes, QRef)
+    if _is_pooled_alignment(alignment):
+        opaque = OpaqueSmartPtr_Allocate(
+            <size_t>nbytes, kind, QRef, not PyGILState_Check()
+        )
+        if opaque is NULL:
+            return NULL
+        opaque = _check_alignment(opaque, alignment)
+        if opaque is not NULL:
+            return opaque
+        # the USM allocation the block is part of is less aligned
+
+    if kind == _usm_type._USM_SHARED:
+        p = DPCTLaligned_alloc_shared(alignment, nbytes, QRef)
+    elif kind == _usm_type._USM_HOST:
+        p = DPCTLaligned_alloc_host(alignment, nbytes, QRef)
     else:
-        if (alignment > 0):
-            with nogil:
-                p = DPCTLaligned_alloc_device(
-                    alignment, nbytes, QRef
-                )
-        else:
-            with nogil:
-                p = DPCTLmalloc_device(nbytes, QRef)
+        p = DPCTLaligned_alloc_device(alignment, nbytes, QRef)
 
-    return p
+    if p is NULL:
+        return NULL
+    return OpaqueSmartPtr_Make(<void *>p, QRef)
+
+
+def _format_bytes(n):
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if n < 1024 or unit == "GiB":
+            return f"{n} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+
+
+def _allocation_failure_message(nbytes, usm_type, queue):
+    msg = f"USM allocation of {_format_bytes(nbytes)} failed"
+    if get_cache_limit() == 0:
+        return msg
+    stats = get_pool_stats(queue, usm_type)
+    return (
+        f"{msg}; dpctl's memory pool for this device and USM kind has "
+        f"{_format_bytes(stats['reserved_bytes'])} reserved, of which "
+        f"{_format_bytes(stats['used_bytes'])} is in use, "
+        f"{_format_bytes(stats['pending_bytes'])} released while offloaded "
+        f"work may still use it, and {_format_bytes(stats['cached_bytes'])} "
+        f"cached"
+    )
 
 
 cdef class _Memory:
@@ -216,13 +324,24 @@ cdef class _Memory:
 
     cdef _cinit_alloc(self, Py_ssize_t alignment, Py_ssize_t nbytes,
                       bytes ptr_type, SyclQueue queue):
-        cdef DPCTLSyclUSMRef p = NULL
+        cdef void *opaque = NULL
+        cdef _usm_type kind
         cdef DPCTLSyclQueueRef QRef = NULL
+        cdef size_t batch = 1
+        cdef size_t waited = 0
+        cdef DPCTLSyclQueueRef waitQRef = NULL
+        cdef bint fail_fast = False
 
         self._cinit_empty()
 
         if (nbytes > 0):
-            if ptr_type not in (b"shared", b"host", b"device"):
+            if ptr_type == b"shared":
+                kind = _usm_type._USM_SHARED
+            elif ptr_type == b"host":
+                kind = _usm_type._USM_HOST
+            elif ptr_type == b"device":
+                kind = _usm_type._USM_DEVICE
+            else:
                 raise RuntimeError(
                     f"Pointer type '{ptr_type.decode('UTF-8')}' is not "
                     "recognized"
@@ -232,23 +351,67 @@ cdef class _Memory:
                 queue = get_device_cached_queue(dpctl.SyclDevice())
 
             QRef = queue.get_queue_ref()
-            p = _usm_alloc(alignment, nbytes, ptr_type, QRef)
+            with nogil:
+                opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
-            if not p:
+            if opaque is NULL:
                 # the objects held for tasks that have completed may account
                 # for enough memory for a second attempt to succeed, and
                 # dpctl's thread may not have got to them yet
                 if drain_releases():
-                    p = _usm_alloc(alignment, nbytes, ptr_type, QRef)
+                    with nogil:
+                        opaque = _usm_alloc(alignment, nbytes, kind, QRef)
 
-            if (p):
-                self._memory_ptr = p
-                self._opaque_ptr = OpaqueSmartPtr_Make(p, QRef)
+            if opaque is NULL:
+                # cannot succeed, so not worth waiting for queued work
+                fail_fast = OpaqueSmartPtr_FailsFast(<size_t>nbytes, kind, QRef)
+
+            if opaque is NULL and not fail_fast:
+                with nogil:
+                    MemoryPool_EmptyCache(True)
+                    opaque = _usm_alloc(alignment, nbytes, kind, QRef)
+
+            if (
+                opaque is NULL and not fail_fast
+                and _is_pooled_alignment(alignment)
+            ):
+                # the blocks released to the pool while in use
+                with nogil:
+                    opaque = _check_alignment(
+                        OpaqueSmartPtr_AllocateAfterReleased(
+                            <size_t>nbytes, kind, QRef
+                        ),
+                        alignment,
+                    )
+
+            # the objects held for tasks still running on this device, or on
+            # any for host memory, a growing number at a time
+            batch = 1
+            waitQRef = NULL
+            if kind != _usm_type._USM_HOST:
+                waitQRef = QRef
+            while opaque is NULL and not fail_fast:
+                with nogil:
+                    waited = wait_for_releases(batch, waitQRef)
+                # what has come due since the last drain too
+                if drain_releases() or waited > 0:
+                    with nogil:
+                        MemoryPool_EmptyCache(True)
+                        opaque = _usm_alloc(alignment, nbytes, kind, QRef)
+                if waited < batch:
+                    break
+                batch *= 2
+
+            if opaque is not NULL:
+                self._opaque_ptr = opaque
+                self._memory_ptr = <DPCTLSyclUSMRef>OpaqueSmartPtr_Get(opaque)
                 self.nbytes = nbytes
                 self.queue = queue
             else:
                 raise USMAllocationError(
-                    "USM allocation failed"
+                    _allocation_failure_message(
+                        nbytes, ptr_type.decode("UTF-8"), queue
+                    )
                 )
         else:
             raise ValueError(
@@ -502,6 +665,34 @@ cdef class _Memory:
             "syclobj keyword can be either None, or an instance of "
             "SyclContext or SyclQueue"
         )
+
+    def record_queue(self, SyclQueue queue not None):
+        """record_queue(queue)
+
+        Records that work submitted to ``queue`` uses this memory, for an
+        allocation from the memory pool. Once released, the allocation is not
+        reused before the work submitted to ``queue`` until then has
+        completed, which a barrier submitted to ``queue`` on release tracks.
+
+        Work on the queue that owns the allocation needs no record, see
+        :ref:`dpctl_memory_pool`, nor does work covered by
+        :meth:`dpctl.SyclQueue.keep_args_alive`.
+
+        Args:
+            queue (dpctl.SyclQueue):
+                Queue whose work uses the memory.
+
+        Returns:
+            bool:
+                ``True`` if the use was recorded, and ``False`` if the memory
+                does not come from the pool, in which case it must be kept
+                alive for the work, e.g. with
+                :meth:`dpctl.SyclQueue.keep_args_alive`.
+        """
+        cdef void *opaque = _pooled_opaque(self)
+        if opaque is NULL:
+            return False
+        return OpaqueSmartPtr_RecordQueue(opaque, queue.get_queue_ref())
 
     cpdef copy_to_host(self, obj=None):
         """
@@ -792,10 +983,11 @@ cdef class MemoryUSMShared(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
@@ -842,10 +1034,11 @@ cdef class MemoryUSMHost(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
@@ -892,10 +1085,11 @@ cdef class MemoryUSMDevice(_Memory):
             number of bytes to allocated.
             Expected to be positive.
         alignment (int, optional):
-            allocation alignment request. Non-positive
-            ``alignment`` values are not ignored and
-            the unaligned allocator ``sycl::malloc_device``
-            is used to make allocation instead.
+            allocation alignment request. Allocations with
+            a non-positive ``alignment``, or a power of two
+            up to 512, come from the
+            :ref:`memory pool <dpctl_memory_pool>`, and
+            others from ``sycl::aligned_alloc_*``.
             Default: `0`.
         queue (:class:`dpctl.SyclQueue`, optional):
             SYCL queue associated with return allocation
@@ -1044,6 +1238,398 @@ def as_usm_memory(obj):
         )
 
 
+def empty_cache():
+    """empty_cache()
+
+    Frees the USM allocations that dpctl caches for reuse and that have no
+    part in use or released while offloaded work may still use it, after
+    releasing the objects held for offloaded tasks that have completed.
+    Waits for the work on in-order queues that may still use their cached
+    blocks.
+    """
+    drain_releases()
+    with nogil:
+        MemoryPool_EmptyCache(True)
+
+
+def get_cache_limit():
+    """get_cache_limit()
+
+    Returns the number of bytes dpctl may cache for reuse in total, or
+    ``None`` if there is no limit.
+    """
+    cdef size_t limit = MemoryPool_GetCacheLimit()
+    if limit == SIZE_MAX:
+        return None
+    return limit
+
+
+def set_cache_limit(nbytes):
+    """set_cache_limit(nbytes)
+
+    Sets the number of bytes dpctl may cache for reuse in total. ``None``
+    removes the limit, and ``0`` stops caching. The cache is emptied if it
+    holds more than the new limit. Free parts of USM allocations that are
+    partly in use stay cached until the rest is released.
+
+    The initial limit is ``0`` if the environment variable ``DPCTL_USM_POOL``
+    is ``0``, and no limit otherwise.
+    """
+    cdef size_t limit = SIZE_MAX
+    if nbytes is not None:
+        if nbytes < 0:
+            raise ValueError("Cache limit must be non-negative")
+        limit = <size_t>nbytes
+    with nogil:
+        MemoryPool_SetCacheLimit(limit)
+
+
+def get_max_split_size():
+    """get_max_split_size()
+
+    Returns the size in bytes from which cached blocks are neither split nor
+    used for smaller allocations, or ``None`` if there is none.
+    """
+    cdef size_t nbytes = MemoryPool_GetMaxSplitSize()
+    if nbytes == SIZE_MAX:
+        return None
+    return nbytes
+
+
+def set_max_split_size(nbytes):
+    """set_max_split_size(nbytes)
+
+    Sets the size in bytes from which cached blocks are neither split nor
+    used for allocations smaller than it, nor for allocations more than 1 MiB
+    smaller than the block. ``None`` removes the limit, which is the default.
+
+    Blocks kept whole can be freed by :func:`empty_cache` while smaller
+    allocations are in use. A limit of at most 20 MiB also stops requests
+    below 10 MiB from sharing 20 MiB allocations. The limit must be larger
+    than 1 MiB.
+    """
+    cdef size_t limit = SIZE_MAX
+    if nbytes is not None:
+        if nbytes <= 1024 * 1024:
+            raise ValueError("Maximal split size must be larger than 1 MiB")
+        limit = <size_t>nbytes
+    MemoryPool_SetMaxSplitSize(limit)
+
+
+def get_pool_stats(queue=None, usm_type=None):
+    """get_pool_stats(queue=None, usm_type=None)
+
+    Returns a dictionary of the statistics of dpctl's memory pools, in total,
+    or of the pool for the context and device of ``queue`` and USM kind
+    ``usm_type``, ``"device"``, ``"shared"`` or ``"host"``, if both are given.
+
+    The bytes of the blocks of the pools' USM allocations that are in use are
+    ``"used_bytes"``, that were released while offloaded work may still use
+    them ``"pending_bytes"``, and that are cached for reuse ``"cached_bytes"``.
+    The bytes of the USM allocations are ``"reserved_bytes"``, and the highest
+    used and reserved bytes since the last :func:`reset_peak_pool_stats` are
+    ``"peak_used_bytes"`` and ``"peak_reserved_bytes"``. ``"free_blocks"`` is
+    the number of cached blocks, and ``"num_allocations"``, ``"num_frees"``
+    and ``"num_failed_allocations"`` count the USM allocations that the pools
+    made, freed, and failed to make.
+
+    The totals include pools that :func:`empty_cache` dropped for having no
+    USM allocation left.
+    """
+    cdef MemoryPoolStats stats
+    cdef _usm_type kind
+    cdef DPCTLSyclQueueRef QRef = NULL
+
+    if (queue is None) != (usm_type is None):
+        raise TypeError("queue and usm_type must be given together")
+    if queue is None:
+        with nogil:
+            MemoryPool_GetStats(&stats)
+    else:
+        if not isinstance(queue, SyclQueue):
+            raise TypeError(
+                f"Expected dpctl.SyclQueue, got {type(queue).__name__}"
+            )
+        if usm_type == "device":
+            kind = _usm_type._USM_DEVICE
+        elif usm_type == "shared":
+            kind = _usm_type._USM_SHARED
+        elif usm_type == "host":
+            kind = _usm_type._USM_HOST
+        else:
+            raise ValueError(
+                f"usm_type must be 'device', 'shared' or 'host', got "
+                f"{usm_type!r}"
+            )
+        QRef = (<SyclQueue>queue).get_queue_ref()
+        with nogil:
+            MemoryPool_GetPoolStats(QRef, kind, &stats)
+    return {
+        "used_bytes": stats.used_bytes,
+        "pending_bytes": stats.pending_bytes,
+        "cached_bytes": stats.cached_bytes,
+        "reserved_bytes": stats.reserved_bytes,
+        "peak_used_bytes": stats.peak_used_bytes,
+        "peak_reserved_bytes": stats.peak_reserved_bytes,
+        "free_blocks": stats.free_blocks,
+        "num_allocations": stats.allocations,
+        "num_frees": stats.frees,
+        "num_failed_allocations": stats.failed_allocations,
+    }
+
+
+def reset_peak_pool_stats():
+    """reset_peak_pool_stats()
+
+    Sets the peak used and reserved bytes of dpctl's memory pools, in total
+    and of each pool, to the current ones.
+    """
+    with nogil:
+        MemoryPool_ResetPeakStats()
+
+
+def _get_pending_limit():
+    """_get_pending_limit()
+
+    Returns ``(ratio, floor, headroom)``: an allocation that misses the memory
+    pool's cache waits for released blocks, rather than allocating more,
+    while the bytes released while in use exceed the larger of ``floor`` and
+    the smaller of ``ratio`` times the bytes in use and ``headroom`` times the
+    device memory not in use or cached by the pool. A negative ``ratio`` means
+    no limit, and a negative ``headroom`` no device memory term. ``floor`` is
+    ``None`` while each device uses its default, 128 MiB for CPU devices and
+    512 MiB for others.
+    """
+    cdef size_t floor = MemoryPool_GetPendingFloor()
+    return (
+        MemoryPool_GetPendingRatio(),
+        None if floor == SIZE_MAX else floor,
+        MemoryPool_GetPendingHeadroom(),
+    )
+
+
+def _set_pending_limit(ratio=None, floor=None, headroom=None):
+    """_set_pending_limit(ratio=None, floor=None, headroom=None)
+
+    Sets the limit described by :func:`_get_pending_limit`, leaving the parts
+    given as ``None`` unchanged. A negative ``floor`` restores the default of
+    each device.
+    """
+    if ratio is not None:
+        MemoryPool_SetPendingRatio(float(ratio))
+    if floor is not None:
+        MemoryPool_SetPendingFloor(SIZE_MAX if floor < 0 else <size_t>floor)
+    if headroom is not None:
+        MemoryPool_SetPendingHeadroom(float(headroom))
+
+
+def _get_gc_threshold():
+    """_get_gc_threshold()
+
+    Returns the fraction of a device's memory above which the memory pool
+    frees cached memory of the device, oldest first, before allocating more.
+    A value not in (0, 1) means it does not.
+    """
+    return MemoryPool_GetGcThreshold()
+
+
+def _set_gc_threshold(fraction):
+    """_set_gc_threshold(fraction)
+
+    Sets the fraction described by :func:`_get_gc_threshold`.
+    """
+    MemoryPool_SetGcThreshold(float(fraction))
+
+
+def _get_fail_fast():
+    """_get_fail_fast()
+
+    Returns whether device allocations larger than the device memory fail
+    without waiting for queued work, as they cannot succeed.
+    """
+    return bool(MemoryPool_GetFailFast())
+
+
+def _set_fail_fast(flag):
+    """_set_fail_fast(flag)
+
+    Sets the behavior described by :func:`_get_fail_fast`.
+    """
+    MemoryPool_SetFailFast(bool(flag))
+
+
+def _pool_count():
+    """_pool_count()
+
+    Returns the number of pools, one per context, device and USM kind
+    allocated from.
+    """
+    return MemoryPool_Count()
+
+
+def _is_pooled(_Memory mem):
+    """_is_pooled(mem)
+
+    Returns whether the allocation ``mem`` owns comes from the memory pool.
+    """
+    return _pooled_opaque(mem) is not NULL
+
+
+def _is_owned_by(_Memory mem, SyclQueue queue):
+    """_is_owned_by(mem, queue)
+
+    Returns whether the pooled allocation ``mem`` owns is owned by the
+    in-order ``queue``, which then reuses it without waiting once released.
+    """
+    cdef void *opaque = _pooled_opaque(mem)
+    return opaque is not NULL and OpaqueSmartPtr_IsOwnedBy(
+        opaque, queue.get_queue_ref()
+    )
+
+
+def _shutdown_memory_pool():
+    """_shutdown_memory_pool()
+
+    Frees the cached USM allocations and frees those released from now on
+    directly.
+    """
+    with nogil:
+        MemoryPool_Shutdown()
+
+
+# runs while the SYCL runtime is still up
+atexit.register(_shutdown_memory_pool)
+
+
+def _configure_pool_from_environment():
+    """Sets the cache limit, maximal split size and pending limit from
+    ``DPCTL_USM_POOL_CACHE_LIMIT``, ``DPCTL_USM_POOL_MAX_SPLIT_SIZE`` and
+    ``DPCTL_USM_POOL_PENDING_FLOOR``, numbers of bytes, and
+    ``DPCTL_USM_POOL_PENDING_RATIO``, a number, warning about and ignoring
+    invalid values.
+    ``DPCTL_USM_POOL=0`` takes precedence over the cache limit."""
+    settings = [
+        ("DPCTL_USM_POOL_MAX_SPLIT_SIZE", lambda v: set_max_split_size(int(v))),
+        ("DPCTL_USM_POOL_PENDING_RATIO",
+         lambda v: _set_pending_limit(ratio=float(v))),
+        ("DPCTL_USM_POOL_PENDING_FLOOR",
+         lambda v: _set_pending_limit(floor=int(v))),
+        ("DPCTL_USM_POOL_PENDING_HEADROOM",
+         lambda v: _set_pending_limit(headroom=float(v))),
+        ("DPCTL_USM_POOL_GC_THRESHOLD",
+         lambda v: _set_gc_threshold(float(v))),
+    ]
+    if os.environ.get("DPCTL_USM_POOL") == "0":
+        set_cache_limit(0)
+    else:
+        settings.append(
+            ("DPCTL_USM_POOL_CACHE_LIMIT", lambda v: set_cache_limit(int(v)))
+        )
+    for name, setter in settings:
+        value = os.environ.get(name)
+        if value is None:
+            continue
+        try:
+            setter(value)
+        except (ValueError, OverflowError) as e:
+            warnings.warn(
+                f"Ignoring {name}={value!r}: {e}", RuntimeWarning, stacklevel=2
+            )
+
+
+_configure_pool_from_environment()
+
+
+cdef void *_pooled_opaque(object obj) noexcept:
+    """The opaque pointer of the pooled allocation ``obj`` owns, or NULL"""
+    cdef void *opaque = NULL
+    if isinstance(obj, _Memory):
+        opaque = (<_Memory>obj)._opaque_ptr
+        if opaque is not NULL and OpaqueSmartPtr_IsPooled(opaque):
+            return opaque
+    return NULL
+
+
+cdef class _PooledOwner:
+    """Shares ownership of a pooled block found by its address"""
+    cdef void *_opaque_ptr
+
+    def __cinit__(self):
+        self._opaque_ptr = NULL
+
+    def __dealloc__(self):
+        if self._opaque_ptr is not NULL:
+            OpaqueSmartPtr_Delete(self._opaque_ptr)
+
+
+cdef object _carried_memory(object obj):
+    """``obj`` if it is a ``_Memory``, its ``usm_data`` if that is one, or
+    None"""
+    if isinstance(obj, _Memory):
+        return obj
+    try:
+        mem = getattr(obj, "usm_data", None)
+    except Exception:
+        return None
+    return mem if isinstance(mem, _Memory) else None
+
+
+cdef object _suai_owner(object obj, DPCTLSyclQueueRef QRef):
+    """A new owner of the pooled block in use, in the context of ``QRef``,
+    that the ``__sycl_usm_array_interface__`` of ``obj`` points into, or
+    None"""
+    cdef size_t ptr = 0
+    cdef void *opaque = NULL
+    cdef _PooledOwner owner
+    try:
+        iface = getattr(obj, "__sycl_usm_array_interface__", None)
+        if not isinstance(iface, dict):
+            return None
+        data = iface.get("data")
+        if not isinstance(data, tuple) or not data:
+            return None
+        ptr = <size_t>data[0]
+    except Exception:
+        return None
+    opaque = OpaqueSmartPtr_OwnerAt(<void *>ptr, QRef)
+    if opaque is NULL:
+        return None
+    owner = _PooledOwner.__new__(_PooledOwner)
+    owner._opaque_ptr = opaque
+    return owner
+
+
+cdef object _pooled_owner(object obj, DPCTLSyclQueueRef QRef):
+    """An object owning the pooled allocation that ``obj`` is or carries, or
+    None: ``obj`` itself, its ``usm_data``, or, for objects with neither, a
+    new owner of the block its ``__sycl_usm_array_interface__`` points
+    into."""
+    mem = _carried_memory(obj)
+    if mem is not None:
+        return mem if _pooled_opaque(mem) is not NULL else None
+    return _suai_owner(obj, QRef)
+
+
+cdef void *_owner_opaque(object owner) noexcept:
+    """The opaque pointer of an owner from ``_pooled_owner``"""
+    if isinstance(owner, _Memory):
+        return (<_Memory>owner)._opaque_ptr
+    return (<_PooledOwner>owner)._opaque_ptr
+
+
+cdef bint _record_use(void *opaque, DPCTLSyclEventRef ERef) noexcept nogil:
+    """Records that the work behind ``ERef`` may use a pooled allocation"""
+    return OpaqueSmartPtr_RecordUse(opaque, ERef)
+
+
+cdef bint _owned_by(void *opaque, DPCTLSyclQueueRef QRef) noexcept nogil:
+    """Whether a pooled allocation is owned by the in-order queue"""
+    return OpaqueSmartPtr_IsOwnedBy(opaque, QRef)
+
+
+set_pool_use_hooks(_pooled_owner, _owner_opaque, _record_use, _owned_by)
+
+
 cdef api void * Memory_GetOpaquePointer(_Memory obj):
     "Opaque pointer value"
     return obj.get_opaque_ptr()
@@ -1075,6 +1661,76 @@ cdef api object Memory_Make(
     return _Memory.create_from_usm_pointer_size_qref(
         ptr, nbytes, QRef, memory_owner=owner
     )
+
+
+cdef api void *Memory_PoolAllocate(
+    size_t nbytes,
+    _usm_type kind,
+    DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """Allocates USM through the memory pool, returning the opaque pointer
+    owning it, or NULL if it could not be allocated. Does not need the GIL.
+    Waits for the blocks released to the pool while in use only if called
+    without the GIL, as the work using them may need it."""
+    cdef bint may_wait = not PyGILState_Check()
+    cdef void *opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)
+    if opaque is NULL and OpaqueSmartPtr_FailsFast(nbytes, kind, QRef):
+        return NULL
+    if opaque is NULL:
+        MemoryPool_EmptyCache(may_wait)
+        opaque = OpaqueSmartPtr_Allocate(nbytes, kind, QRef, may_wait)
+    if opaque is NULL and not PyGILState_Check():
+        opaque = OpaqueSmartPtr_AllocateAfterReleased(nbytes, kind, QRef)
+    return opaque
+
+cdef api DPCTLSyclUSMRef Memory_PoolGetPointer(void *opaque) noexcept nogil:
+    "USM pointer owned by an opaque pointer from Memory_PoolAllocate"
+    return <DPCTLSyclUSMRef>OpaqueSmartPtr_Get(opaque)
+
+cdef api void Memory_PoolRelease(void *opaque) noexcept nogil:
+    """Deletes an opaque pointer from Memory_PoolAllocate. The USM returns to
+    the pool once nothing else owns it, so no work may still be using it."""
+    OpaqueSmartPtr_Delete(opaque)
+
+cdef api int Memory_PoolOwns(void *opaque) noexcept nogil:
+    """1 if the allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``, comes from the memory pool, and 0 otherwise"""
+    return 1 if OpaqueSmartPtr_IsPooled(opaque) else 0
+
+cdef api int Memory_PoolRecordUse(
+    void *opaque, DPCTLSyclEventRef ERef
+) noexcept nogil:
+    """Records that the work behind ``ERef`` may use the pooled allocation
+    owned by an opaque pointer, a ``std::shared_ptr<void> *``, so that the
+    pool does not reuse it before that work completes. Returns 1 if it was
+    recorded, and 0 if the allocation is not pooled or recording failed."""
+    return 1 if OpaqueSmartPtr_RecordUse(opaque, ERef) else 0
+
+cdef api int Memory_PoolIsOwnedBy(
+    void *opaque, DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """1 if the pooled allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``, is owned by the in-order queue behind
+    ``QRef``, which then reuses it only for work submitted after the work
+    using it, and 0 otherwise"""
+    return 1 if OpaqueSmartPtr_IsOwnedBy(opaque, QRef) else 0
+
+cdef api int Memory_PoolRecordQueue(
+    void *opaque, DPCTLSyclQueueRef QRef
+) noexcept nogil:
+    """Records that work submitted to the queue behind ``QRef`` may use the
+    pooled allocation owned by an opaque pointer, a
+    ``std::shared_ptr<void> *``. Once released, the allocation is not reused
+    before the work submitted there until then has completed. Returns 1 if it
+    was recorded, and 0 if the allocation is not pooled or recording
+    failed."""
+    return 1 if OpaqueSmartPtr_RecordQueue(opaque, QRef) else 0
+
+cdef api void Memory_PoolEmptyCache() noexcept nogil:
+    """Frees the USM allocations cached by the memory pool. Waits for the
+    work on in-order queues that may still use cached blocks only if called
+    without the GIL."""
+    MemoryPool_EmptyCache(not PyGILState_Check())
 
 
 # ─── IPC Memory Handle ────────────────────────────────────────────────

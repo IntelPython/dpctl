@@ -13,6 +13,48 @@ Other relevant environment variables that may not be documented here can be foun
 - `OneAPI <https://oneapi-src.github.io/level-zero-spec/level-zero/latest/core/PROG.html#environment-variables>`_
 
 
+Variable ``DPCTL_USM_POOL``
+---------------------------
+
+Setting ``DPCTL_USM_POOL=0`` stops :py:mod:`dpctl.memory` from caching USM allocations in its
+:ref:`memory pool <dpctl_memory_pool>`: each allocation is then made and freed by the SYCL
+runtime, and :meth:`dpctl.SyclQueue.keep_args_alive` holds the objects owning them. It takes
+precedence over ``DPCTL_USM_POOL_CACHE_LIMIT``.
+
+Variable ``DPCTL_USM_POOL_CACHE_LIMIT``
+---------------------------------------
+
+The number of bytes the :ref:`memory pool <dpctl_memory_pool>` may cache, as set by
+:py:func:`dpctl.memory.set_cache_limit`. Unset by default, meaning no limit.
+
+Variable ``DPCTL_USM_POOL_MAX_SPLIT_SIZE``
+------------------------------------------
+
+The size in bytes from which cached blocks of the :ref:`memory pool <dpctl_memory_pool>` are
+neither split nor used for smaller allocations, as set by
+:py:func:`dpctl.memory.set_max_split_size`. It must be larger than 1 MiB. Unset by default,
+meaning no limit.
+
+Variables ``DPCTL_USM_POOL_PENDING_RATIO``, ``DPCTL_USM_POOL_PENDING_FLOOR`` and ``DPCTL_USM_POOL_PENDING_HEADROOM``
+----------------------------------------------------------------------------------------------------------------
+
+An allocation that misses the cache of the :ref:`memory pool <dpctl_memory_pool>` waits for
+released blocks, rather than allocating more, while the bytes released while offloaded work may
+still use them exceed the larger of the floor and the smaller of the ratio times the bytes in use
+and the headroom times the device memory neither in use nor cached. The defaults are a ratio of
+2, a floor of 128 MiB on CPU devices and 512 MiB on others, and a headroom of 0.5. A negative
+ratio disables the limit, and a negative headroom its device memory term.
+
+Variable ``DPCTL_USM_POOL_GC_THRESHOLD``
+----------------------------------------
+
+The fraction of a device's memory above which the :ref:`memory pool <dpctl_memory_pool>` frees
+cached USM allocations of the device, oldest first, before allocating more. The default is 0.9,
+and a value not between 0 and 1 disables it.
+
+The cache limit, maximal split size and floor take a whole number of bytes, the others a number.
+An invalid value is ignored with a ``RuntimeWarning`` when :py:mod:`dpctl.memory` is imported.
+
 Variable ``ONEAPI_DEVICE_SELECTOR``
 -----------------------------------
 

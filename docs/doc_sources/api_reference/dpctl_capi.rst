@@ -148,6 +148,19 @@ API for :c:struct:`PySyclQueueObject`
     or on one draining the completed releases. Calling the function does not
     require the GIL.
 
+.. c:function:: int SyclQueue_SubmitKeepAliveMarker(DPCTLSyclQueueRef QRef, DPCTLSyclEventRef *depERefs, size_t nDepERefs, DPCTLSyclEventRef markerERef)
+
+    :param QRef: queue running the work that uses pooled allocations
+    :param depERefs: array of events for that work
+    :param nDepERefs: number of events in ``depERefs``
+    :param markerERef: existing event the marker event is assigned to
+    :returns: 0 on success, and 1 on failure.
+
+    Submits an empty kernel to ``QRef`` after ``depERefs`` and assigns its event
+    to the ``sycl::event`` behind ``markerERef``, for passing to
+    :c:func:`Memory_PoolRecordUse`. Calling the function does not require the
+    GIL.
+
 API for :c:struct:`PySyclEventObject`
 -------------------------------------
 
@@ -209,6 +222,77 @@ API for :c:struct:`Py_MemoryObject`
     :returns: Returns opaque pointer to `std::shared_ptr<void>` which manages the USM allocation,
         or a `nullptr` if the USM allocation represented by `o` is not managed by the smart
         pointer.
+
+Memory pool API
+---------------
+
+.. c:function:: void * Memory_PoolAllocate(size_t nbytes, DPCTLSyclUSMType kind, DPCTLSyclQueueRef QRef)
+
+    :param nbytes: The size of allocation in bytes
+    :param kind: USM allocation kind, ``DPCTL_USM_DEVICE``, ``DPCTL_USM_SHARED`` or ``DPCTL_USM_HOST``
+    :param QRef: Queue whose context and device the allocation is bound to
+    :returns: Opaque pointer to `std::shared_ptr<void>` which manages a USM allocation from
+        the memory pool of :py:mod:`dpctl.memory`, or a `nullptr` if it could not be allocated.
+        Does not need the GIL.
+
+    If the allocation fails, the pool's cache is emptied and the allocation tried again. Called
+    without the GIL, it then also waits for the blocks released to the pool while work may still
+    use them, and tries again after each wait.
+
+.. c:function:: DPCTLSyclUSMRef Memory_PoolGetPointer(void *opaque)
+
+    :param opaque: Opaque pointer returned by :c:func:`Memory_PoolAllocate`
+    :returns: Pointer of the USM allocation.
+
+.. c:function:: void Memory_PoolRelease(void *opaque)
+
+    :param opaque: Opaque pointer returned by :c:func:`Memory_PoolAllocate`
+
+    Deletes the opaque pointer. The USM allocation returns to the pool once nothing else
+    owns it, so no work may still be using it.
+
+.. c:function:: int Memory_PoolOwns(void *opaque)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :returns: 1 if the allocation comes from the memory pool, and 0 otherwise.
+
+.. c:function:: int Memory_PoolRecordUse(void *opaque, DPCTLSyclEventRef ERef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param ERef: Event of work that may use the allocation
+    :returns: 1 if the use was recorded, and 0 if the allocation is not from the
+        memory pool or the use could not be recorded.
+
+    Once released, the allocation is not reused before the work behind ``ERef``
+    has completed, so the owner need not be kept alive for that work.
+
+.. c:function:: int Memory_PoolIsOwnedBy(void *opaque, DPCTLSyclQueueRef QRef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param QRef: Queue running the work that uses the allocation
+    :returns: 1 if the allocation comes from the memory pool and is owned by the
+        in-order queue behind ``QRef``, and 0 otherwise.
+
+    Such an allocation is reused by that queue only for work submitted after
+    the work using it, so neither the owner nor a recorded use is needed for
+    work on that queue.
+
+.. c:function:: int Memory_PoolRecordQueue(void *opaque, DPCTLSyclQueueRef QRef)
+
+    :param opaque: Opaque pointer to a ``std::shared_ptr<void>`` which manages a USM allocation
+    :param QRef: Queue whose work may use the allocation
+    :returns: 1 if the use was recorded, and 0 if the allocation is not from the
+        memory pool or the use could not be recorded.
+
+    Once released, the allocation is not reused before the work submitted to
+    ``QRef`` until then has completed, which a barrier submitted to ``QRef``
+    on release tracks.
+
+.. c:function:: void Memory_PoolEmptyCache(void)
+
+    Frees the USM allocations cached by the memory pool. Waits for the work on
+    in-order queues that may still use cached blocks only if called without
+    the GIL.
 
 API for :c:struct:`PySyclKernelObject`
 --------------------------------------

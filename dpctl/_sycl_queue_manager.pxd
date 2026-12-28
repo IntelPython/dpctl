@@ -22,3 +22,4 @@ from ._sycl_queue cimport SyclQueue
 
 
 cpdef object get_device_cached_queue(object)
+cpdef object get_device_cached_in_order_queue(object)
