@@ -45,12 +45,12 @@ See the default configuration used by dpctl in `.clang-format`.
 Before each commit, run:
 
 ```bash
-clang-format -style=file -i         \
-     libsyclinterface/include/*.h         \
-     libsyclinterface/include/Support/*.h \
-     libsyclinterface/source/*.cpp        \
-     libsyclinterface/tests/*.cpp         \
-     libsyclinterface/helper/include/*.h  \
+clang-format -style=file -i                             \
+     libsyclinterface/include/syclinterface/*.h         \
+     libsyclinterface/include/syclinterface/Support/*.h \
+     libsyclinterface/source/*.cpp                      \
+     libsyclinterface/tests/*.cpp                       \
+     libsyclinterface/helper/include/*.h                \
      libsyclinterface/helper/source/*.cpp
 ```
 
@@ -165,7 +165,7 @@ To install, run:
 pip install bandit
 ```
 
-Bandit revision used: `1.7.0`
+The version used is the `rev` of the `bandit` hook in `.pre-commit-config.yaml`.
 
 Before each commit, run:
 ```bash
