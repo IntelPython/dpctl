@@ -990,6 +990,8 @@ cdef class SyclQueue(_SyclQueue):
                 if len_args == 2:
                     arg = args
                 raise SyclQueueCreationError(
+                    "SYCL Queue failed to be created by default constructor."
+                    if len_args == 0 else
                     f"SYCL Queue failed to be created from '{arg}'."
                 )
             elif status == -5:
