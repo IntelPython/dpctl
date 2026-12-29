@@ -383,6 +383,7 @@ cdef extern from "syclinterface/dpctl_sycl_device_interface.h":
     cdef bool DPCTLDevice_CanCompileSPIRV(const DPCTLSyclDeviceRef DRef)
     cdef bool DPCTLDevice_CanCompileOpenCL(const DPCTLSyclDeviceRef DRef)
     cdef bool DPCTLDevice_CanCompileSYCL(const DPCTLSyclDeviceRef DRef)
+    cdef bool DPCTLDevice_GetUUID(const DPCTLSyclDeviceRef DRef, uint8_t *res)
 
 
 cdef extern from "syclinterface/dpctl_sycl_device_manager.h":

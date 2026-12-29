@@ -1393,3 +1393,24 @@ bool DPCTLDevice_CanCompileSYCL(__dpctl_keep const DPCTLSyclDeviceRef DRef)
     return false;
 #endif
 }
+
+bool DPCTLDevice_GetUUID(__dpctl_keep const DPCTLSyclDeviceRef DRef,
+                         uint8_t *res)
+{
+    bool found = false;
+#ifndef __ADAPTIVECPP__
+    auto D = unwrap<device>(DRef);
+    if (D && res) {
+        try {
+            if (D->has(aspect::ext_intel_device_info_uuid)) {
+                auto uuid = D->get_info<ext::intel::info::device::uuid>();
+                std::copy(uuid.begin(), uuid.end(), res);
+                found = true;
+            }
+        } catch (std::exception const &e) {
+            error_handler(e, __FILE__, __func__, __LINE__);
+        }
+    }
+#endif
+    return found;
+}
