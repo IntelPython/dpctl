@@ -79,7 +79,7 @@ py::dict construct_sua_iface(DMatrix &m)
     py::tuple shape = py::make_tuple(m.get_n(), m.get_m());
     py::list data_entry(2);
     data_entry[0] = reinterpret_cast<size_t>(m.get_vector().data());
-    data_entry[1] = true;
+    data_entry[1] = false;
     auto syclobj = py::capsule(
         reinterpret_cast<void *>(new sycl::queue(m.get_queue())),
         "SyclQueueRef", [](PyObject *cap) {
