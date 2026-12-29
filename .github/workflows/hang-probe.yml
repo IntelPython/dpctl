@@ -1,0 +1,83 @@
+# Repeats the test suite on the master dev packages to find which of the
+# Python and NumPy versions the test_memory_copy_between_contexts hang follows
+name: Hang probe
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MINIFORGE_VERSION: 26.7.2-0
+  DPCTL_SPEC: dpctl=0.24.0dev1=*_11
+  OPENCL_RT_SPEC: intel-opencl-rt=2026.2.0
+
+concurrency:
+  group: hang-probe-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Python ${{ matrix.cell.python }} NumPy ${{ matrix.cell.numpy }} ${{ matrix.cell.target }} ${{ matrix.replica }}
+    runs-on: ${{ vars.GH_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        cell:
+          - {python: "3.11", numpy: "2.4.6", target: dpctl}
+          - {python: "3.11", numpy: "2.2.6", target: dpctl}
+          - {python: "3.12", numpy: "2.4.6", target: dpctl}
+          - {python: "3.12", numpy: "2.5.5", target: dpctl}
+          - {python: "3.11", numpy: "2.4.6", target: dpctl.tests.test_sycl_usm}
+        replica: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      PROBE_PYTHON: ${{ matrix.cell.python }}
+      PROBE_NUMPY: ${{ matrix.cell.numpy }}
+      PROBE_TARGET: ${{ matrix.cell.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: ${{ env.MINIFORGE_VERSION }}
+          conda-remove-defaults: "true"
+          auto-activate-base: true
+          activate-environment: ""
+
+      - name: Create the test environment
+        run: |
+          conda create -y -q -p "$RUNNER_TEMP/probe" --override-channels \
+            -c dppy/label/dev -c conda-forge \
+            "python=$PROBE_PYTHON" "numpy=$PROBE_NUMPY" "$DPCTL_SPEC" \
+            "$OPENCL_RT_SPEC" pytest py-spy
+          conda list -p "$RUNNER_TEMP/probe"
+          command -v gdb || sudo apt-get install -y -q gdb
+
+      - name: Show the device
+        # Outside the checkout, whose dpctl/ would shadow the installed one
+        working-directory: ${{ runner.temp }}
+        run: |
+          conda activate "$RUNNER_TEMP/probe"
+          grep -m1 "model name" /proc/cpuinfo
+          nproc
+          OCL_ICD_FILENAMES="$CONDA_PREFIX/lib/intel-ocl-cpu/libintelocl.so" python -m dpctl -f
+
+      - name: Run the tests until the deadline
+        run: |
+          conda activate "$RUNNER_TEMP/probe"
+          bash ci/hang_probe.sh "$PROBE_TARGET" 2400 300 "$RUNNER_TEMP/probe-out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: hang-probe py${{ matrix.cell.python }} np${{ matrix.cell.numpy }} ${{ matrix.cell.target }} ${{ matrix.replica }}
+          path: ${{ runner.temp }}/probe-out
+          if-no-files-found: ignore
