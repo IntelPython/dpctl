@@ -38,11 +38,6 @@
 
 namespace
 {
-#ifndef __ADAPTIVECPP__
-static_assert(__SYCL_COMPILER_VERSION >= __SYCL_COMPILER_VERSION_REQUIRED,
-              "The compiler does not meet minimum version requirement");
-#endif
-
 /*! Splits s on delim, dropping empty tokens. */
 std::vector<std::string> tokenize(const std::string &s, char delim)
 {
