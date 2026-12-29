@@ -108,6 +108,16 @@ def test_wrong_state_raises():
         ukb.object_bundle_has_kernel(dpc.compile(kb), "kernel")
 
 
+def test_casters_allow_overloads():
+    q = _get_queue_or_skip()
+    kb = _input_bundle(q)
+    assert ukb.get_state(kb) == "input"
+    assert ukb.get_state(dpc.compile(kb)) == "object"
+    assert ukb.get_state(dpc.build(kb)) == "executable"
+    with pytest.raises(TypeError):
+        ukb.get_state(ukb.scale_kernel_id())
+
+
 def test_objects_without_ref_raise():
     q = _get_queue_or_skip()
     obj = dpc.compile(_input_bundle(q))

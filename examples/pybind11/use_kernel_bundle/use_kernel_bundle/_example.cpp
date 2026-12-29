@@ -120,4 +120,14 @@ PYBIND11_MODULE(_use_kernel_bundle, m, py::mod_gil_not_used())
           "factor of the kernel bundle in executable state",
           py::arg("queue"), py::arg("kernel_bundle"), py::arg("memory"),
           py::arg("depends") = py::list());
+    // the type casters reject other types, so pybind11 tries the next overload
+    m.def(
+        "get_state", [](const input_bundle_t &) { return "input"; },
+        "Returns the state of a kernel bundle", py::arg("kernel_bundle"));
+    m.def(
+        "get_state", [](const object_bundle_t &) { return "object"; },
+        py::arg("kernel_bundle"));
+    m.def(
+        "get_state", [](const exe_bundle_t &) { return "executable"; },
+        py::arg("kernel_bundle"));
 }

@@ -22,9 +22,11 @@ from ._use_queue_device import (
     get_device_local_mem_size,
     get_device_platform,
     get_max_compute_units,
+    get_name,
     get_partition_max_sub_devices,
     get_platform_devices,
     get_sub_group_sizes,
+    get_type_name,
     has_bfloat16,
     offloaded_array_mod,
     offloaded_bfloat16_scale,
@@ -42,6 +44,8 @@ __all__ = [
     "offloaded_bfloat16_scale",
     "get_device_platform",
     "get_platform_devices",
+    "get_name",
+    "get_type_name",
 ]
 
 __doc__ = """
