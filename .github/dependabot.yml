@@ -11,6 +11,11 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    # Dependabot would move the dokimi pin, a main commit, to the newest commit of dokimi's main.
+    # It is moved by hand in agent-guidance.yml instead, after a scan with the new version
+    # (a reusable workflow is named by its path)
+    ignore:
+      - dependency-name: "intel/dokimi/*"
 
   # The CI's tool pins in environments/: pip requirements files and conda environment files
   - package-ecosystem: "pip"
