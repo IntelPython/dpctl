@@ -16,6 +16,8 @@
 
 """Defines unit test cases for the Memory classes in _memory.pyx."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -721,6 +723,48 @@ def test_memory_construction_from_other_memory_objects():
     m3 = MemoryUSMShared(m_de, copy=True)
     assert bytes(m1) == bytes(m_sh)
     assert bytes(m2) == bytes(m3)
+
+
+def _is_usm_allocation(mem_cls, ptr, nbytes, q):
+    view = SimpleNamespace(
+        __sycl_usm_array_interface__={
+            "data": (ptr, True),
+            "shape": (nbytes,),
+            "strides": None,
+            "typestr": "|u1",
+            "version": 1,
+            "syclobj": q,
+        }
+    )
+    try:
+        mem_cls(view)
+    except (ValueError, TypeError):
+        return False
+    return True
+
+
+def test_memory_copy_construction_frees_source():
+    try:
+        q = dpctl.SyclQueue()
+    except dpctl.SyclQueueCreationError:
+        pytest.skip("Default queue could not be created")
+    for mem_cls in (MemoryUSMShared, MemoryUSMDevice, MemoryUSMHost):
+        skip_if_usm_unsupported(mem_cls, q)
+    nbytes = 64 * 1024 * 1024
+    # freed device and host allocations may stay mapped by the driver,
+    # so use a shared allocation as the source
+    src = MemoryUSMShared(nbytes, queue=q)
+    ptr = src._pointer
+    del src
+    if _is_usm_allocation(MemoryUSMShared, ptr, nbytes, q):
+        pytest.skip("Freed USM allocations are still reported as USM")
+    for dst_cls in (MemoryUSMDevice, MemoryUSMHost):
+        src = MemoryUSMShared(nbytes, queue=q)
+        ptr = src._pointer
+        dst = dst_cls(src, copy=True, queue=q)
+        del src, dst
+        # the copy must not keep the source allocation alive
+        assert not _is_usm_allocation(MemoryUSMShared, ptr, nbytes, q)
 
 
 def test_memory_copy_between_contexts():
